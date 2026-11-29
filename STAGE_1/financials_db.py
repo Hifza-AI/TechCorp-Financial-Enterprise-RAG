@@ -299,6 +299,14 @@ def lookup(con, company, metric, years=None):
     return out
 
 
+def pct_text(new, base):
+    """' (+7.6%)' -- sirf jab dono positive hon. Loss se profit (ya ulta) par percent gumraah karta hai
+    (Watts 2016: -90.1 -> 145.0 ko "+260.9%" likhna), is liye wahan percent nahi, sirf saaf bayan."""
+    if base is None or base <= 0 or new < 0:
+        return " (percent not meaningful: one value is negative)"
+    return f" ({100 * (new - base) / base:+.1f}%)"
+
+
 def fmt(v, metric):
     """USD -> parhne layak: $394.33 billion / $812.4 million / $6.13 per share."""
     if v is None:
@@ -434,8 +442,7 @@ class FinancialData:
                         if m == "eps_diluted":
                             chg = f"; vs FY{y - 1} ({fmt(base, m)}): {r['value'] - base:+.2f} per share"
                         else:
-                            pct = 100 * (r["value"] - base) / abs(base)
-                            chg = (f"; change vs FY{y - 1}: {fmt(r['value'] - base, m)} ({pct:+.1f}%)"
+                            chg = (f"; change vs FY{y - 1}: {fmt(r['value'] - base, m)}{pct_text(r['value'], base)}"
                                    + (" on the same basis as the FY%d 10-K" % y if r.get("prior_value") else ""))
                         if (r.get("prior_value") is not None and prev and prev["value"]
                                 and abs(prev["value"] - r["prior_value"]) > 0.005 * abs(prev["value"])):
@@ -458,7 +465,7 @@ class FinancialData:
                     (ca, va), (cb, vb) = sorted(got[y].items(), key=lambda t: -t[1])[:2]
                     if vb:
                         diff = (f"{va - vb:+.2f} per share" if m == "eps_diluted"
-                                else f"{fmt(va - vb, m)} ({100 * (va - vb) / abs(vb):+.1f}%)")
+                                else f"{fmt(va - vb, m)}{pct_text(va, vb)}")
                         lines.append(f"Difference FY{y} {METRIC_LABELS[m]}: {ca} is higher than {cb} by {diff}")
         if not rows_used:
             return None
