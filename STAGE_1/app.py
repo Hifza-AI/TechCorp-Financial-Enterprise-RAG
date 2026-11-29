@@ -16,6 +16,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer as A  # noqa: E402
 import api  # noqa: E402
+from financials_db import METRIC_LABELS, fmt  # noqa: E402
 
 TITLE = "TechCorp Financial RAG"
 EXAMPLES = [
@@ -44,6 +45,12 @@ def md_safe(text):
     return (text or "").replace("$", "\\$")
 
 
+def filing_page(url):
+    """SEC folder link -> the filing's index page (form type, date, documents) instead of a raw file list."""
+    m = re.search(r"/data/\d+/(\d{10})(\d{2})(\d{6})/?$", url or "")
+    return f"{url.rstrip('/')}/{m.group(1)}-{m.group(2)}-{m.group(3)}-index.htm" if m else (url or "")
+
+
 def tag_badges(text):
     """[S1][D1] -> small bold tags so citations stand out."""
     return re.sub(r"\[([SD]\d+)\]", r" **[\1]**", text)
@@ -68,9 +75,10 @@ def show_sources(entry):
             if s.get("rows"):
                 st.dataframe(
                     [{"Company": r.get("company"), "Fiscal year": r.get("fiscal_year"),
-                      "Item": r.get("label") or r.get("metric"), "Value": r.get("display"),
+                      "Item": METRIC_LABELS.get(r.get("metric"), r.get("metric")),
+                      "Value": r.get("display") or fmt(r.get("value"), r.get("metric")),
                       "Check": STATUS.get(r.get("status"), r.get("status")),
-                      "PDF page": r.get("page") or "", "SEC filing": r.get("sec_url") or ""}
+                      "PDF page": r.get("page") or "", "SEC filing": filing_page(r.get("sec_url"))}
                      for r in s["rows"]],
                     column_config={"SEC filing": st.column_config.LinkColumn("SEC filing", display_text="open")},
                     hide_index=True, width="stretch")
