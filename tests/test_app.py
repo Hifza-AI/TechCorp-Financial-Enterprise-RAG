@@ -10,7 +10,7 @@ APP = str(__import__("pathlib").Path(__file__).resolve().parent.parent / "STAGE_
 
 D1 = {"tag": "D1", "company": "Apple", "year": 2021, "type": "structured", "section": "Financial data",
       "pages": [], "text": "...", "rows": [{"company": "Apple", "fiscal_year": 2021, "metric": "revenue",
-      "label": "Revenue", "display": "$365.82 billion", "status": "sec_verified", "page": "21",
+      "value": 365_817_000_000, "status": "sec_verified", "page": "21",
       "sec_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019321000105/"}]}
 S1 = {"tag": "S1", "company": "Apple", "year": 2021, "type": "table", "section": "Item 7 > Net sales",
       "pages": [21], "text": "Total net sales 365,817"}
@@ -47,6 +47,9 @@ def test_answer_shows_with_dollar_signs_escaped_and_sources(monkeypatch):
     labels = [e.label for e in at.expander]
     assert any(lab.startswith("[D1] Apple") and "cited" in lab for lab in labels)
     assert any("PDF page 21" in lab for lab in labels)
+    table = at.dataframe[0].value
+    assert table["Value"][0] == "$365.82 billion" and table["Item"][0] == "Revenue"
+    assert table["SEC filing"][0].endswith("/0000320193-21-000105-index.htm")
     assert not at.exception
 
 
