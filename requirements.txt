@@ -12,6 +12,7 @@ google-genai==3.5.0
 fastapi==0.136.3
 uvicorn==0.48.0
 pydantic==2.13.4
+streamlit==1.57.0
 
 # Not needed to run the system:
 #   playwright  - only STAGE_1/sec_downloader.py (one-time download of the 10-K PDFs)
