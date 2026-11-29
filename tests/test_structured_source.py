@@ -64,3 +64,11 @@ def test_two_companies_get_a_precomputed_difference(fin):
 
 def test_question_without_a_metric_gets_nothing(fin):
     assert fin.source("Who is Boeing's CEO in 2018?", {"Boeing"}, {2018}) is None
+
+
+def test_percent_change_is_not_shown_across_a_loss(tmp_path):
+    # Watts Water 2016: operating loss (90.1) in 2015 -> profit 145.0 in 2016; "+260.9%" is misleading
+    from financials_db import pct_text
+    assert pct_text(145.0, -90.1).startswith(" (percent not meaningful")
+    assert pct_text(-50.0, 100.0).startswith(" (percent not meaningful")
+    assert pct_text(101_127, 94_005) == " (+7.6%)"
