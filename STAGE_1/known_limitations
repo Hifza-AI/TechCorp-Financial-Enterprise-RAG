@@ -1,7 +1,7 @@
 # Known Limitations
 
 **Project:** TechCorp Financial Enterprise RAG: 500 SEC 10-K filings (50 companies × 10 fiscal years)
-**Last updated:** 27 Nov 2026
+**Last updated:** 29 Nov 2026
 
 **How to read this file**
 - **Impact:** *Data* = a value or label is wrong or missing · *Structure* = text is intact but sits under a wrong or split heading · *Cosmetic* = display only, no effect on answers.
@@ -12,7 +12,7 @@
 1. H2: Apple FY2021 MD&A content sits under "Item 6. [Reserved]".
 2. R1: Wrong parent headings in several filings (Colgate-Palmolive, Watts Water, Parker Hannifin, Chevron, Block, Alphabet).
 3. T4: Blank row labels recur across five companies (Meta, Nvidia, Rockwell Automation, Nordson, Lockheed Martin).
-4. A1: The answer model sometimes adds small claims that its sources do not state (human review: 8 of 95 dev answers; prompt v4 under test).
+4. A7 / A8: Most remaining answer errors come from retrieval: a fiscal-year label that hides a filing (Kennametal) and tables or lists cut across chunks (held-out: 4 of 5 misses).
 5. F1: Rockwell Automation's "operating income" in SEC XBRL is total segment operating earnings, not a GAAP line.
 6. R14 / R15: Strategy-overview sentences and cover-page fields are still missed by retrieval in a few questions (retriever frozen at v2.4.1).
 7. R20: 1.7% of bullet items in the PDFs never reach a chunk (table detection takes short list lines).
@@ -358,7 +358,21 @@ Chevron FY2019 revenue has no value (absent from both the PDF curated layer and 
 
 **Setup.** Retriever top 5 (8 for comparisons) plus, for number questions, one structured source [D1]; GPT-OSS-120B on Groq (free tier) with Gemini and other Groq models as fallback; grounded prompt with citations; refusal when retrieval finds no matching company or year.
 
-**Dev evaluation (100 questions, used for tuning; 95 run so far).**
+**Final result: held-out set (29 Nov).** 60 questions written by hand from random 10-K pages (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12), run once with the final setup (prompt v3, SQL source on) and labelled by hand.
+
+| Held-out set: 60 questions written by hand, never used for tuning | Result |
+|---|---|
+| **Correct, human labels** | **55/60 = 91.7%** (95% CI 81.9–96.4) |
+| **Faithfulness (no unsupported claim), human labels** | **59/60 = 98.3%** |
+| Two-company comparisons | 10/10 |
+| Number questions | 19/21 (90.5%) |
+| Text questions | 26/29 (89.7%) |
+| Easy / medium / hard | 16/17 · 27/31 · 12/12 |
+| Judge–human agreement | 48/52 = 92.3% (Cohen's κ 0.47) |
+
+Misses: H14 and H24 wrong; H05, H20 and H34 partial. H14, H20, H24 and H34 come from retrieval or chunking (A7, A8, A9); H05 from generation. Only H34 contains an unsupported claim. Labels are by one annotator (the system's author), who accepted wording differences when the meaning matched the gold answer; a second annotator on a sample is planned.
+
+**Dev evaluation (100 questions, used for tuning; 95 run).**
 
 | Measure | Result |
 |---|---|
@@ -372,10 +386,12 @@ The judge was calibrated blind (its verdicts hidden from the reviewer). It is st
 
 **SQL source on vs off (27 Nov).** Same model, judge and prompt (v3) on the 99 dev questions that ran in both: correct 87 → 88, faithfulness 94 → 95; of the 12 questions that receive [D1], 10 → 11 correct (T84 fixed); none got worse. The SQL source is on by default.
 
-**A1: Small unsupported additions** · Impact: Data · Status: Open (prompt v4 under test)
-Examples: "damage reputation" added to a security-risk answer (T81), "partners could become competitors" (T29), "supply chain disruption" (T25), "licensed stores contribute the remainder" (T87). Prompt v4 adds rules against unstated effects and scope changes; default stays v3 until measured.
+**A1: Small unsupported additions** · Impact: Data · Status: Open
+Examples: "damage reputation" added to a security-risk answer (T81), "partners could become competitors" (T29), "supply chain disruption" (T25), "licensed stores contribute the remainder" (T87). Held-out human faithfulness is 59/60, so these are rare.
 
-**A2: Scope widened** · Status: Open (prompt v4)
+**Prompt v4 (rejected, 27 Nov).** v4 added rules against unstated effects and scope changes. On the same 99 dev questions: correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse (T11, T23, T59 to partial, T77 to wrong), all descriptive answers that became incomplete. The rule fixed before the run (adopt v4 only if faithfulness improves and correctness does not drop) was not met, so v3 stays the default; v4 remains selectable with `PROMPT_VERSION=4`.
+
+**A2: Scope widened** · Status: Open (prompt v4 did not help)
 A segment's facilities presented as the whole company's (T91: Walmart International's 221 distribution facilities); a risk factor's "may pursue acquisitions" presented as strategy (T07).
 
 **A3: Abbreviation expanded without a source** · Status: Open
@@ -390,7 +406,16 @@ Numbers shown only in images (for example Meta's daily active users chart) are n
 **A6: Prompt larger than the free tier's per-minute limit** · Impact: Data · Status: Known (free tier only)
 T96 (Woodward share repurchases) builds a prompt of about 9,000 tokens; Groq's free tier allows 8,000 tokens per minute on GPT-OSS-120B and 7,000 input tokens per minute on the Qwen3 judge. It can never run there, however long the wait. The answer layer reports it as `too_large` and the evaluation leaves it out of the percentages for every run, so comparisons stay on the same questions. The paid tier (250K tokens per minute) removes the limit.
 
-**Pending:** prompt v4 on the dev set (65 of 100 answered so far); one run on 60 held-out questions written by hand from random 10-K pages (29 text, 21 number, 10 two-company comparisons; easy 17, medium 31, hard 12), with human labels.
+**A7: Fiscal-year label hides a filing** · Impact: Data · Status: Open
+H24 asks about Kennametal's fiscal 2016; the answer sits in the filing the index labels 2017, so retrieval reported "no data for 2016" and the model correctly refused. Same family as S2 (fiscal-year labels): a question year should also search the next filing's comparatives.
+
+**A8: Table or list cut across chunks** · Impact: Data · Status: Open
+H20: the Graco working-capital sentence was retrieved but the table with the 702.4 figure was in a separate chunk. H34: Palo Alto Networks lists "five fundamental areas" but the chunk ends after two, so SASE was missed and the model filled the gap with an unsupported area (the only held-out faithfulness error).
+
+**A9: Right page not retrieved** · Impact: Data · Status: Known (retriever frozen)
+H14: Costco's merchandise costs (page 36) were not among the retrieved chunks, so the model answered "not stated" instead of guessing.
+
+**Fixed after the held-out run: percent change across a loss.** The [D1] source printed "+260.9%" for Watts Water's operating income moving from a loss of 90.1 to a profit of 145.0 (H46). A percent change is not meaningful when either value is negative, so [D1] now states that instead. The held-out answers were not rerun.
 
 ---
 
