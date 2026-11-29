@@ -32,6 +32,7 @@ sys.path.insert(0, str(HERE))
 import answer as A  # noqa: E402
 
 log = logging.getLogger("rag.api")
+EVALUATED_MODEL = "groq:openai/gpt-oss-120b"    # held-out 91.7% isi model par naapa gaya; baqi sirf fallback
 MAX_QUESTION = 500                  # is se lamba sawal galti ya ghalat istemal hai
 SOURCE_TEXT_LIMIT = 1500            # response mein har source ka itna text (poora chunk UI ke liye kaafi)
 ERROR_STATUS = {"no_model": 503, "network": 503, "too_large": 503}
@@ -94,10 +95,14 @@ class Backend:
         A.load_env()
         from retriever import Retriever
         client = A.make_client()
+        chain = A.build_chain(client)
+        if not os.environ.get("LLM_MODELS") and EVALUATED_MODEL in chain.models:
+            chain.models.remove(EVALUATED_MODEL)         # LLM_MODELS na ho: naapa hua model pehle, baqi fallback
+            chain.models.insert(0, EVALUATED_MODEL)
         return cls(
             retriever=Retriever(os.environ.get("VECTOR_STORE", str(HERE / "vector_store"))),
             client=client,
-            chain=A.build_chain(client),
+            chain=chain,
             cache=A.Cache(os.environ.get("ANSWER_CACHE", str(HERE / "answer_cache.json"))),
             request_log=os.environ.get("REQUEST_LOG", str(HERE / "logs" / "requests.jsonl")),
         )
