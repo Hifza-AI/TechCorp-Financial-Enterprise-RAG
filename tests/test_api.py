@@ -109,3 +109,17 @@ def test_each_question_is_logged(make_client):
     rec = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
     assert rec["model"] == "groq:fake" and rec["cached"] is False and rec["sources"] == 1
     assert len(rec["question_id"]) == 12 and rec["seconds"] is not None
+
+
+def test_default_chain_puts_the_evaluated_model_first(monkeypatch, tmp_path):
+    import sys
+    import types
+    monkeypatch.delenv("LLM_MODELS", raising=False)
+    monkeypatch.setenv("ANSWER_CACHE", str(tmp_path / "c.json"))
+    monkeypatch.setenv("REQUEST_LOG", str(tmp_path / "r.jsonl"))
+    monkeypatch.setattr(A, "load_env", lambda: None)
+    monkeypatch.setattr(A, "make_client", lambda: None)
+    monkeypatch.setattr(A, "build_chain", lambda c: A.ModelChain(["gemini-2.5-flash", api.EVALUATED_MODEL, "groq:x"]))
+    monkeypatch.setitem(sys.modules, "retriever", types.SimpleNamespace(Retriever=lambda path: "R"))
+    b = api.Backend.from_env()
+    assert b.chain.models == [api.EVALUATED_MODEL, "gemini-2.5-flash", "groq:x"]
