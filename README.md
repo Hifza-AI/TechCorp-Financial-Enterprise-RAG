@@ -28,7 +28,7 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 8 | Embeddings + FAISS index | ✅ Complete | `build_embeddings.py` |
 | 9 | Hybrid retriever + evaluation suite | ✅ Complete, frozen (v2.4.1) | `retriever.py`, `eval_golden.py`, `ask.py` |
 | 10 | SQL track: PDF facts, SEC XBRL, validation, serving layer, routing | ✅ Complete | `facts_db.py`, `metrics_db.py`, `xbrl_db.py`, `validate_xbrl.py`, `financials_db.py`, `eval_sql.py`, `spotcheck.py` |
-| 11 | Answer layer: Groq / Gemini model chain, citations, "not stated" guard, SQL source | 🔄 Final evaluation | `answer.py`, `eval_answers.py`, `judge_calibration.py`, `compare_runs.py` |
+| 11 | Answer layer: Groq / Gemini model chain, citations, "not stated" guard, SQL source | ✅ Complete | `answer.py`, `eval_answers.py`, `judge_calibration.py`, `compare_runs.py` |
 | 12 | HTTP API: `/health`, `/ask`, one JSON log line per request | ✅ Complete | `api.py` |
 | 13 | Automated tests (78, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
 | 14 | Streamlit app | ⬜ Planned | — |
@@ -96,6 +96,22 @@ The manual audit found two fiscal-year mapping bugs that no automatic test could
 
 ### Answer layer (LLM)
 
+**Final result (held-out set).** Questions were written by hand from randomly chosen 10-K pages before the run (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12), run once with the final setup (GPT-OSS-120B, prompt v3, SQL source on), and every answer was labelled by hand against the gold answer and the retrieved sources.
+
+| Held-out set: 60 questions written by hand, never used for tuning | Result |
+|---|---|
+| **Correct, human labels** | **55/60 = 91.7%** (95% CI 81.9–96.4) |
+| **Faithfulness (no unsupported claim), human labels** | **59/60 = 98.3%** |
+| Two-company comparisons | 10/10 |
+| Number questions | 19/21 (90.5%) |
+| Text questions | 26/29 (89.7%) |
+| Easy / medium / hard | 16/17 · 27/31 · 12/12 |
+| Judge–human agreement | 48/52 = 92.3% (Cohen's κ 0.47) |
+
+The held-out score matches the dev score (92.6%), so the tuning did not overfit the dev questions. Four of the five misses come from retrieval or chunking (the right page was not retrieved, a fiscal-year label, a table or list cut across chunks) and one from generation; see A7–A9 in the limitations. Labels are by one annotator, the system's author, who accepted wording differences from the gold answer when the meaning was the same.
+
+**Development history (dev set, used for tuning).**
+
 | Measure (dev set, 95 of 100 questions) | Result |
 |-------|--------|
 | Correct, human labels | **92.6%** |
@@ -116,9 +132,9 @@ The judge was checked blind against human labels. It is stricter on completeness
 
 One answer was fixed (ServiceNow 2016 revenue) and none got worse. The gain is small because only 12 dev questions are number questions and 10 of them were already right; the held-out set has 21 number and 10 comparison questions. One question (T96) is excluded from both runs because its prompt is larger than the free tier's per-minute limit (A6).
 
-Still to run: prompt v3 vs v4 on the dev set, then one run on **60 held-out questions written by hand** from random 10-K pages (never used for tuning).
+**Prompt v4 was tested and rejected.** v4 added rules against unstated effects and widened scope. On the same 99 dev questions it scored lower on both measures (correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse, all descriptive answers that became incomplete), so v3 stays the default. The decision rule was fixed before the run.
 
-Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A5).
+Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A9).
 
 ## How to run
 
@@ -212,7 +228,7 @@ requirements.txt                pinned runtime dependencies
 | 12–18 Nov | SQL facts layer: question → company/year/item → value; numeric-question test |
 | 19–26 Nov | Gemini answer layer with citations, "not stated in the filing" guard, response cache |
 | 27 Nov | Automated tests, CI, HTTP API, pinned dependencies |
-| 28 Nov–1 Dec | Final evaluation: prompt v4 on the dev set, 60 held-out questions with human labels |
+| 27–29 Nov | Final evaluation: prompt v4 tested and rejected; 60 held-out questions, 91.7% correct with human labels |
 | 2–5 Dec | Streamlit app: query → answer → source chunk + page |
 | 6–7 Dec | Docker and deployment; updated limitations |
 | 8–10 Dec | Report and presentation |
