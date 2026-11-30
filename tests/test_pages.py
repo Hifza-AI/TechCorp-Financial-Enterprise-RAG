@@ -23,6 +23,7 @@ def test_library_finds_a_pdf_by_file_name(pdf_dir):
     lib = pages.PdfLibrary(pdf_dir)
     assert lib.path("Costco_2025_10K.pdf").name == "Costco_2025_10K.pdf"
     assert lib.path("costco 2025 10k") is not None            # spacing and case do not matter
+    assert lib.path("Costco_2025_10K_chunks.json") is not None   # the chunk file of that PDF
     assert lib.path("../../etc/passwd") is None
     assert lib.page_count("Costco_2025_10K.pdf") == 3
 
