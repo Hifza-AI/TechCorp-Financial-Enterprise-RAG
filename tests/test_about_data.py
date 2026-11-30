@@ -50,3 +50,13 @@ def test_answer_one_uses_the_catalog_without_calling_a_model():
             raise AssertionError("model must not be called")
     entry = A.answer_one(FakeRetriever(), None, None, NoChain(), "Which companies do you cover?")
     assert entry["model"] == "index catalog"
+
+
+def test_company_names_are_shown_cleanly():
+    pytest.importorskip("retriever")
+
+    class R(FakeRetriever):
+        known_companies = ["KImberly_Clark", "CHEVRON", "Ebay"]
+        _years_by_company = {n: [2016] for n in known_companies}
+    entry = A.about_data(R(), "Which companies do you cover?")
+    assert "Companies: Chevron, eBay, Kimberly-Clark." in entry["answer"]
