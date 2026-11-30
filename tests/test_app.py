@@ -30,6 +30,8 @@ def run(monkeypatch, entry, question="What was Apple's total revenue in fiscal 2
     st.cache_resource.clear()                    # har test ka apna nakli backend
     fake = FakeBackend(entry)
     monkeypatch.setattr(api.Backend, "from_env", classmethod(lambda cls: fake))
+    import sec_links
+    monkeypatch.setattr(sec_links, "statement_url", lambda *a: None)   # no SEC calls in tests: viewer fallback
     at = AppTest.from_file(APP, default_timeout=30)
     at.run()
     if question:
@@ -49,7 +51,8 @@ def test_answer_shows_with_dollar_signs_escaped_and_sources(monkeypatch):
     assert any("PDF page 21" in lab for lab in labels)
     table = at.dataframe[0].value
     assert table["Value"][0] == "$365.82 billion" and table["Item"][0] == "Revenue"
-    assert table["SEC filing"][0].endswith("/0000320193-21-000105-index.htm")
+    assert table["SEC filing"][0] == ("https://www.sec.gov/cgi-bin/viewer?action=view&cik=320193"
+                                      "&accession_number=0000320193-21-000105&xbrl_type=v")
     assert not at.exception
 
 
@@ -61,7 +64,7 @@ def test_rate_limit_shows_a_friendly_warning(monkeypatch):
 
 def test_example_button_asks_the_question(monkeypatch):
     at, fake = run(monkeypatch, {"answer": "ok", "sources": []}, question=None)
-    at.sidebar.button[0].click().run()
+    at.sidebar.button[1].click().run()
     assert fake.calls == ["What was Apple's total revenue in fiscal 2021?"]
     assert not at.exception
 
