@@ -97,6 +97,7 @@
     if (question.length < 3) return;
     closeDrawer(); setRail("ask");
     welcome.hidden = true;
+    input.blur();
     thread.querySelectorAll(".turn").forEach((t) => t.classList.add("old"));
     const turn = tpl.content.firstElementChild.cloneNode(true);
     turn.querySelector(".q").textContent = question;
@@ -168,7 +169,7 @@
           <span class="d${good ? "" : " plain"}">${delta}${good ? "✓ " : ""}${esc(lab)}</span></button>`;
       }).join("");
       kpis.hidden = false;
-      kpis.querySelectorAll(".k").forEach((b) => b.addEventListener("click", () => openViewer(turn, "D", b.dataset.key)));
+      kpis.querySelectorAll(".k").forEach((b) => b.addEventListener("click", () => openViewer(turn, null, b.dataset.key)));
       drawChart(turn, figs);
     }
 
@@ -256,7 +257,10 @@
 
   // ---------------------------------------------------------------- document viewer
   const vTitle = $("#v-title"), vSub = $("#v-sub"), vTabs = $("#v-tabs"), vThumbs = $("#v-thumbs"), vPage = $("#v-page"), vActions = $("#v-actions");
+  const vFigs = $("#v-figs"), viewer = $("#viewer"), body = $("#body");
   let current = null;
+  function showViewer(on) { viewer.hidden = !on; body.classList.toggle("solo", !on); }
+  $("#v-close").addEventListener("click", () => showViewer(false));
 
   function openViewer(turn, tag, figKey) {
     const data = turn._data;
@@ -266,30 +270,49 @@
     const cited = passagesOf(data).filter((s) => s.cited);
     const others = passagesOf(data).filter((s) => !s.cited);
     const tabs = [];
-    if (figs.length) tabs.push({ id: "D", label: figs[0].tag || "D1" });
+    // one tab per company, so each company's figure opens on its own 10-K page
+    const figCos = [...new Set(figs.map((r) => r.company))];
+    figCos.forEach((c) => {
+      const r = figs.find((f) => f.company === c);
+      tabs.push({ id: `D:${c}`, label: figCos.length > 1 ? `${r.tag || "D1"} · ${name(r)}` : (r.tag || "D1") });
+    });
     cited.concat(others).forEach((s) => tabs.push({ id: s.tag, label: s.tag, dim: !s.cited }));
-    if (!tabs.length) { emptyViewer(data.model === "index catalog" ? "This answer came from the index itself, so there is no page to show." : null); return; }
-    let pick = tag && tag.startsWith("D") ? "D" : tag;
+    if (!tabs.length) { showViewer(false); return; }        // nothing to show (index answer, refusal): keep the page wide
+    showViewer(true);
+    let pick = tag;
+    if (figKey) pick = `D:${figKey.split("|")[0]}`;
+    else if (tag && /^D\d/.test(tag)) pick = tabs.find((t) => t.id.startsWith("D:")) ? tabs.find((t) => t.id.startsWith("D:")).id : tag;
     if (!pick || !tabs.some((t) => t.id === pick)) pick = tabs[0].id;
     current = { turn, data, figs, pick, figKey };
     vTabs.innerHTML = tabs.map((t) => `<button type="button" class="${t.id === pick ? "on" : ""}" data-id="${esc(t.id)}" ${t.dim ? 'title="Retrieved, not cited"' : ""} style="${t.dim ? "opacity:.6" : ""}">${esc(t.label)}</button>`).join("");
     vTabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => openViewer(turn, b.dataset.id)));
-    turn.querySelectorAll(`.cite[data-tag="${pick === "D" ? (figs[0] || {}).tag : pick}"]`).forEach((c) => c.classList.add("on"));
-    if (pick === "D") showFigure(figs, figKey);
+    const isFig = pick.startsWith("D:");
+    turn.querySelectorAll(`.cite[data-tag="${isFig ? (figs[0] || {}).tag : pick}"]`).forEach((c) => c.classList.add("on"));
+    if (isFig) showFigure(figs.filter((r) => r.company === pick.slice(2)), figKey);
     else showPassage(data.sources.find((s) => s.tag === pick));
     if (window.matchMedia("(max-width: 1180px)").matches && tag) $("#viewer").scrollIntoView({ behavior: "smooth" });
   }
 
   function emptyViewer(msg) {
+    vFigs.hidden = true;
     vTitle.textContent = "Document viewer"; vSub.textContent = "The cited 10-K page appears here";
     vTabs.innerHTML = ""; vThumbs.innerHTML = ""; vActions.innerHTML = "";
     vPage.classList.add("empty");
     vPage.innerHTML = `<div class="v-empty"><p>${esc(msg || "No page to show for this answer.")}</p></div>`;
   }
 
+  const keyOf = (r) => `${r.company}|${r.fiscal_year}|${r.metric}`;
   function showFigure(figs, figKey) {
-    const fig = (figKey && figs.find((r) => `${r.company}|${r.fiscal_year}|${r.metric}` === figKey))
+    // the figure to open: the one asked for, else the newest year that has a page
+    const fig = (figKey && figs.find((r) => keyOf(r) === figKey))
       || [...figs].sort((a, b) => b.fiscal_year - a.fiscal_year).find((r) => r.file_name && r.pdf_page) || figs[0];
+    // one chip per figure, so every company's page in a comparison can be checked
+    const chips = [...figs].sort((a, b) => name(a).localeCompare(name(b)) || b.fiscal_year - a.fiscal_year);
+    if (chips.length > 1) {
+      vFigs.innerHTML = chips.map((r) => `<button type="button" class="${r === fig ? "on" : ""}" data-key="${esc(keyOf(r))}">${esc(name(r))}<small>FY${r.fiscal_year} · ${esc(r.display.replace(" per share", ""))}</small></button>`).join("");
+      vFigs.hidden = false;
+      vFigs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => showFigure(figs, b.dataset.key)));
+    } else vFigs.hidden = true;
     vTitle.textContent = `${name(fig)} 10-K, fiscal ${fig.fiscal_year}`;
     vSub.textContent = `${fig.label}: ${fig.display}${fig.pdf_page ? ` · page ${fig.pdf_page}` : ""}`;
     const actions = [];
@@ -311,6 +334,7 @@
   }
 
   function showPassage(s) {
+    vFigs.hidden = true;
     const page = (s.pages || [])[0];
     vTitle.textContent = `${s.company} 10-K, fiscal ${s.fiscal_year ?? ""}`;
     vSub.textContent = `${page ? `Page ${(s.pages || []).join(", ")} · ` : ""}${s.section || ""}`;
