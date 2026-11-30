@@ -142,3 +142,13 @@ def test_figure_rows_get_labels_values_and_an_sec_link(monkeypatch):
                           "sec_url": "https://www.sec.gov/Archives/edgar/data/909832/000090983225000101/"})
     assert row["label"] == "Net income" and row["display"] == "$8.10 billion" and row["pdf_page"] == "38"
     assert row["sec_link"].startswith("https://www.sec.gov/cgi-bin/viewer?") and "0000909832-25-000101" in row["sec_link"]
+
+
+def test_coverage_lists_companies_with_clean_names_and_years(make_client):
+    client, backend, _ = make_client()
+    backend.retriever.known_companies = ["KImberly_Clark", "Apple"]
+    backend.retriever._years_by_company = {"KImberly_Clark": list(range(2016, 2026)), "Apple": list(range(2016, 2026))}
+    body = client.get("/coverage").json()
+    names = [c["name"] for c in body["companies"]]
+    assert names[0] == "Apple" and body["filings"] == 20
+    assert body["companies"][0]["first_year"] == 2016 and body["companies"][0]["last_year"] == 2025
