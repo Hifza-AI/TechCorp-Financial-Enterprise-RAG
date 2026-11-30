@@ -675,7 +675,48 @@ def finish(prep, cache, text, used, cached, error="no_model"):
     return entry
 
 
+# Data ke baare mein sawal ("kitni companies hain?", "which years do you cover?"): retrieval sirf 5 chunks laata
+# hai, to model unhi 4-5 companies ko gin kar gumraah jawab deta tha. Aise sawal ka jawab seedha index ki list se.
+ABOUT_DATA = re.compile(
+    r"\b(how many|which|what|list|kitni|kitne|kaun|kon|kis|konsi|kaunsi)\b.{0,60}?"
+    r"\b(compan(?:y|ies)|firms?|filings?|reports?|10-?k|years?|saal|data)\b", re.I)
+ABOUT_YOU = re.compile(
+    r"\b(you|your|apke|aapke|apki|aapki|ap|aap|tumhare|tumhari|tum|this system|the system|database|dataset"
+    r"|this index|ke paas|k paas)\b", re.I)
+
+
+def about_data(retriever, question):
+    """Coverage question -> answer from the index itself (no model); None for ordinary questions."""
+    if not (ABOUT_DATA.search(question) and ABOUT_YOU.search(question)):
+        return None
+    years = getattr(retriever, "_years_by_company", {}) or {}
+    names = sorted(getattr(retriever, "known_companies", []) or years)
+    if not names:
+        return None
+    try:
+        asked = sorted(retriever._detect_companies(question) or [])
+    except Exception:                                   # noqa: BLE001
+        asked = []
+    span = lambda ys: f"fiscal {min(ys)}-{max(ys)}" if ys else "no years"          # noqa: E731
+    if asked:
+        text = "\n".join(f"- {n}: {len(years.get(n, []))} annual reports (Form 10-K), {span(years.get(n, []))}"
+                         for n in asked)
+        text = "Coverage for the companies you named:\n" + text
+    else:
+        all_years = sorted({y for ys in years.values() for y in ys})
+        total = sum(len(ys) for ys in years.values())
+        text = (f"I answer from {total} annual reports (Form 10-K) filed by {len(names)} US companies, "
+                f"{span(all_years)} (the latest fiscal year depends on when each company's year ends; "
+                f"usually ten consecutive reports per company).\n\nCompanies: {', '.join(names)}.")
+    return {"question": question, "answer": text, "model": "index catalog", "cached": False,
+            "not_stated": False, "structured": False, "sources": [], "citations": [], "error": None,
+            "seconds": 0.0, "retrieval_matched": True}
+
+
 def answer_one(retriever, client, cache, chain, question, k=5):
+    about = about_data(retriever, question)
+    if about is not None:
+        return about
     prep = prepare(retriever, cache, question, k, only_model=chain.models[0] if len(chain.models) == 1 else None)
     if prep["prompt"] is None:
         return prep["entry"]
