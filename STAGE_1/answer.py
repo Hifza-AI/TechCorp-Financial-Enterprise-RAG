@@ -206,6 +206,7 @@ def build_sources(results):
             "pages": r.get("page_numbers") or [],
             "type": r["chunk_type"],
             "text": r["text"],
+            "file_name": (r.get("_m") or {}).get("file_name"),     # web viewer ke liye (prompt mein nahi jata)
         })
     return out
 
