@@ -16,10 +16,15 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answer as A  # noqa: E402
 import api  # noqa: E402
+import os  # noqa: E402
+import urllib.request  # noqa: E402
+
 from financials_db import METRIC_LABELS, fmt  # noqa: E402
+from sec_links import statement_url  # noqa: E402
 
 TITLE = "TechCorp Financial RAG"
 EXAMPLES = [
+    "Which companies and years do you cover?",
     "What was Apple's total revenue in fiscal 2021?",
     "Compare AMD and 3M's diluted EPS in 2020.",
     "How did tariffs hit CAT's profits in 2025?",
@@ -46,9 +51,28 @@ def md_safe(text):
 
 
 def filing_page(url):
-    """SEC folder link -> the filing's index page (form type, date, documents) instead of a raw file list."""
-    m = re.search(r"/data/\d+/(\d{10})(\d{2})(\d{6})/?$", url or "")
-    return f"{url.rstrip('/')}/{m.group(1)}-{m.group(2)}-{m.group(3)}-index.htm" if m else (url or "")
+    """SEC folder link -> the filing's Interactive Data viewer, which opens the financial statements themselves
+    (the filing index page lists documents but shows no numbers)."""
+    m = re.search(r"/data/(\d+)/(\d{10})(\d{2})(\d{6})/?$", url or "")
+    if not m:
+        return url or ""
+    cik, accn = m.group(1), f"{m.group(2)}-{m.group(3)}-{m.group(4)}"
+    return f"https://www.sec.gov/cgi-bin/viewer?action=view&cik={cik}&accession_number={accn}&xbrl_type=v"
+
+
+@st.cache_data(ttl=7 * 24 * 3600, show_spinner=False)
+def sec_text(url):
+    """SEC asks automated requests to name a contact (SEC_USER_AGENT in .env)."""
+    ua = os.environ.get("SEC_USER_AGENT") or "TechCorp-Financial-RAG research demo"
+    req = urllib.request.Request(url, headers={"User-Agent": ua})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return r.read().decode("utf-8", errors="replace")
+
+
+def figure_link(row):
+    """Straight to the statement with the number highlighted; the filing viewer if that cannot be found."""
+    return (statement_url(row.get("sec_url"), row.get("metric"), row.get("value"), sec_text)
+            or filing_page(row.get("sec_url")))
 
 
 def tag_badges(text):
@@ -78,10 +102,12 @@ def show_sources(entry):
                       "Item": METRIC_LABELS.get(r.get("metric"), r.get("metric")),
                       "Value": r.get("display") or fmt(r.get("value"), r.get("metric")),
                       "Check": STATUS.get(r.get("status"), r.get("status")),
-                      "PDF page": r.get("page") or "", "SEC filing": filing_page(r.get("sec_url"))}
+                      "PDF page": r.get("page") or "", "SEC filing": figure_link(r)}
                      for r in s["rows"]],
                     column_config={"SEC filing": st.column_config.LinkColumn("SEC filing", display_text="open")},
                     hide_index=True, width="stretch")
+                st.caption("“open” shows the figure in the company's own statement on SEC.gov, highlighted "
+                           "(Chrome or Edge). Older filings open the filing's financial data viewer instead.")
             else:
                 if s.get("section"):
                     st.caption(s["section"])
