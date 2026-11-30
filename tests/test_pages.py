@@ -1,0 +1,64 @@
+"""PDF page viewer: file lookup by name, highlight, and the API endpoints (a tiny PDF made in the test)."""
+import pytest
+
+pages = pytest.importorskip("pages")
+fitz = pages.fitz
+
+
+@pytest.fixture()
+def pdf_dir(tmp_path):
+    d = tmp_path / "pdfs" / "Costco"
+    d.mkdir(parents=True)
+    doc = fitz.open()
+    for i in range(3):
+        p = doc.new_page()
+        p.insert_text((72, 100), f"Page {i + 1}")
+        if i == 1:
+            p.insert_text((72, 140), "NET INCOME   $ 8,099   $ 7,367")
+    doc.save(d / "Costco_2025_10K.pdf")
+    return tmp_path / "pdfs"
+
+
+def test_library_finds_a_pdf_by_file_name(pdf_dir):
+    lib = pages.PdfLibrary(pdf_dir)
+    assert lib.path("Costco_2025_10K.pdf").name == "Costco_2025_10K.pdf"
+    assert lib.path("costco 2025 10k") is not None            # spacing and case do not matter
+    assert lib.path("../../etc/passwd") is None
+    assert lib.page_count("Costco_2025_10K.pdf") == 3
+
+
+def test_render_highlights_the_figure(pdf_dir):
+    path = str(pages.PdfLibrary(pdf_dir).path("Costco_2025_10K.pdf"))
+    page = fitz.open(path)[1]
+    assert pages.find_rects(page, ["99,999", "8,099"])         # first term missing, second found
+    png = pages.render_png(path, 2, ("8,099",), 400)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert pages.render_png(path, 9, (), 400) is None
+
+
+def test_snippet_terms():
+    assert pages.snippet_terms("Net income attributable to Costco was $8,099 million in 2025") == \
+        ["Net income attributable to Costco was $8,099"]
+    assert pages.snippet_terms("ok") == []
+
+
+def test_page_endpoint(pdf_dir, monkeypatch):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+    import api
+    monkeypatch.setattr(api, "LIBRARY", pages.PdfLibrary(pdf_dir))
+    api.app.state.backend = object()
+    client = TestClient(api.app)
+    r = client.get("/page", params={"file": "Costco_2025_10K.pdf", "page": 2, "hl": "8,099", "width": 300})
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert client.get("/page", params={"file": "Nope.pdf", "page": 1}).status_code == 404
+    assert client.get("/page", params={"file": "Costco_2025_10K.pdf", "page": 7}).status_code == 404
+    assert client.get("/pdf", params={"file": "Costco_2025_10K.pdf"}).headers["content-type"] == "application/pdf"
+    api.app.state.backend = None
+
+
+def test_render_reports_where_the_highlight_is(pdf_dir):
+    path = str(pages.PdfLibrary(pdf_dir).path("Costco_2025_10K.pdf"))
+    png, (y, x) = pages.render(path, 2, ("8,099",), 300)
+    assert png[:4] == b"\x89PNG" and 0.1 < y < 0.3 and 0.2 < x < 0.6     # near the top, left of centre
+    assert pages.render(path, 2, ("not on page",), 300)[1] is None
