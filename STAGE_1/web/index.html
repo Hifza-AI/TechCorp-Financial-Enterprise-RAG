@@ -24,13 +24,6 @@
 <div class="app">
   <header class="bar">
     <div class="title"><h1>TechCorp Financial RAG</h1><span>500 10-K filings · 50 companies · FY2016–2025</span></div>
-    <form class="search" id="ask" autocomplete="off">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <label for="q" class="visually-hidden">Ask a question</label>
-      <input id="q" maxlength="500" placeholder="Ask anything about 50 companies, in English or Roman Urdu" required>
-      <kbd>Ctrl K</kbd>
-      <button type="submit" id="send">Ask</button>
-    </form>
     <span class="score" title="55 of 60 hand-written questions the system had never seen">91.7% correct on unseen questions</span>
   </header>
 
@@ -39,8 +32,15 @@
     <div id="drawer-body"></div>
   </aside>
 
-  <div class="body">
+  <div class="body solo" id="body">
     <section class="col" id="left">
+      <form class="search big" id="ask" autocomplete="off">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <label for="q" class="visually-hidden">Ask a question</label>
+      <input id="q" maxlength="500" placeholder="Ask anything about 50 companies, in English or Roman Urdu" required>
+      <kbd>Ctrl K</kbd>
+      <button type="submit" id="send">Ask</button>
+    </form>
       <div class="welcome" id="welcome">
         <div class="card hero">
           <h2>Ask 500 annual reports.<br>See the page behind every answer.</h2>
@@ -64,11 +64,13 @@
       <div id="thread" aria-live="polite"></div>
     </section>
 
-    <section class="card viewer" id="viewer" aria-label="Document viewer">
+    <section class="card viewer" id="viewer" aria-label="Document viewer" hidden>
       <div class="vh">
         <div class="vh-title"><b id="v-title">Document viewer</b><span id="v-sub">The cited 10-K page appears here</span></div>
         <div class="tabs" id="v-tabs"></div>
+        <button type="button" class="v-close" id="v-close" aria-label="Close the document viewer" title="Close">×</button>
       </div>
+      <div class="figtabs" id="v-figs" hidden></div>
       <div class="vw">
         <div class="thumbs" id="v-thumbs"></div>
         <div class="page-wrap empty" id="v-page">
