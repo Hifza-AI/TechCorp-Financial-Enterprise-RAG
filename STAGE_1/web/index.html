@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TechCorp Financial RAG</title>
+<meta name="description" content="Ask questions about 500 SEC 10-K filings from 50 US companies. Every answer cites its page; every figure is checked against SEC data.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<nav class="rail" aria-label="Sections">
+  <a class="logo" href="/" aria-label="Home"></a>
+  <button class="ri on" data-panel="ask" type="button"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>Ask</button>
+  <button class="ri" data-panel="compare" type="button"><svg viewBox="0 0 24 24"><path d="M5 20V11M11 20V4M17 20v-7M22 20H2"/></svg>Compare</button>
+  <button class="ri" data-panel="filings" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Filings</button>
+  <button class="ri" data-panel="saved" type="button"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Saved</button>
+  <button class="ri bottom" data-panel="trust" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/></svg>Trust</button>
+</nav>
+
+<div class="app">
+  <header class="bar">
+    <div class="title"><h1>TechCorp Financial RAG</h1><span>500 10-K filings · 50 companies · FY2016–2025</span></div>
+    <form class="search" id="ask" autocomplete="off">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <label for="q" class="visually-hidden">Ask a question</label>
+      <input id="q" maxlength="500" placeholder="Ask anything about 50 companies, in English or Roman Urdu" required>
+      <kbd>Ctrl K</kbd>
+      <button type="submit" id="send">Ask</button>
+    </form>
+    <span class="score" title="55 of 60 hand-written questions the system had never seen">91.7% correct on unseen questions</span>
+  </header>
+
+  <aside class="drawer" id="drawer" hidden>
+    <div class="drawer-head"><h2 id="drawer-title"></h2><button type="button" class="x" id="drawer-close" aria-label="Close">×</button></div>
+    <div id="drawer-body"></div>
+  </aside>
+
+  <div class="body">
+    <section class="col" id="left">
+      <div class="welcome" id="welcome">
+        <div class="card hero">
+          <h2>Ask 500 annual reports.<br>See the page behind every answer.</h2>
+          <p>Answers come from the companies' own 10-K filings. Figures are checked against the SEC's XBRL data, and the cited page opens next to the answer with the number highlighted.</p>
+          <div class="hero-stats">
+            <div><b>91.7%</b><span>correct on 60 unseen questions</span></div>
+            <div><b>98.3%</b><span>answers stay within their sources</span></div>
+            <div><b>97.9%</b><span>PDF figures match SEC data</span></div>
+          </div>
+        </div>
+        <h3 class="try-h">Try a question</h3>
+        <div class="tries" id="tries">
+          <button type="button" data-q="mughy Costco ki net loss batao recent year ka"><span>Roman Urdu, wrong premise</span>Costco ki net loss batao</button>
+          <button type="button" data-q="Compare AMD and 3M's diluted EPS in 2020."><span>Compare two companies</span>AMD vs 3M diluted EPS, 2020</button>
+          <button type="button" data-q="How did tariffs hit CAT's profits in 2025?"><span>Explain a change</span>Tariffs and Caterpillar, 2025</button>
+          <button type="button" data-q="Who audited Lockheed Martin's financial statements for 2022?"><span>Find a fact</span>Lockheed Martin's auditor, 2022</button>
+          <button type="button" data-q="What is Nordson's Ascend strategy?"><span>Read strategy</span>Nordson's Ascend strategy</button>
+          <button type="button" data-q="Which companies and years do you cover?"><span>About the data</span>Which companies and years?</button>
+        </div>
+      </div>
+      <div id="thread" aria-live="polite"></div>
+    </section>
+
+    <section class="card viewer" id="viewer" aria-label="Document viewer">
+      <div class="vh">
+        <div class="vh-title"><b id="v-title">Document viewer</b><span id="v-sub">The cited 10-K page appears here</span></div>
+        <div class="tabs" id="v-tabs"></div>
+      </div>
+      <div class="vw">
+        <div class="thumbs" id="v-thumbs"></div>
+        <div class="page-wrap empty" id="v-page">
+          <div class="v-empty">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="14" y="8" width="36" height="48" rx="3"/><path d="M22 20h20M22 28h20M22 36h12"/><rect x="20" y="42" width="24" height="6" rx="1" class="hl"/></svg>
+            <p>Ask a question. The page each answer relies on opens here, with the figure or passage highlighted.</p>
+          </div>
+        </div>
+      </div>
+      <div class="vf" id="v-actions"></div>
+    </section>
+  </div>
+</div>
+
+<template id="turn-tpl">
+  <article class="turn">
+    <div class="card qa">
+      <div class="you"><i>You</i><span class="lang"></span><button type="button" class="star" title="Save this answer" aria-label="Save this answer">☆</button></div>
+      <h2 class="q"></h2>
+      <div class="ans"></div>
+      <div class="trail" hidden></div>
+    </div>
+    <div class="kpis" hidden></div>
+    <div class="card chart" hidden></div>
+    <div class="next" hidden></div>
+  </article>
+</template>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
