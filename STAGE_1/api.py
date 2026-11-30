@@ -23,15 +23,22 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional
 
+import urllib.request
+from functools import lru_cache
+
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer as A  # noqa: E402
+import sec_links  # noqa: E402
+from financials_db import METRIC_LABELS, fmt  # noqa: E402
 
 log = logging.getLogger("rag.api")
+WEB = HERE / "web"
 EVALUATED_MODEL = "groq:openai/gpt-oss-120b"    # held-out 91.7% isi model par naapa gaya; baqi sirf fallback
 MAX_QUESTION = 500                  # is se lamba sawal galti ya ghalat istemal hai
 SOURCE_TEXT_LIMIT = 1500            # response mein har source ka itna text (poora chunk UI ke liye kaafi)
@@ -138,6 +145,24 @@ class Backend:
             log.warning("request log not written: %s", e)
 
 
+@lru_cache(maxsize=2048)
+def sec_text(url):
+    """SEC asks automated requests to name a contact (SEC_USER_AGENT in .env)."""
+    ua = os.environ.get("SEC_USER_AGENT") or "TechCorp-Financial-RAG research demo"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": ua}), timeout=6) as r:
+        return r.read().decode("utf-8", errors="replace")
+
+
+def figure_row(r):
+    """One [D1] figure, ready to show: readable label and value, and a link to the statement that prints it."""
+    link = (sec_links.statement_url(r.get("sec_url"), r.get("metric"), r.get("value"), sec_text)
+            or sec_links.viewer_url(r.get("sec_url")))
+    return {"company": r.get("company"), "fiscal_year": r.get("fiscal_year"), "metric": r.get("metric"),
+            "label": METRIC_LABELS.get(r.get("metric"), r.get("metric")),
+            "value": r.get("value"), "display": r.get("display") or fmt(r.get("value"), r.get("metric")),
+            "status": r.get("status"), "pdf_page": r.get("page"), "sec_link": link}
+
+
 def to_response(entry):
     cited = {c["tag"] for c in entry.get("citations") or []}
     sources = []
@@ -148,7 +173,8 @@ def to_response(entry):
             fiscal_year=int(year) if isinstance(year, int) or (isinstance(year, str) and year.isdigit()) else None,
             type=s.get("type", ""), section=s.get("section", ""),
             pages=[int(p) for p in s.get("pages") or [] if str(p).isdigit()],
-            text=(s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited, rows=s.get("rows")))
+            text=(s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited,
+            rows=[figure_row(r) for r in s["rows"]] if s.get("rows") else None))
     return AskResponse(
         question=entry["question"], answer=entry["answer"], not_stated=bool(entry.get("not_stated")),
         model=entry.get("model"), cached=bool(entry.get("cached")), structured_data=bool(entry.get("structured")),
@@ -167,6 +193,15 @@ app = FastAPI(title="TechCorp Financial RAG API", version="1.0",
               description="Questions over 500 SEC 10-K filings, answered with page-level citations.",
               lifespan=lifespan)
 app.state.backend = None
+
+
+if WEB.is_dir():
+    app.mount("/static", StaticFiles(directory=WEB), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(WEB / "index.html")
 
 
 @app.get("/health", response_model=Health)
