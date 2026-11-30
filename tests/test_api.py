@@ -123,3 +123,22 @@ def test_default_chain_puts_the_evaluated_model_first(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "retriever", types.SimpleNamespace(Retriever=lambda path: "R"))
     b = api.Backend.from_env()
     assert b.chain.models == [api.EVALUATED_MODEL, "gemini-2.5-flash", "groq:x"]
+
+
+def test_home_page_and_static_files_are_served(make_client):
+    client, _, _ = make_client()
+    r = client.get("/")
+    assert r.status_code == 200 and "Ask 500 annual reports" in r.text
+    assert client.get("/static/app.js").status_code == 200
+    assert client.get("/static/style.css").status_code == 200
+
+
+def test_figure_rows_get_labels_values_and_an_sec_link(monkeypatch):
+    def offline(url):
+        raise OSError("no network")
+    monkeypatch.setattr(api, "sec_text", offline)
+    row = api.figure_row({"company": "Costco", "fiscal_year": 2025, "metric": "net_income", "value": 8_099e6,
+                          "status": "sec_verified", "page": "38",
+                          "sec_url": "https://www.sec.gov/Archives/edgar/data/909832/000090983225000101/"})
+    assert row["label"] == "Net income" and row["display"] == "$8.10 billion" and row["pdf_page"] == "38"
+    assert row["sec_link"].startswith("https://www.sec.gov/cgi-bin/viewer?") and "0000909832-25-000101" in row["sec_link"]
