@@ -228,12 +228,13 @@ LIBRARY = pages.PdfLibrary()
 
 @app.get("/page", responses={200: {"content": {"image/png": {}}}, 404: {"description": "PDF or page not found"}})
 def page_image(file: str, page: int = Query(..., ge=1, le=2000), hl: List[str] = Query(default=[]),
-               width: int = Query(900, ge=80, le=1400)):
-    """One page of a 10-K as PNG, with the first matching `hl` term highlighted."""
+               width: int = Query(900, ge=80, le=1400), ctx: str = Query("", max_length=3000)):
+    """One page of a 10-K as PNG. Every `hl` term found is highlighted; if none is, the sentences that share the
+    most words with `ctx` (the answer's text citing this passage) are."""
     path = LIBRARY.path(file)
     if not path:
         raise HTTPException(status_code=404, detail="PDF not available on this server.")
-    out = pages.render(str(path), page, tuple(t for t in hl if t)[:4], width)
+    out = pages.render(str(path), page, tuple(t for t in hl if t)[:8], width, ctx.strip())
     if out is None:
         raise HTTPException(status_code=404, detail="No such page.")
     png, ypos = out
