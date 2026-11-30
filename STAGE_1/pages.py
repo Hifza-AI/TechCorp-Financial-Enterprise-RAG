@@ -44,6 +44,21 @@ class PdfLibrary:
     def path(self, file_name):
         return self.index.get(_key(file_name))
 
+    def find(self, company, year):
+        """The PDF of one company's 10-K for one year, by file name: 'NORDSON_2016_10K.pdf', 'Graco inc_2025_10K.pdf'.
+        The company part may be longer than the index name ('Graco' -> 'Graco inc'), so the best match is the
+        shortest name that starts with the company and contains the year."""
+        comp = _key(company)
+        try:
+            year = int(year)
+        except (TypeError, ValueError):
+            return None
+        if not comp:
+            return None
+        hits = [(len(k), p) for k, p in self.index.items()
+                if k.startswith(comp) and re.search(rf"(?<!\d){year}(?!\d)", p.stem)]
+        return min(hits)[1] if hits else None
+
     def page_count(self, file_name):
         p = self.path(file_name)
         if not p:
