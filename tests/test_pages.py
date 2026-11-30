@@ -63,3 +63,15 @@ def test_render_reports_where_the_highlight_is(pdf_dir):
     png, (y, x) = pages.render(path, 2, ("8,099",), 300)
     assert png[:4] == b"\x89PNG" and 0.1 < y < 0.3 and 0.2 < x < 0.6     # near the top, left of centre
     assert pages.render(path, 2, ("not on page",), 300)[1] is None
+
+
+def test_find_by_company_and_year(tmp_path):
+    d = tmp_path / "pdfs"
+    for rel in ["NORDSON/NORDSON_2016_10K.pdf", "NORDSON/NORDSON_2017_10K.pdf", "Graco/Graco inc_2025_10K.pdf",
+                "Graco/Graco inc_2024_10K.pdf"]:
+        (d / rel).parent.mkdir(parents=True, exist_ok=True)
+        (d / rel).write_bytes(b"%PDF-1.4\n")
+    lib = pages.PdfLibrary(d)
+    assert lib.find("NORDSON", 2017).name == "NORDSON_2017_10K.pdf"
+    assert lib.find("Graco", 2025).name == "Graco inc_2025_10K.pdf"
+    assert lib.find("Graco", 2019) is None and lib.find("Nope", 2025) is None and lib.find("Graco", None) is None
