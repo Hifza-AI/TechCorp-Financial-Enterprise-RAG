@@ -20,7 +20,12 @@ MAX_WIDTH = 1400
 
 
 def _key(name):
-    return re.sub(r"[^a-z0-9]", "", Path(str(name)).stem.lower()) if name else ""
+    """'Costco_2025_10K.pdf', 'Costco 2025 10K' and the chunk file 'Costco_2025_10K_chunks.json' -> one key."""
+    if not name:
+        return ""
+    stem = re.sub(r"\.(pdf|json)$", "", Path(str(name)).name, flags=re.I)
+    stem = re.sub(r"[_ -]?chunks$", "", stem, flags=re.I)
+    return re.sub(r"[^a-z0-9]", "", stem.lower())
 
 
 class PdfLibrary:
