@@ -690,16 +690,22 @@ def about_data(retriever, question):
     if not (ABOUT_DATA.search(question) and ABOUT_YOU.search(question)):
         return None
     years = getattr(retriever, "_years_by_company", {}) or {}
-    names = sorted(getattr(retriever, "known_companies", []) or years)
+    names = list(getattr(retriever, "known_companies", []) or years)
     if not names:
         return None
+    try:
+        from retriever import display_name          # "KImberly_Clark" -> "Kimberly-Clark", "CHEVRON" -> "Chevron"
+    except Exception:                               # noqa: BLE001
+        display_name = str
+    show = lambda n: display_name(n)                                                  # noqa: E731
+    names = sorted(names, key=lambda n: show(n).lower())
     try:
         asked = sorted(retriever._detect_companies(question) or [])
     except Exception:                                   # noqa: BLE001
         asked = []
     span = lambda ys: f"fiscal {min(ys)}-{max(ys)}" if ys else "no years"          # noqa: E731
     if asked:
-        text = "\n".join(f"- {n}: {len(years.get(n, []))} annual reports (Form 10-K), {span(years.get(n, []))}"
+        text = "\n".join(f"- {show(n)}: {len(years.get(n, []))} annual reports (Form 10-K), {span(years.get(n, []))}"
                          for n in asked)
         text = "Coverage for the companies you named:\n" + text
     else:
@@ -707,7 +713,7 @@ def about_data(retriever, question):
         total = sum(len(ys) for ys in years.values())
         text = (f"I answer from {total} annual reports (Form 10-K) filed by {len(names)} US companies, "
                 f"{span(all_years)} (the latest fiscal year depends on when each company's year ends; "
-                f"usually ten consecutive reports per company).\n\nCompanies: {', '.join(names)}.")
+                f"usually ten consecutive reports per company).\n\nCompanies: {', '.join(show(n) for n in names)}.")
     return {"question": question, "answer": text, "model": "index catalog", "cached": False,
             "not_stated": False, "structured": False, "sources": [], "citations": [], "error": None,
             "seconds": 0.0, "retrieval_matched": True}
