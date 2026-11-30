@@ -342,16 +342,53 @@
     if (s.file_name) actions.push(`<a class="primary" href="/pdf?file=${encodeURIComponent(s.file_name)}#page=${page || 1}" target="_blank" rel="noopener">Open full 10-K</a>`);
     actions.push(`<button type="button" data-cite="${esc(`${s.company}, Form 10-K for fiscal ${s.fiscal_year}${page ? `, page ${(s.pages || []).join(", ")}` : ""}`)}">Copy citation</button>`);
     setActions(actions);
-    const words = (s.text || "").replace(/\|/g, " ").match(/[A-Za-z0-9$%,.()'-]+/g) || [];
-    const hl = words.length >= 4 ? [words.slice(0, 6).join(" "), words.slice(0, 4).join(" ")] : [];
+    const hl = passageHighlights(s, current && current.data);
     const fallback = () => { vThumbs.innerHTML = ""; vPage.classList.remove("empty"); vPage.innerHTML = `<div class="passage"><h5>Passage from the 10-K</h5>${esc(s.text)}</div>`; };
     if (s.file_name && page) showPage(s.file_name, page, hl, fallback);
     else fallback();
   }
 
   let zoom = 1.3;                                    // page width as a multiple of the viewer width
+  // What to mark on a passage's page: figures the answer cites from this passage (they appear on the page as
+  // printed, e.g. 693.5), then the opening words of a few lines of the passage. PDF tables break text into
+  // columns, so a single opening phrase is often not found; several short candidates usually are.
+  function passageHighlights(s, data) {
+    // Mark what the answer actually used from this passage: numbers and named items
+    // (bold terms, bullet heads) that appear in the passage text. Items from sentences
+    // citing this passage come first. Opening words of the passage are only a fallback.
+    const text = String(s.text || "");
+    const low = text.toLowerCase();
+    const answer = String((data && data.answer) || "");
+    const parts = answer.split(/(?<=[.!?])\s+|\n+/);
+    const cited = parts.filter((p) => p.includes(`[${s.tag}]`));
+    const out = [];
+    const add = (t) => {
+      t = t.replace(/^[\s"'(]+|[\s"'),.:;]+$/g, "");
+      if (t.length < 3 || /^(19|20)\d\d$/.test(t) || out.includes(t)) return;
+      if (/\d/.test(t) ? text.includes(t) : low.includes(t.toLowerCase())) out.push(t);
+    };
+    const numbers = (p) => (p.match(/\d[\d,]*\.?\d*/g) || []).forEach(add);
+    const names = (p) => {
+      const found = (p.match(/\*\*([^*]+)\*\*/g) || []).map((m) => m.slice(2, -2));
+      const head = p.match(/^\s*(?:[-*•]|\d+\.)\s+\**([^*\n]{2,60}?)\**\s+[-–—:]\s/);
+      if (head) found.push(head[1]);
+      found.filter((f) => !/\d/.test(f)).forEach((f) => f.split(/\s*[\/,&]\s*|\s+and\s+/).forEach(add));
+    };
+    cited.forEach(numbers); cited.forEach(names);
+    parts.forEach(numbers); parts.forEach(names);
+    // Also send what the answer said from this passage; the server marks the sentences on the PDF page
+    // that share the most words with it, besides the exact terms. Uncited passages get no context.
+    const paras = answer.split(/\n\s*\n/).filter((p) => p.includes(`[${s.tag}]`));
+    const ctx = paras.map((p) => p.replace(/\[S\d+\]|\*\*|^\s*(?:[-*•]|\d+\.)\s+/g, " ")).join(" ").replace(/\s+/g, " ").trim();
+    return { terms: out.slice(0, 8), ctx: ctx.slice(0, 2500) };
+  }
+
   function showPage(file, page, hl, onFail) {
-    const q = (p, w, withHl) => `/page?file=${encodeURIComponent(file)}&page=${p}&width=${w}` + (withHl ? hl.map((h) => `&hl=${encodeURIComponent(h)}`).join("") : "");
+    // hl: a list of exact terms, or { terms, ctx } from passageHighlights
+    const terms = Array.isArray(hl) ? hl : hl.terms || [];
+    const ctx = Array.isArray(hl) ? "" : hl.ctx || "";
+    const q = (p, w, withHl) => `/page?file=${encodeURIComponent(file)}&page=${p}&width=${w}` +
+      (withHl ? terms.map((h) => `&hl=${encodeURIComponent(h)}`).join("") + (ctx ? `&ctx=${encodeURIComponent(ctx)}` : "") : "");
     vPage.classList.remove("empty");
     vPage.innerHTML = `<div class="loading">Opening page ${page}…</div>`;
     fetch(q(page, 1400, true)).then(async (r) => {
