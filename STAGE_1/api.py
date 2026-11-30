@@ -172,6 +172,16 @@ def figure_row(r):
             "highlight": sec_links.highlight_terms(r.get("value"), r.get("metric")), "sec_link": link}
 
 
+def source_file(s):
+    """PDF file name for a passage: given, or found from its company and fiscal year (retrieval does not return it)."""
+    if s.get("type") == "structured":
+        return None
+    if s.get("file_name") and LIBRARY.path(s["file_name"]):
+        return s["file_name"]
+    p = LIBRARY.find(s.get("company_key") or s.get("company"), s.get("year"))
+    return p.name if p else None
+
+
 def to_response(entry):
     cited = {c["tag"] for c in entry.get("citations") or []}
     sources = []
@@ -182,7 +192,7 @@ def to_response(entry):
             fiscal_year=int(year) if isinstance(year, int) or (isinstance(year, str) and year.isdigit()) else None,
             type=s.get("type", ""), section=s.get("section", ""),
             pages=[int(p) for p in s.get("pages") or [] if str(p).isdigit()],
-            text=(s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited, file_name=s.get("file_name"),
+            text=(s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited, file_name=source_file(s),
             rows=[figure_row(r) for r in s["rows"]] if s.get("rows") else None))
     return AskResponse(
         question=entry["question"], answer=entry["answer"], not_stated=bool(entry.get("not_stated")),
