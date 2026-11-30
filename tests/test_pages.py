@@ -75,3 +75,34 @@ def test_find_by_company_and_year(tmp_path):
     assert lib.find("NORDSON", 2017).name == "NORDSON_2017_10K.pdf"
     assert lib.find("Graco", 2025).name == "Graco inc_2025_10K.pdf"
     assert lib.find("Graco", 2019) is None and lib.find("Nope", 2025) is None and lib.find("Graco", None) is None
+
+
+def test_short_names_match_whole_words_only(tmp_path):
+    fitz = pytest.importorskip("fitz")
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_text((72, 100), "Cloud data platform for buyers.", fontsize=11)
+    page.insert_text((72, 400), "DAT - electronic marketplaces", fontsize=11)
+    path = tmp_path / "short.pdf"
+    doc.save(path)
+    y, _ = pages.render(str(path), 1, ("DAT",), 300)[1]
+    assert y > 0.4                                      # the "DAT" line, not the "data" one near the top
+    assert pages.render(str(path), 1, ("MHA",), 300)[1] is None
+
+
+def test_context_marks_the_sentence_the_answer_used(tmp_path):
+    fitz = pytest.importorskip("fitz")
+    doc = fitz.open()
+    page = doc.new_page()
+    page.insert_textbox(fitz.Rect(72, 80, 520, 200), "Critical audit matters are matters arising from the current "
+                        "period audit that were communicated to the audit committee.", fontsize=10)
+    page.insert_textbox(fitz.Rect(72, 500, 520, 640), "Our RF Technology segment provides radio frequency "
+                        "identification communication technology and software used in toll and traffic systems, "
+                        "security and access control and campus card systems.", fontsize=10)
+    path = tmp_path / "ctx.pdf"
+    doc.save(path)
+    ctx = "Radio-frequency identification (RFID) technology for toll and traffic systems and campus card systems."
+    y, _ = pages.render(str(path), 1, (), 300, ctx)[1]
+    assert y > 0.55                                     # the RF Technology sentence, not the audit one
+    assert pages.render(str(path), 1, (), 300, "")[1] is None
+    assert pages.render(str(path), 1, (), 300, "weather forecast tomorrow")[1] is None
