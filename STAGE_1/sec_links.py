@@ -22,6 +22,16 @@ PATTERNS = {
 FOLDER = re.compile(r"/Archives/edgar/data/(\d+)/(\d{18})/?$")
 
 
+def viewer_url(sec_url):
+    """Fallback: the filing's Interactive Data viewer (statements menu) when the statement page is not found."""
+    m = FOLDER.search(sec_url or "")
+    if not m:
+        return sec_url or ""
+    cik, d = m.group(1), m.group(2)
+    return (f"https://www.sec.gov/cgi-bin/viewer?action=view&cik={cik}"
+            f"&accession_number={d[:10]}-{d[10:12]}-{d[12:]}&xbrl_type=v")
+
+
 def statement_kind(metric):
     return "balance" if metric in BALANCE else "cash_flow" if metric in CASH_FLOW else "income"
 
