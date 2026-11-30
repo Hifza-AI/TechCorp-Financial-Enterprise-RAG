@@ -27,13 +27,15 @@ import urllib.request
 from functools import lru_cache
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import Query
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import answer as A  # noqa: E402
+import pages  # noqa: E402
 import sec_links  # noqa: E402
 from financials_db import METRIC_LABELS, fmt  # noqa: E402
 
@@ -66,6 +68,7 @@ class Source(BaseModel):
     pages: List[int] = []
     text: str
     cited: bool
+    file_name: Optional[str] = None
     rows: Optional[List[dict]] = Field(None, description="Structured source only: each figure with its SEC "
                                                         "status, PDF page and filing link")
 
@@ -157,10 +160,16 @@ def figure_row(r):
     """One [D1] figure, ready to show: readable label and value, and a link to the statement that prints it."""
     link = (sec_links.statement_url(r.get("sec_url"), r.get("metric"), r.get("value"), sec_text)
             or sec_links.viewer_url(r.get("sec_url")))
-    return {"company": r.get("company"), "fiscal_year": r.get("fiscal_year"), "metric": r.get("metric"),
+    try:
+        from retriever import display_name
+    except Exception:                               # noqa: BLE001
+        display_name = str
+    return {"company": r.get("company"), "company_display": display_name(r.get("company") or ""),
+            "fiscal_year": r.get("fiscal_year"), "metric": r.get("metric"),
             "label": METRIC_LABELS.get(r.get("metric"), r.get("metric")),
             "value": r.get("value"), "display": r.get("display") or fmt(r.get("value"), r.get("metric")),
-            "status": r.get("status"), "pdf_page": r.get("page"), "sec_link": link}
+            "status": r.get("status"), "pdf_page": r.get("page"), "file_name": r.get("file_name"),
+            "highlight": sec_links.highlight_terms(r.get("value"), r.get("metric")), "sec_link": link}
 
 
 def to_response(entry):
@@ -173,7 +182,7 @@ def to_response(entry):
             fiscal_year=int(year) if isinstance(year, int) or (isinstance(year, str) and year.isdigit()) else None,
             type=s.get("type", ""), section=s.get("section", ""),
             pages=[int(p) for p in s.get("pages") or [] if str(p).isdigit()],
-            text=(s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited,
+            text=(s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited, file_name=s.get("file_name"),
             rows=[figure_row(r) for r in s["rows"]] if s.get("rows") else None))
     return AskResponse(
         question=entry["question"], answer=entry["answer"], not_stated=bool(entry.get("not_stated")),
@@ -202,6 +211,69 @@ if WEB.is_dir():
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(WEB / "index.html")
+
+
+LIBRARY = pages.PdfLibrary()
+
+
+@app.get("/page", responses={200: {"content": {"image/png": {}}}, 404: {"description": "PDF or page not found"}})
+def page_image(file: str, page: int = Query(..., ge=1, le=2000), hl: List[str] = Query(default=[]),
+               width: int = Query(900, ge=80, le=1400)):
+    """One page of a 10-K as PNG, with the first matching `hl` term highlighted."""
+    path = LIBRARY.path(file)
+    if not path:
+        raise HTTPException(status_code=404, detail="PDF not available on this server.")
+    out = pages.render(str(path), page, tuple(t for t in hl if t)[:4], width)
+    if out is None:
+        raise HTTPException(status_code=404, detail="No such page.")
+    png, ypos = out
+    headers = {"Cache-Control": "public, max-age=86400", "Access-Control-Expose-Headers": "X-Highlight"}
+    if ypos is not None:
+        headers["X-Highlight"] = f"{ypos[0]},{ypos[1]}"                # where the highlight is, so the viewer can scroll to it
+    return Response(png, media_type="image/png", headers=headers)
+
+
+@app.get("/pdf")
+def pdf_file(file: str):
+    """The whole 10-K PDF (the browser opens it at #page=N)."""
+    path = LIBRARY.path(file)
+    if not path:
+        raise HTTPException(status_code=404, detail="PDF not available on this server.")
+    return FileResponse(path, media_type="application/pdf", headers={"Content-Disposition": "inline"})
+
+
+@app.get("/trend")
+def trend(company: str, metric: str):
+    """Ten years of one metric for one company from the SEC-checked serving table."""
+    fd = A.financial_data()
+    if fd is None or metric not in METRIC_LABELS:
+        raise HTTPException(status_code=404, detail="No structured data.")
+    import sqlite3
+    con = sqlite3.connect(f"file:{fd.path}?mode=ro", uri=True)
+    try:
+        rows = con.execute("SELECT fiscal_year, value, status FROM financials WHERE company=? AND metric=? "
+                           "AND status NOT IN ('pdf_suspect', 'pdf_conflict') AND value IS NOT NULL "
+                           "ORDER BY fiscal_year", (company, metric)).fetchall()
+    finally:
+        con.close()
+    return {"company": company, "metric": metric, "label": METRIC_LABELS[metric],
+            "points": [{"fiscal_year": y, "value": v, "display": fmt(v, metric), "status": st} for y, v, st in rows]}
+
+
+@app.get("/coverage")
+def coverage(request: Request):
+    """Companies in the index with their fiscal years (for the page's company register)."""
+    r = request.app.state.backend.retriever
+    years = getattr(r, "_years_by_company", {}) or {}
+    try:
+        from retriever import display_name
+    except Exception:                               # noqa: BLE001
+        display_name = str
+    companies = [{"name": display_name(n), "key": n, "first_year": min(years.get(n) or [0]) or None,
+                  "last_year": max(years.get(n) or [0]) or None, "filings": len(years.get(n) or [])}
+                 for n in (getattr(r, "known_companies", None) or years)]
+    companies.sort(key=lambda c: c["name"].lower())
+    return {"companies": companies, "filings": sum(c["filings"] for c in companies)}
 
 
 @app.get("/health", response_model=Health)
