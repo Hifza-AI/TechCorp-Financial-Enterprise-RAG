@@ -329,7 +329,10 @@ METRIC_PATTERNS = [
     ("operating_income", r"\b(?:operating (?:income|profit|loss)|income from operations)\b"),
     # "profit" akela = net income ("gross profit" / "operating profit" nahi)
     # Roman Urdu (munafa / nuqsan, "loss hua") and a bare "income" that is not another income line also count.
-    ("net_income", r"\b(?:net (?:income|earnings|profit|loss)|(?<!gross )(?<!operating )prof(?:its?|ir|et))\b|"
+    ("net_income", r"\b(?:net (?:income|earnings|profit|loss)|(?<!gross )(?<!operating )prof(?:its?|ir|et)|"
+                   r"(?<!gross )(?<!operating )profitab\w*|bottom line|lost money|"
+                   r"(?:make|makes|made|post|posts|posted|report|reports|reported|record|recorded|incur|incurred) "
+                   r"an? (?:net )?loss)\b|"
                    r"\b(?:munaa?f[ae]|nuq?s(?:a|aa)n|nuksaan|nuksan)\b|\blosse?s? (?:hua|hui|huwa|tha|thi)\b|"
                    r"(?<!operating )(?<!other )(?<!interest )(?<!investment )(?<!comprehensive )(?<!before )"
                    r"(?<!pretax )(?<!pre-tax )(?<!taxable )\bincome\b(?! tax| before| from| statements?| taxes)"),
@@ -347,7 +350,8 @@ METRIC_PATTERNS = [
              r"(?<!free )(?<!net )cash(?! (?:flows?|from|provided|generated|used|dividends?|paid|taxes|"
              r"conversion|returned|and equivalents)))\b|\bcash and equivalents\b"),
     ("capex", r"\b(?:capital expenditures?|capex|capital spending|capital investments?|purchases? of property)\b"),
-    ("revenue", r"\b(?:revenues?|net sales|total sales|sales|(?<!inventory )(?<!asset )turnover)\b"),
+    ("revenue", r"\b(?:revenues?|revnues?|revenu|reveune|net sales|total sales|sales|top ?line|"
+                r"(?<!inventory )(?<!asset )turnover)\b"),
 ]
 # Bayani sawal (policy / kyun / kaise) -> structured number ki zaroorat nahi
 DESCRIPTIVE = re.compile(r"\b(?:recogni[sz]\w*|polic\w*|why|strategy|risks?|describe|explain|segment\w*|"
@@ -355,7 +359,11 @@ DESCRIPTIVE = re.compile(r"\b(?:recogni[sz]\w*|polic\w*|why|strategy|risks?|desc
 # "which year was it highest", "10 saal", "sabse zyada" -> every year on record, not just the last three
 TREND = re.compile(r"\b(?:trend|over the (?:years|past|last)|history|historical|since|each year|every year|"
                    r"saalon|har saal|\d+ (?:saal|years)|ten years|highest|lowest|best year|worst year|"
-                   r"which year|what year|kis saal|kon(?:se|si)? saal|sabse (?:zyada|ziada|kam)|record)\b", re.I)
+                   r"which year|what year|kis saal|kon(?:se|si)? saal|sabse (?:zyada|ziada|kam)|record|"
+                   r"(?:last|past|previous) \w+ (?:fiscal )?years)\b", re.I)
+# "last five fiscal years" -> exactly that many of the latest years
+WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+LAST_N = re.compile(r"\b(?:last|past|previous) (\d+|two|three|four|five|six|seven|eight|nine|ten) (?:fiscal )?years\b", re.I)
 SERVE = ("sec_verified", "sec_only", "pdf_verified", "pdf_unchecked", "pdf_conflict")
 STATUS_TEXT = {
     "sec_verified": "matches SEC XBRL and the filing's own table",
@@ -375,7 +383,7 @@ def detect_metrics(question):
 # -> beech ke saal bhi.  "change from 2019 to 2022" / "2019 vs 2022" -> sirf dono kinare.
 RANGE = re.compile(r"((?:19|20)\d{2})\s*(?:-|–|—|through|thru|until|till)\s*(?:fy\s*)?((?:19|20)\d{2})", re.I)
 SPAN = re.compile(r"((?:19|20)\d{2})\s*(?:to|and)\s*(?:fy\s*)?((?:19|20)\d{2})", re.I)
-EVERY = re.compile(r"\b(?:each|every|per) year\b|\bannual(?:ly)?\b|\byearly\b|\byear by year\b|\bhar saal\b|"
+EVERY = re.compile(r"\b(?:each|every|per|any) year\b|\bin which years?\b|\bannual(?:ly)?\b|\byearly\b|\byear by year\b|\bhar saal\b|"
                    r"\bsaal ba saal\b|\blist\b|\bbreakdown\b", re.I)
 
 
@@ -430,6 +438,9 @@ class FinancialData:
                 if years:
                     want = set(years) | {y - 1 for y in years if len(years) == 1}   # ek saal -> pichla bhi (badlao)
                     pick = [r for r in rows if r["fiscal_year"] in want]
+                elif LAST_N.search(question):
+                    n = LAST_N.search(question).group(1).lower()
+                    pick = rows[-int(WORDS.get(n, n)):]
                 elif TREND.search(question):
                     pick = rows
                 else:
@@ -437,6 +448,12 @@ class FinancialData:
                 if not pick:
                     continue
                 lines.append(f"{comp} -- {METRIC_LABELS[m]}" + (" (USD per share)" if m == "eps_diluted" else ""))
+                ends = sorted(years) if years else []
+                if (len(ends) >= 2 and ends[-1] - ends[0] > 1 and ends[0] in by_year and ends[-1] in by_year
+                        and m != "eps_diluted"):
+                    a_, b_ = by_year[ends[0]]["value"], by_year[ends[-1]]["value"]
+                    if a_ is not None and b_ is not None:
+                        lines.append(f"  Change FY{ends[0]} to FY{ends[-1]}: {fmt(b_ - a_, m)}{pct_text(b_, a_)}")
                 for r in pick:
                     y = r["fiscal_year"]
                     prev = by_year.get(y - 1)
