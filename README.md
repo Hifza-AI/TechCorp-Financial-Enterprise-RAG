@@ -4,6 +4,14 @@
 
 A local, verifiable Retrieval-Augmented Generation (RAG) knowledge base over **500 SEC 10-K annual reports** (50 US public companies × 10 fiscal years). Every answer is traceable to a company, fiscal year, section and page number in the original filing.
 
+![The web app: an answer with citations, and the cited 10-K page with the figures highlighted](docs/screenshot.png)
+
+*Ask in English or Roman Urdu. Every claim carries a source tag; clicking it opens the real 10-K page with the cited figures and sentences highlighted.*
+
+| Held-out accuracy (60 unseen questions, human labels) | Faithfulness | Financial facts | PDF figures vs SEC XBRL | Tests |
+|---|---|---|---|---|
+| **91.7%** | **98.3%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 113 offline, CI on every push |
+
 **Final Year Project** — BS INFORMATION TECHNOLOGY, Emerson University Multan
 **Supervisor:** Engr. Dr. Muhammad Naveed Yasir
 **Team:** Hifza Riaz (COSC232112112), Saman Saif (COSC232112102)
@@ -29,16 +37,32 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 9 | Hybrid retriever + evaluation suite | ✅ Complete, frozen (v2.4.1) | `retriever.py`, `eval_golden.py`, `ask.py` |
 | 10 | SQL track: PDF facts, SEC XBRL, validation, serving layer, routing | ✅ Complete | `facts_db.py`, `metrics_db.py`, `xbrl_db.py`, `validate_xbrl.py`, `financials_db.py`, `eval_sql.py`, `spotcheck.py` |
 | 11 | Answer layer: Groq / Gemini model chain, citations, "not stated" guard, SQL source | ✅ Complete | `answer.py`, `eval_answers.py`, `judge_calibration.py`, `compare_runs.py` |
-| 12 | HTTP API: `/health`, `/ask`, one JSON log line per request | ✅ Complete | `api.py` |
-| 13 | Automated tests (78, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
-| 14 | Streamlit app | ⬜ Planned | — |
-| 15 | Deployment (Docker) | ⬜ Planned | — |
+| 12 | HTTP API: `/health`, `/ask`, `/page`, `/trend`, `/coverage`, one JSON log line per request | ✅ Complete | `api.py` |
+| 13 | Automated tests (113, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
+| 14 | Web app: answers with clickable citations, PDF page viewer with highlights, company comparison, trend charts | ✅ Complete | `web/`, `pages.py`, `sec_links.py` (Streamlit prototype: `app.py`) |
+| 15 | Deployment (Docker, live demo) | 🟡 In progress | — |
+
+## The web app
+
+A FastAPI service serves a single-page app (`STAGE_1/web/`, plain HTML, CSS and JavaScript, no build step).
+
+- **Answers you can check.** Each sentence ends with a source tag. `S1`–`S5` are retrieved passages; `D1` is the structured value from the SQL track, verified against SEC XBRL.
+- **The real page, highlighted.** Clicking a tag opens the cited 10-K page, rendered from the original PDF. The figures, names and sentences the answer used are marked, and the viewer scrolls to them. Passages the answer did not cite are shown unmarked.
+- **Company comparison.** Questions about two companies give each one its own `D1` tab and its own verified page.
+- **Trends.** Number answers come with a chart of the same figure across the covered years.
+- **Coverage questions** ("which companies are covered?") are answered from the index catalogue, not the model.
+- **Links to the source** open the full 10-K and, for statement figures, the matching SEC statement page.
 
 ## Dataset
 
 - **Source:** SEC EDGAR — original 10-K annual report PDFs (no synthetic data)
 - **Scope:** 50 companies × 10 fiscal years = **500 filings**
-- **Output:** **40,027** retrieval chunks (text + whole-table chunks), **5,313** parsed tables → **147,640** structured facts
+- **Output:** **40,027** retrieval chunks (text + whole-table chunks) and **5,313** parsed tables
+- **Structured data (SQL track), in layers:**
+  - **Raw:** every PDF table cell, **1,004,264** facts
+  - **External:** SEC XBRL company facts for all 50 companies, **1,303,114** facts
+  - **Curated:** 12 core metrics per filing, with cross-year and balance checks
+  - **Serving:** one final value per company, fiscal year and metric, **5,389** values, **98.9%** backed by SEC XBRL, with the PDF page cited when the PDF value matches
 - Year labels are **fiscal** years as stated in each filing (e.g. a company whose fiscal year ends in January files FY2024 in early 2025).
 
 ## Pipeline
@@ -134,7 +158,7 @@ One answer was fixed (ServiceNow 2016 revenue) and none got worse. The gain is s
 
 **Prompt v4 was tested and rejected.** v4 added rules against unstated effects and widened scope. On the same 99 dev questions it scored lower on both measures (correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse, all descriptive answers that became incomplete), so v3 stays the default. The decision rule was fixed before the run.
 
-Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A9).
+Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A10).
 
 ## How to run
 
@@ -153,7 +177,7 @@ python STAGE_1/eval_golden.py --ablation
 # 4. Build the facts database from parsed tables
 python STAGE_1/facts_db.py
 
-# 5. Serve the answer layer over HTTP (API docs at http://localhost:8000/docs)
+# 5. Start the web app and API (app at http://localhost:8000, API docs at /docs)
 python -m uvicorn api:app --app-dir STAGE_1 --port 8000
 
 # 6. Run the tests (offline: no API keys, vector store or database needed)
@@ -214,7 +238,11 @@ STAGE_1/
 ├── facts_db.py … financials_db.py   SQL track (facts, SEC XBRL, validation, serving layer)
 ├── answer.py                   answer layer (model chain, prompt, citations, cache)
 ├── eval_answers.py             answer evaluation with LLM judge
-├── api.py                      FastAPI service
+├── api.py                      FastAPI service (answers, page images, trends, coverage)
+├── pages.py                    renders a 10-K page with the cited text highlighted
+├── sec_links.py                links to the filing and its SEC statement pages
+├── web/                        the web app (HTML, CSS, JavaScript)
+├── app.py                      Streamlit prototype
 └── ask.py                      interactive questions
 tests/                          offline unit and API tests (pytest)
 .github/workflows/tests.yml     CI: runs the tests on every push
@@ -229,8 +257,8 @@ requirements.txt                pinned runtime dependencies
 | 19–26 Nov | Gemini answer layer with citations, "not stated in the filing" guard, response cache |
 | 27 Nov | Automated tests, CI, HTTP API, pinned dependencies |
 | 27–29 Nov | Final evaluation: prompt v4 tested and rejected; 60 held-out questions, 91.7% correct with human labels |
-| 2–5 Dec | Streamlit app: query → answer → source chunk + page |
-| 6–7 Dec | Docker and deployment; updated limitations |
+| 30 Nov – 1 Dec | Web app: answers with citations, highlighted PDF pages, comparison, trends (done early) |
+| 2–7 Dec | Docker and live deployment; updated limitations |
 | 8–10 Dec | Report and presentation |
 
 ## Scope note
