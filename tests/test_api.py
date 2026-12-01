@@ -1,5 +1,6 @@
 """HTTP service: nakli backend ke saath (koi model, retriever ya API key nahi)."""
 import json
+import re
 
 import pytest
 
@@ -131,6 +132,15 @@ def test_home_page_and_static_files_are_served(make_client):
     assert r.status_code == 200 and "Ask 500 annual reports" in r.text
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/static/style.css").status_code == 200
+
+
+def test_new_web_files_are_never_hidden_by_the_browser_cache(make_client):
+    client, _, _ = make_client()
+    r = client.get("/")
+    assert r.headers["cache-control"] == "no-cache"
+    assert re.search(r'/static/app\.js\?v=[0-9a-f]+"', r.text) and re.search(r'/static/style\.css\?v=[0-9a-f]+"', r.text)
+    assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
+    assert re.search(r'window.RENDER_V="[0-9a-f]+"', r.text)                 # page images change when pages.py does
 
 
 def test_figure_rows_get_labels_values_and_an_sec_link(monkeypatch):
