@@ -632,7 +632,9 @@ def prepare(retriever, cache, question, k=5, only_model=None):
     data = structured_source(retriever, question)
     entry["structured"] = bool(data)
     if not resp["matched"] and not data:
-        entry.update(answer=f"{NOT_STATED} ({resp['reason']})", not_stated=True, cached=False,
+        unknown = re.match(r"No indexed data for '(.+)'", str(resp.get("reason") or ""))
+        text = not_covered(unknown.group(1)) if unknown else f"{NOT_STATED} ({resp['reason']})"
+        entry.update(answer=text, not_stated=True, cached=False,
                      sources=[], citations=[], seconds=round(time.time() - t0, 2))
         entry.pop("_t0")
         return {"entry": entry, "prompt": None, "key": None, "cached_text": None, "cached_model": None}
@@ -687,9 +689,22 @@ ABOUT_YOU = re.compile(
     r"|this index|ke paas|k paas)\b", re.I)
 
 
+# A short count question needs no "you": "Kitni companies hain?", "How many companies are there?"
+SHORT_COUNT = re.compile(
+    r"^\s*(how many|kitni|kitne)\s+(compan(?:y|ies)|firms?|filings?|reports?|10-?k|years?|saal)"
+    r"(?:\s+(?:are|there|is|hain|hen|hai|ha|ki|ka|ke|ko|data|do|you|have|covered|total|in|the|index|reports?))*[?.!]*\s*$",
+    re.I)
+
+
+def not_covered(name):
+    """Answer for a company that is not in the index, e.g. Tesla."""
+    return (f"{NOT_STATED} {name.strip().title()} is not one of the 50 companies covered, so there is no filing "
+            f"to answer from. Open Filings to see the companies and years that are covered.")
+
+
 def about_data(retriever, question):
     """Coverage question -> answer from the index itself (no model); None for ordinary questions."""
-    if not (ABOUT_DATA.search(question) and ABOUT_YOU.search(question)):
+    if not (ABOUT_DATA.search(question) and (ABOUT_YOU.search(question) or SHORT_COUNT.search(question))):
         return None
     years = getattr(retriever, "_years_by_company", {}) or {}
     names = list(getattr(retriever, "known_companies", []) or years)
