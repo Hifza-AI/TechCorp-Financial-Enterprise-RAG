@@ -112,9 +112,14 @@ def sentence_rects(page, context, top=2):
     if not want:
         return []
     sents, cur = [], []
-    for w in page.get_text("words"):                    # x0, y0, x1, y1, word, block, line, word_no
-        if cur and w[5] != cur[-1][5]:
-            sents.append(cur); cur = []                  # a new block also ends a sentence
+    for w in page.get_text("words", sort=True):         # x0, y0, x1, y1, word, block, line, word_no
+        if cur:
+            prev = cur[-1]
+            gap = w[1] - prev[3]                          # space between this line and the previous one
+            # a paragraph gap ends a sentence; block numbers are not used, since printed 10-Ks often
+            # put every line (or every span) in a block of its own
+            if gap > 0.8 * (prev[3] - prev[1]) or len(cur) >= 90:
+                sents.append(cur); cur = []
         cur.append(w)
         if re.search(r"[.;:]$", w[4]) and not re.fullmatch(r"(?:[A-Z]|[0-9.,]+|Inc|Co|No|U\.S|e\.g|i\.e)\.", w[4]):
             sents.append(cur); cur = []
