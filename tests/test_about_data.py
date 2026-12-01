@@ -18,6 +18,9 @@ class FakeRetriever:
     "Which companies do you cover?",
     "what data do you have",
     "kon kon si companies hen tumhare paas",
+    "Kitni companies hain?",
+    "How many companies are there?",
+    "kitne saal ka data hai",
 ])
 def test_coverage_questions_are_answered_from_the_index(q):
     entry = A.about_data(FakeRetriever(), q)
@@ -37,6 +40,8 @@ def test_coverage_for_a_named_company():
     "How many employees did PayPal have at the end of 2022?",
     "how many segments does graco have 2016",
     "Who does Intel compete with in the data center market?",
+    "How many companies did 3M acquire in 2020?",
+    "kitni companies ko Apple ne khareeda",
 ])
 def test_ordinary_questions_are_not_caught(q):
     assert A.about_data(FakeRetriever(), q) is None
@@ -60,3 +65,8 @@ def test_company_names_are_shown_cleanly():
         _years_by_company = {n: [2016] for n in known_companies}
     entry = A.about_data(R(), "Which companies do you cover?")
     assert "Companies: Chevron, eBay, Kimberly-Clark." in entry["answer"]
+
+
+def test_a_company_outside_the_index_is_named_plainly():
+    text = A.not_covered("tesla")
+    assert text.startswith(A.NOT_STATED) and "Tesla is not one of the 50 companies covered" in text
