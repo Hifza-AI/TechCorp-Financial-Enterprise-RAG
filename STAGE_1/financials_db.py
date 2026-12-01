@@ -328,7 +328,11 @@ METRIC_PATTERNS = [
     ("gross_profit", r"\bgross (?:profit|margin)\b"),
     ("operating_income", r"\b(?:operating (?:income|profit|loss)|income from operations)\b"),
     # "profit" akela = net income ("gross profit" / "operating profit" nahi)
-    ("net_income", r"\b(?:net (?:income|earnings|profit|loss)|(?<!gross )(?<!operating )profits?)\b"),
+    # Roman Urdu (munafa / nuqsan, "loss hua") and a bare "income" that is not another income line also count.
+    ("net_income", r"\b(?:net (?:income|earnings|profit|loss)|(?<!gross )(?<!operating )prof(?:its?|ir|et))\b|"
+                   r"\b(?:munaa?f[ae]|nuq?s(?:a|aa)n|nuksaan|nuksan)\b|\blosse?s? (?:hua|hui|huwa|tha|thi)\b|"
+                   r"(?<!operating )(?<!other )(?<!interest )(?<!investment )(?<!comprehensive )(?<!before )"
+                   r"(?<!pretax )(?<!pre-tax )(?<!taxable )\bincome\b(?! tax| before| from| statements?| taxes)"),
     ("rnd", r"\b(?:r ?& ?d|r and d|research and development)\b"),
     # "assets" / "liabilities" akele = total (current / intangible / lease wagaira nahi)
     ("total_assets", r"\b(?:total assets|(?<!current )(?<!intangible )(?<!net )(?<!other )(?<!tax )assets)\b"),
@@ -348,8 +352,10 @@ METRIC_PATTERNS = [
 # Bayani sawal (policy / kyun / kaise) -> structured number ki zaroorat nahi
 DESCRIPTIVE = re.compile(r"\b(?:recogni[sz]\w*|polic\w*|why|strategy|risks?|describe|explain|segment\w*|"
                          r"drivers?|factors?|guidance|outlook)\b", re.I)
+# "which year was it highest", "10 saal", "sabse zyada" -> every year on record, not just the last three
 TREND = re.compile(r"\b(?:trend|over the (?:years|past|last)|history|historical|since|each year|every year|"
-                   r"saalon|har saal)\b", re.I)
+                   r"saalon|har saal|\d+ (?:saal|years)|ten years|highest|lowest|best year|worst year|"
+                   r"which year|what year|kis saal|kon(?:se|si)? saal|sabse (?:zyada|ziada|kam)|record)\b", re.I)
 SERVE = ("sec_verified", "sec_only", "pdf_verified", "pdf_unchecked", "pdf_conflict")
 STATUS_TEXT = {
     "sec_verified": "matches SEC XBRL and the filing's own table",
