@@ -15,7 +15,7 @@ def test_wilson_handles_edges():
     assert hi == 1.0 and lo > 0.9
 
 
-E = pytest.importorskip("eval_answers")          # needs the retriever's libraries (faiss, scipy)
+E = pytest.importorskip("eval_answers", exc_type=ImportError)          # needs the retriever's libraries (faiss, scipy)
 
 
 def row(answer, question="How much did X earn in 2021?", type_="number"):
