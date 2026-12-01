@@ -1,7 +1,7 @@
 """Streamlit app: nakli backend ke saath (koi model, index ya API key nahi)."""
 import pytest
 
-pytest.importorskip("streamlit")
+pytest.importorskip("streamlit", exc_type=ImportError)
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
 import api  # noqa: E402
