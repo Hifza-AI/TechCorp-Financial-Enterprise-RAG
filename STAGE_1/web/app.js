@@ -94,7 +94,7 @@
 
   async function ask(question) {
     question = String(question || "").replace(/\s+/g, " ").trim();
-    if (question.length < 3) return;
+    if (question.length < 2) return;
     closeDrawer(); setRail("ask");
     welcome.hidden = true;
     input.blur();
@@ -148,7 +148,7 @@
         `<div><b>${(data.seconds ?? 0).toFixed(1)} s</b>${esc((data.model || "").replace(/^groq:/, "") || "answer")}${data.cached ? " · cached" : ""}</div>`,
       ].join("");
     }
-    trail.hidden = false;
+    trail.hidden = data.model === "front door";        // greeting, off-topic, advice: no sources to show
 
     // KPI cards: latest years, newest highlighted
     const kpis = turn.querySelector(".kpis");
@@ -195,7 +195,7 @@
   }
 
   function followUps(data, figs, passages, q) {
-    if (data.model === "index catalog") return ["Apple revenue 2016 to 2025", "Compare Intel and AMD revenue in 2023", "What risks did Boeing report in 2024?"];
+    if (data.model === "index catalog" || data.model === "front door") return ["Apple revenue 2016 to 2025", "Compare Intel and AMD revenue in 2023", "What risks did Boeing report in 2024?"];
     const co = figs.length ? name(figs[0]) : (passages[0] || {}).company;
     if (!co) return [];
     const year = figs.length ? Math.max(...figs.map((r) => r.fiscal_year)) : (passages[0] || {}).fiscal_year;
