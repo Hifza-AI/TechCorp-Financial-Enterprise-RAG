@@ -608,6 +608,7 @@ def structured_source(retriever, question):
     except Exception:                               # noqa: BLE001
         return None
     years = {int(y) for y in retriever.YEAR_PATTERN.findall(question)}
+    years |= {2000 + int(y) for y in re.findall(r"\bFY\s?'?(\d{2})\b", question, re.I)}   # "FY24" -> 2024
     return fin.source(question, comps, years)
 
 
@@ -633,7 +634,8 @@ def prepare(retriever, cache, question, k=5, only_model=None):
     entry["structured"] = bool(data)
     if not resp["matched"] and not data:
         unknown = re.match(r"No indexed data for '(.+)'", str(resp.get("reason") or ""))
-        text = not_covered(unknown.group(1)) if unknown else f"{NOT_STATED} ({resp['reason']})"
+        text = (not_covered(unknown.group(1)) if unknown
+                else out_of_range_text(resp.get("reason")) or f"{NOT_STATED} ({resp['reason']})")
         entry.update(answer=text, not_stated=True, cached=False,
                      sources=[], citations=[], seconds=round(time.time() - t0, 2))
         entry.pop("_t0")
@@ -696,6 +698,106 @@ SHORT_COUNT = re.compile(
     re.I)
 
 
+# ---------------------------------------------------------------- front door: questions the filings cannot answer
+# These get a short, plain reply without retrieval or a model call, so "hello" never pulls in an acquisition
+# called Hello and "what is 2+2" is not answered with "Not stated in the provided filings".
+GREETING = re.compile(r"^\s*(?:hi+|hello+|hey+|salaam?|salam|(?:as)?salam\w*(?:\s+o)?(?:\s+a?l[ae]?[iy]?kum)?|aoa|"
+                      r"good (?:morning|afternoon|evening))"
+                      r"(?:\s+(?:there|dost|friend|sir))?\s*[!.?]*\s*$", re.I)
+ABOUT_SYSTEM = re.compile(
+    r"\b(?:who (?:built|made|created|developed) (?:you|this)|who are you|what are you|what can you do|"
+    r"how (?:accurate|reliable|good) (?:are|is) (?:you|your|this)|tum kaun|ap kaun|aap kaun|kis ne banaya|kisne banaya|"
+    r"tumhe kis ne|kitne accurate|kitna accurate|what is this (?:system|app|tool))\b", re.I)
+MARKET = re.compile(r"\b(?:market cap\w*|market value|stock price|share price|current price|price target|"
+                    r"p\s*/\s*e|pe ratio|price[- ]to[- ]earnings|dividend yield|stock (?:go|going) up|share ki qeemat)\b", re.I)
+ADVICE = re.compile(r"\b(?:best (?:investment|stock|company to (?:buy|invest))|should i (?:buy|sell|invest)|"
+                    r"which (?:stock|company) (?:should|to) (?:i )?(?:buy|invest)|kis mein invest|invest karun|invest karoon)\b", re.I)
+CREATIVE = re.compile(r"\b(?:write|compose|tell|sunao|likho)\b.{0,30}\b(?:poem|nazm|joke|lateefa|song|story|"
+                      r"essay|rap)\b", re.I)
+OFF_TOPIC = re.compile(r"\b(?:weather|mausam|temperature|recipe)\b|"
+                       r"^\s*(?:what is |whats |kitna |kya hai )?\d+(?:\s*[-+*/x]\s*\d+)+\s*[?=]*\s*(?:kya hai|hota hai)?\s*\??\s*$",
+                       re.I)
+FOLLOW_UP = re.compile(r"^\s*(?:and|also|what about|how about|aur|uska|uski|iska|iski|its|their|same for)\b", re.I)
+ACROSS = re.compile(r"\b(?:which compan(?:y|ies)|kaun ?si company|kaunsi company|konsi company|sab se (?:bari|bara|zyada)"
+                    r"|sabse (?:bari|bara)|all (?:the )?companies|across (?:all )?companies|among (?:all|the) companies)\b", re.I)
+
+ABOUT_TEXT = ("I answer questions about the annual reports (Form 10-K) of 50 US public companies, fiscal 2016-2026. "
+              "Answers come from the filings themselves: every claim cites a passage or a figure checked against the "
+              "SEC's XBRL data, and the cited page opens next to the answer. On a held-out test set of questions written "
+              "before the run, 91.7% of answers were correct and 98.3% made no claim beyond their sources. Built by "
+              "Hifza Riaz and Saman Saif as a final year project (BS IT, Emerson University Multan). Try: "
+              "\"What was Apple's revenue in 2024?\" or \"Compare Nike and Costco net income in 2024.\"")
+
+
+def _reply(question, text, kind):
+    return {"question": question, "answer": text, "model": kind, "cached": False, "not_stated": False,
+            "structured": False, "sources": [], "citations": [], "error": None, "seconds": 0.0,
+            "retrieval_matched": False}
+
+
+def front_door(retriever, question):
+    """Greeting, questions about the system, market data, advice, off-topic and across-all-companies questions
+    -> a short plain reply (no retrieval, no model). None for everything else."""
+    try:
+        comps = set(retriever._detect_companies(question) or [])
+    except Exception:                                   # noqa: BLE001
+        comps = set()
+    q = question.strip()
+    if GREETING.search(q):
+        return _reply(question, "Hello! " + ABOUT_TEXT, "front door")
+    if ABOUT_SYSTEM.search(q):
+        return _reply(question, ABOUT_TEXT, "front door")
+    if MARKET.search(q):
+        return _reply(question, "Market data such as share price, market capitalisation or the P/E ratio is not part "
+                      "of a 10-K annual report, so I cannot give it. I can give the reported figures behind it, for "
+                      "example diluted EPS, net income or shares outstanding for a fiscal year.", "front door")
+    if ADVICE.search(q):
+        return _reply(question, "I do not give investment advice. I can show what the filings report, for example: "
+                      "\"Compare Apple and Microsoft net income in 2024\" or \"Which year had Nike's highest revenue?\"",
+                      "front door")
+    if CREATIVE.search(q) or (not comps and OFF_TOPIC.search(q)):
+        return _reply(question, "I only answer questions about the 10-K filings of the 50 companies covered. "
+                      "Try: \"What was Apple's revenue in 2024?\"", "front door")
+    if not comps and FOLLOW_UP.search(q):
+        return _reply(question, "Each question is answered on its own, so please name the company and the year, "
+                      "for example: \"What was Apple's net income in 2024?\"", "front door")
+    if not comps and ACROSS.search(q):
+        return _reply(question, "I compare named companies, up to four at a time, rather than ranking all 50 at once. "
+                      "Name the companies and the year, for example: \"Compare Walmart, Amazon and Costco revenue in "
+                      "2024.\" Open Filings to see the companies covered.", "front door")
+    return None
+
+
+def out_of_range_text(reason):
+    """'No data found for year(s) [2030]. Available years: {...}' -> a plain sentence, or None."""
+    m = re.match(r"No data found for year\(s\) \[([\d, ]+)\]\.(?: Available years: (\{.*\}))?", str(reason or ""))
+    if not m:
+        return None
+    asked = [int(y) for y in re.findall(r"\d{4}", m.group(1))]
+    spans = []
+    if m.group(2):
+        try:
+            import ast
+            from retriever import display_name
+            for comp, ys in ast.literal_eval(m.group(2)).items():
+                if ys:
+                    spans.append(f"{display_name(comp)}: fiscal {min(ys)}-{max(ys)}")
+        except Exception:                               # noqa: BLE001
+            spans = []
+    years = ", ".join(str(y) for y in asked)
+    future = any(y > 2026 for y in asked)
+    text = (f"{NOT_STATED} Fiscal {years} is outside the filings I have"
+            + (" (I report what companies filed; I do not forecast)" if future else "") + ".")
+    if spans:
+        text += " Covered: " + "; ".join(spans) + "."
+    return text
+
+
+COVER_ASK = re.compile(r"\b(?:do|does) (?:you|u|this system|the system) (?:have|cover|include) (?:any )?"
+                       r"(?:data|filings?|reports?|10-?ks?|information|info|coverage) (?:for|on|about|of)\b|"
+                       r"\b(?:do|does) (?:you|u) cover\b", re.I)
+
+
 def not_covered(name):
     """Answer for a company that is not in the index, e.g. Tesla."""
     return (f"{NOT_STATED} {name.strip().title()} is not one of the 50 companies covered, so there is no filing "
@@ -704,7 +806,8 @@ def not_covered(name):
 
 def about_data(retriever, question):
     """Coverage question -> answer from the index itself (no model); None for ordinary questions."""
-    if not (ABOUT_DATA.search(question) and (ABOUT_YOU.search(question) or SHORT_COUNT.search(question))):
+    if not ((ABOUT_DATA.search(question) and (ABOUT_YOU.search(question) or SHORT_COUNT.search(question)))
+            or COVER_ASK.search(question)):
         return None
     years = getattr(retriever, "_years_by_company", {}) or {}
     names = list(getattr(retriever, "known_companies", []) or years)
@@ -737,9 +840,12 @@ def about_data(retriever, question):
 
 
 def answer_one(retriever, client, cache, chain, question, k=5):
-    about = about_data(retriever, question)
+    about = about_data(retriever, question)           # coverage first: "which companies do you cover?"
     if about is not None:
         return about
+    door = front_door(retriever, question)
+    if door is not None:
+        return door
     prep = prepare(retriever, cache, question, k, only_model=chain.models[0] if len(chain.models) == 1 else None)
     if prep["prompt"] is None:
         return prep["entry"]
