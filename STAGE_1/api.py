@@ -54,7 +54,7 @@ ERROR_TEXT = {
 
 # ---------------------------------------------------------------- request / response shapes
 class AskRequest(BaseModel):
-    question: str = Field(..., min_length=3, max_length=MAX_QUESTION,
+    question: str = Field(..., min_length=2, max_length=MAX_QUESTION,                # "hi" is a question too
                           examples=["What was Apple's total revenue in fiscal 2021?"])
     k: int = Field(5, ge=1, le=10, description="How many retrieved chunks the model sees")
 
@@ -320,7 +320,7 @@ def health(request: Request):
 @app.post("/ask", response_model=AskResponse, responses={503: {"description": "No model available right now"}})
 def ask(req: AskRequest, request: Request):
     question = " ".join(req.question.split())
-    if len(question) < 3:
+    if len(question) < 2:
         raise HTTPException(status_code=422, detail="Question is empty.")
     entry = request.app.state.backend.ask(question, req.k)
     err = entry.get("error")
