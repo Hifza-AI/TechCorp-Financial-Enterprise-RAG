@@ -415,6 +415,9 @@ H20: the Graco working-capital sentence was retrieved but the table with the 702
 **A9: Right page not retrieved** · Impact: Data · Status: Known (retriever frozen)
 H14: Costco's merchandise costs (page 36) were not among the retrieved chunks, so the model answered "not stated" instead of guessing.
 
+**A10: Several questions in one** · Impact: Data · Status: Open
+Found while testing the web app: "Roper Technologies: in which year was revenue highest, what services does it offer, and who is the CEO?" retrieved only CEO and lease passages, so the services part was answered "not stated", although the same question asked alone is answered correctly from the business overview. The retriever searches once for the whole question, and the CEO and lease passages outrank the overview. Fix: split a multi-part question into sub-questions, retrieve for each, and merge the sources. Not applied, because it changes the frozen retriever and would need the held-out evaluation to be rerun.
+
 **Fixed after the held-out run: percent change across a loss.** The [D1] source printed "+260.9%" for Watts Water's operating income moving from a loss of 90.1 to a profit of 145.0 (H46). A percent change is not meaningful when either value is negative, so [D1] now states that instead. The held-out answers were not rerun.
 
 ---
