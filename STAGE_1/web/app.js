@@ -502,7 +502,7 @@
       return {
         title: "How far to trust it",
         html: `<div class="trust-grid">
-            <div><b>91.7%</b><span>correct on 60 hand-written questions the system never saw (human-labelled)</span></div>
+            <div><b>91.7%</b><span>correct on a held-out test set: questions written before the run, never used for tuning, and verified by hand</span></div>
             <div><b>98.3%</b><span>of those answers made no claim beyond their sources</span></div>
             <div><b>97.9%</b><span>of 4,339 PDF figures equal the SEC's XBRL data</span></div>
             <div><b>99.3%</b><span>of 150 new number questions routed to the right figures</span></div></div>
