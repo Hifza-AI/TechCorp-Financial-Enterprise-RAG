@@ -75,7 +75,7 @@
       if (!line.trim()) { i++; continue; }
       const para = [];
       while (i < lines.length && lines[i].trim() && !bullet.test(lines[i]) && !num.test(lines[i]) && !isRow(lines[i])) para.push(lines[i++].replace(/^#+\s*/, ""));
-      out.push(`<p>${inline(para.join(" "))}</p>`);
+      out.push(`<p>${para.map(inline).join("<br>")}</p>`);     // a single line break in the answer is kept
     }
     return out.join("");
   }
