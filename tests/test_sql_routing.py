@@ -74,7 +74,7 @@ def test_money_formatting(value, metric, text):
 
 def test_retriever_year_pattern_handles_commas():
     # R23: "2019," pehle ignore ho jata tha; "12,020" ya "$2,019" saal nahi
-    retriever = pytest.importorskip("retriever")
+    retriever = pytest.importorskip("retriever", exc_type=ImportError)
     yp = retriever.Retriever.YEAR_PATTERN
     assert {int(y) for y in yp.findall("Apple revenue in 2019, and 2020")} == {2019, 2020}
     assert yp.findall("it had 12,020 employees") == []
