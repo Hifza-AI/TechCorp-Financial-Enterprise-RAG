@@ -387,7 +387,7 @@
     // hl: a list of exact terms, or { terms, ctx } from passageHighlights
     const terms = Array.isArray(hl) ? hl : hl.terms || [];
     const ctx = Array.isArray(hl) ? "" : hl.ctx || "";
-    const q = (p, w, withHl) => `/page?file=${encodeURIComponent(file)}&page=${p}&width=${w}` +
+    const q = (p, w, withHl) => `/page?file=${encodeURIComponent(file)}&page=${p}&width=${w}&r=${window.RENDER_V || 0}` +
       (withHl ? terms.map((h) => `&hl=${encodeURIComponent(h)}`).join("") + (ctx ? `&ctx=${encodeURIComponent(ctx)}` : "") : "");
     vPage.classList.remove("empty");
     vPage.innerHTML = `<div class="loading">Opening page ${page}…</div>`;
