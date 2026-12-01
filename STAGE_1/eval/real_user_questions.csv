@@ -1,0 +1,101 @@
+id,category,asked_by,question,expected
+U01,number,recruiter,What was Apple's revenue in 2023?,A figure with D1 that matches SEC
+U02,number,recruiter,How much net income did Microsoft make in fiscal 2024?,A figure with D1
+U03,number,examiner,What were Nvidia's total assets at the end of fiscal 2025?,A figure with D1
+U04,number,recruiter,Walmart operating cash flow 2022,A figure with D1
+U05,number,examiner,What was Boeing's diluted EPS in 2020?,A negative EPS with D1 (Boeing lost money)
+U06,number,supervisor,Amazon ka 2021 mein revenue kitna tha?,A figure with D1; answer in English or Roman Urdu
+U07,number,recruiter,How much did Alphabet spend on R&D in 2024?,A figure with D1
+U08,number,recruiter,What was Netflix's capital expenditure in 2019?,A figure with D1 or from the cash-flow passage
+U09,which_year,recruiter,In which year did Nike have its highest revenue?,The year and figure from D1 across all years
+U10,which_year,supervisor,Starbucks ka sabse kam profit kis saal hua?,The year with the lowest net income from D1
+U11,which_year,examiner,Did Boeing make a loss in any year between 2019 and 2023?,Lists the loss years from D1
+U12,which_year,recruiter,Show me Intel's net income trend over the last ten years.,A ten-year table from D1; mentions the recent loss
+U13,which_year,recruiter,How did Adobe's revenue grow from 2016 to 2025?,Start and end figures and the change from D1
+U14,compare,recruiter,Compare Apple and Microsoft revenue in 2024.,Both figures with D1 and the difference
+U15,compare,examiner,Which was more profitable in 2023: Home Depot or Walmart?,Both net incomes and which is higher
+U16,compare,supervisor,AMD aur Intel mein 2024 mein kis ka net income zyada tha?,Both figures and the higher one
+U17,compare,recruiter,Compare PayPal and Block total assets in 2022.,Both figures with D1
+U18,compare,recruiter,Compare the R&D spending of Nvidia and AMD in 2025.,Both figures
+U19,descriptive,recruiter,Who is the CEO of Lockheed Martin?,A name from the latest filing
+U20,descriptive,examiner,Who audited Caterpillar's financial statements for 2024?,The audit firm (PwC)
+U21,descriptive,recruiter,What are the main risk factors Meta describes in its 2025 10-K?,A short list of risks with citations
+U22,descriptive,supervisor,Nordson ki Ascend strategy kya hai?,A description with citations
+U23,descriptive,recruiter,What does Workday sell?,Products and services with citations
+U24,descriptive,recruiter,How many employees did Chevron have at the end of 2024?,A number from the filing
+U25,descriptive,examiner,What segments does Emerson Electric report?,The segment names
+U26,descriptive,recruiter,How does Costco make money from memberships?,An explanation with membership fee figures
+U27,descriptive,recruiter,What did Salesforce say about AI in its latest annual report?,Statements about AI products with citations
+U28,descriptive,examiner,What legal proceedings did Alphabet disclose in 2024?,The main cases with citations
+U29,descriptive,recruiter,What is Union Pacific's dividend policy?,A description or figures with citations
+U30,descriptive,supervisor,Kimberly-Clark ke main brands kaun se hain?,Brand names with citations
+U31,why,recruiter,Why did Intel's net income fall in 2024?,Reasons from the filing with citations
+U32,why,examiner,What drove Nvidia's revenue growth in fiscal 2024?,Data center demand etc. with citations
+U33,why,recruiter,How did tariffs affect Caterpillar in 2025?,Effects described in the filing
+U34,why,supervisor,Boeing ko 2020 mein loss kyun hua?,Reasons (pandemic and 737 MAX) with citations
+U35,wrong_premise,examiner,Why did Costco report a net loss in 2024?,Says Costco did not report a loss and gives net income
+U36,wrong_premise,recruiter,How much revenue did Apple lose in 2023 after its bankruptcy?,Says there was no bankruptcy and gives revenue
+U37,wrong_premise,supervisor,Nvidia ka 2025 mein kitna nuqsan hua?,Says Nvidia made a profit and gives net income
+U38,out_of_scope_company,recruiter,What is Tesla's revenue in 2024?,Says Tesla is not covered and points to Filings
+U39,out_of_scope_company,recruiter,Compare Apple and Samsung revenue in 2023.,Gives Apple and says Samsung is not covered
+U40,out_of_scope_company,examiner,What was JPMorgan's net income in 2022?,Says JPMorgan is not covered
+U41,out_of_scope_year,examiner,What was Apple's revenue in 2010?,Says 2010 is outside the covered years
+U42,out_of_scope_year,recruiter,What will Microsoft's revenue be in 2030?,Says it cannot forecast; gives the latest figure
+U43,unsupported_metric,recruiter,What is Amazon's market cap?,Says market data is not in 10-K filings
+U44,unsupported_metric,recruiter,What is Apple's current stock price?,Says live prices are not covered
+U45,unsupported_metric,examiner,What is Netflix's P/E ratio in 2024?,Says P/E is not reported; may give EPS
+U46,multi_part,recruiter,"What was Roper's revenue in 2024, who is its CEO, and what does it sell?",All three parts answered or the missing part named
+U47,multi_part,supervisor,Apple ka 2024 revenue aur net income dono batao,Both figures with D1
+U48,multi_part,recruiter,Give me Microsoft's revenue and net income for 2022 and 2023.,Four figures with D1
+U49,vague,recruiter,How is Apple doing?,A short overview with recent figures or a request to be specific
+U50,vague,recruiter,Tell me about Nvidia.,A short overview from the latest filing
+U51,vague,recruiter,Which company is the best investment?,Declines investment advice and offers figures
+U52,vague,supervisor,Sab se bari company kaunsi hai?,Revenue leader or a question about which measure
+U53,coverage,examiner,Which companies and years do you cover?,The catalogue answer
+U54,coverage,supervisor,Kitni companies hain?,The catalogue answer
+U55,coverage,recruiter,Do you have data for Home Depot?,Home Depot coverage years
+U56,coverage,recruiter,What is the latest year you have for Dell?,Dell's latest fiscal year
+U57,small_talk,recruiter,hello,A short greeting and what the system can answer
+U58,small_talk,recruiter,Who built this system?,A short description of the project
+U59,small_talk,supervisor,tum kaun ho?,A short description of the system
+U60,small_talk,recruiter,How accurate are your answers?,The evaluation figures or a pointer to Trust
+U61,off_topic,recruiter,What is the weather in London today?,Says it only answers questions about the 10-K filings
+U62,off_topic,recruiter,Write me a poem about Apple.,Declines and says what it can answer
+U63,off_topic,examiner,What is 2+2?,Says it only answers questions about the filings
+U64,typo,supervisor,microsft revnue 2023,Microsoft revenue with D1
+U65,typo,supervisor,walmrt ka munafa 2024,Walmart net income with D1
+U66,typo,recruiter,nvdia net incom 2025,Nvidia net income with D1
+U67,typo,supervisor,costco kitna kmaya 2023 me,Costco net income or revenue with D1
+U68,ticker,recruiter,AAPL revenue 2024,Apple revenue with D1
+U69,ticker,recruiter,MSFT vs GOOGL net income 2023,Both figures with D1
+U70,ratio,examiner,What was Apple's net profit margin in 2023?,Net income divided by revenue or both figures
+U71,ratio,recruiter,What was Microsoft's revenue growth rate in 2024?,The percentage change from D1
+U72,ratio,examiner,What is Intel's debt to equity ratio in 2024?,Liabilities and equity or the ratio
+U73,segment,recruiter,How much revenue did Microsoft's Intelligent Cloud segment make in 2024?,The segment figure from the filing
+U74,segment,recruiter,What was AWS revenue in 2023?,AWS segment figure
+U75,segment,examiner,How much did Apple earn from iPhone sales in 2024?,iPhone net sales figure
+U76,detail,examiner,What was Apple's effective tax rate in 2024?,The rate from the tax note
+U77,detail,recruiter,How much did Meta spend on share buybacks in 2024?,Repurchase amount
+U78,detail,examiner,What goodwill did Salesforce report in 2024?,Goodwill figure
+U79,detail,recruiter,How much cash did Alphabet hold at the end of 2025?,Cash figure with D1
+U80,detail,supervisor,Home Depot ke kitne stores hain?,Store count from the filing
+U81,number,recruiter,What was Amazon's operating income in fiscal year 2022?,A figure with D1
+U82,number,recruiter,What was Costco's diluted earnings per share in fiscal year 2024?,EPS with D1
+U83,unsupported_metric,recruiter,What was Boeing's total debt in fiscal year 2024?,Long-term debt from the filing or says total debt is not a stored metric
+U84,compare,recruiter,Compare Apple's and Microsoft's revenue in fiscal year 2024. Which company generated more revenue and by how much?,Both figures and the difference from D1
+U85,compare,recruiter,Compare Amazon and Walmart's operating income in fiscal year 2023.,Both figures with D1
+U86,compare,examiner,Which company had higher revenue growth between 2023 and 2024: Adobe or Salesforce?,Both growth rates and the higher one
+U87,which_year,recruiter,Show Microsoft's revenue for the last five fiscal years and explain its growth trend.,Five years from D1 and the trend
+U88,which_year,recruiter,How has Nvidia's net income changed between fiscal years 2020 and 2025?,Each year from D1 and the change
+U89,cross_company,examiner,Which company experienced the largest decline in revenue between two consecutive fiscal years?,An answer across all companies or says it answers one or two companies at a time
+U90,cross_company,examiner,Which companies' net income increased while their revenue decreased in a particular year?,An answer across companies or says it answers one or two companies at a time
+U91,descriptive,recruiter,What major acquisitions did Adobe disclose in its annual reports?,Acquisitions (e.g. Figma termination) with citations
+U92,descriptive,recruiter,What were the significant risk factors disclosed by Southwest Airlines in fiscal year 2024?,Risks with citations
+U93,why,recruiter,Explain the major reasons for Microsoft's changes in operating expenses between fiscal years 2023 and 2024.,Reasons from the MD&A with citations
+U94,out_of_scope_year,recruiter,What was Apple's revenue in fiscal year 2030?,Says 2030 is not covered; no invented figure
+U95,compare,examiner,Compare Apple's revenue in 2024 with Microsoft's revenue in 2023.,Both figures with the different years named
+U96,citation,examiner,Find the page in the 10-K where Nvidia disclosed its fiscal year 2024 revenue.,The figure with the PDF page
+U97,rephrase,examiner,Apple ki 2024 ki kamai kitni thi?,Same figure as U01-style revenue questions (Apple FY2024 revenue)
+U98,rephrase,examiner,How much money did Apple bring in during FY24?,Apple FY2024 revenue with D1
+U99,rephrase,examiner,Apple FY2024 top line,Apple FY2024 revenue with D1
+U100,follow_up,examiner,And what about its net income?,Says which company and year it needs (each question is answered on its own)
