@@ -18,6 +18,10 @@ from financials_db import DESCRIPTIVE, detect_metrics, fmt, question_years
     ("Apple diluted EPS 2021", "eps_diluted"),
     ("How much cash did Adobe have in 2017?", "cash"),
     ("Intel R&D 2018", "rnd"),
+    ("intuit ma kis yera ma profir sabse zyada hua", "net_income"),
+    ("kis saal ma income sabse zyada tha", "net_income"),
+    ("Intuit ko kis saal loss hua", "net_income"),
+    ("Nike ka munafa 2020", "net_income"),
 ])
 def test_detects_metric(question, metric):
     assert metric in detect_metrics(question)
@@ -30,6 +34,10 @@ def test_detects_metric(question, metric):
     ("Microsoft lease liabilities 2022", "total_liabilities"),
     ("Nike free cash flow 2017", "cash"),
     ("PayPal cash dividends 2022", "cash"),
+    ("Apple operating income 2021", "net_income"),
+    ("Apple income tax expense 2021", "net_income"),
+    ("Apple income before taxes 2021", "net_income"),
+    ("Intel interest income 2019", "net_income"),
 ])
 def test_does_not_confuse_related_metrics(question, not_metric):
     assert not_metric not in detect_metrics(question)
@@ -80,3 +88,13 @@ def test_retriever_year_pattern_handles_commas():
     assert yp.findall("it had 12,020 employees") == []
     assert yp.findall("costs of $2,019 million") == []
     assert not re.search(yp, "20190")
+
+
+@pytest.mark.parametrize("question", [
+    "intuit ma kis saal profit sabse zyada hua",
+    "Which year had Intel's highest revenue?",
+    "Intuit ka 10 saal ka comparison karo",
+])
+def test_which_year_questions_ask_for_every_year(question):
+    from financials_db import TREND
+    assert TREND.search(question)
