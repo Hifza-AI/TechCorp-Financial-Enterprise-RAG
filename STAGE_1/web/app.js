@@ -506,6 +506,11 @@
             <div><b>98.3%</b><span>of those answers made no claim beyond their sources</span></div>
             <div><b>97.9%</b><span>of 4,339 PDF figures equal the SEC's XBRL data</span></div>
             <div><b>99.3%</b><span>of 150 new number questions routed to the right figures</span></div></div>
+          <h4>Where the numbers come from</h4>
+          <div class="trust-grid">
+            <div><b>1,004,264</b><span>facts read from the tables in the 500 PDF filings</span></div>
+            <div><b>1,303,114</b><span>facts from the SEC's XBRL data for the same 50 companies</span></div>
+            <div><b>5,389</b><span>final values served as [D1] (company, year, metric), 98.9% backed by SEC XBRL</span></div></div>
           <p>Each answer is written only from the passages retrieved for it, and every figure comes from a database checked against the SEC. If the filings do not say something, the answer says so instead of guessing.</p>
           <p class="note">Not investment advice. Answers can be wrong: open the cited page before relying on one.</p>
           <p><a href="https://github.com/Hifza-AI/TechCorp-Financial-Enterprise-RAG" target="_blank" rel="noopener">Evaluation details and source code on GitHub</a></p>`,
