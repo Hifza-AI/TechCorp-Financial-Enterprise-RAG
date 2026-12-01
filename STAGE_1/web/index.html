@@ -23,8 +23,11 @@
 
 <div class="app">
   <header class="bar">
-    <div class="title"><h1>TechCorp Financial RAG</h1><span>500 10-K filings · 50 companies · FY2016–2025 · 2.3M financial facts</span></div>
-    <span class="score" title="55 of 60 hand-written questions the system had never seen">91.7% correct on unseen questions</span>
+    <div class="title"><h1>TechCorp Financial RAG</h1><span>500 10-K filings · 50 companies · FY2016–2025</span></div>
+    <div class="pills">
+      <span class="score" title="1,004,264 facts from the PDF tables and 1,303,114 from SEC XBRL">2.3M financial facts</span>
+      <span class="score" title="Held-out test set: questions written before the run and never used for tuning">91.7% correct on unseen questions</span>
+    </div>
   </header>
 
   <aside class="drawer" id="drawer" hidden>
@@ -46,7 +49,7 @@
           <h2>Ask 500 annual reports.<br>See the page behind every answer.</h2>
           <p>Answers come from the companies' own 10-K filings. Figures are checked against the SEC's XBRL data, and the cited page opens next to the answer with the number highlighted.</p>
           <div class="hero-stats">
-            <div><b>91.7%</b><span>correct on 60 unseen questions</span></div>
+            <div><b>91.7%</b><span>correct on held-out test questions</span></div>
             <div><b>98.3%</b><span>answers stay within their sources</span></div>
             <div><b>97.9%</b><span>PDF figures match SEC data</span></div>
             <div><b>2.3M</b><span>financial facts: 1.0M from PDF tables, 1.3M from SEC XBRL</span></div>
