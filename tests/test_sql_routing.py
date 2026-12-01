@@ -98,3 +98,22 @@ def test_retriever_year_pattern_handles_commas():
 def test_which_year_questions_ask_for_every_year(question):
     from financials_db import TREND
     assert TREND.search(question)
+
+
+@pytest.mark.parametrize("question, metric", [
+    ("Which was more profitable in 2023: Home Depot or Walmart?", "net_income"),
+    ("Did Boeing make a loss in any year between 2019 and 2023?", "net_income"),
+    ("microsft revnue 2023", "revenue"),
+    ("Apple FY2024 top line", "revenue"),
+])
+def test_real_user_wording_finds_the_metric(question, metric):
+    assert metric in detect_metrics(question)
+
+
+def test_any_year_between_two_years_means_every_year():
+    assert question_years("Did Boeing make a loss in any year between 2019 and 2023?", {2019, 2023}) == set(range(2019, 2024))
+
+
+def test_last_n_years():
+    from financials_db import LAST_N
+    assert LAST_N.search("Show Microsoft's revenue for the last five fiscal years").group(1) == "five"
