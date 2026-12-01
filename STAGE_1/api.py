@@ -214,13 +214,36 @@ app = FastAPI(title="TechCorp Financial RAG API", version="1.0",
 app.state.backend = None
 
 
+class RevalidatedStatic(StaticFiles):
+    """Static files the browser must re-check on every load (a cheap 304 when unchanged),
+    so a new app.js or style.css is never hidden behind a stale cache."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if WEB.is_dir():
-    app.mount("/static", StaticFiles(directory=WEB), name="static")
+    app.mount("/static", RevalidatedStatic(directory=WEB), name="static")
+
+
+def _version(name):
+    """Short tag that changes whenever the file changes, for cache-busting URLs."""
+    try:
+        return format(int((WEB / name).stat().st_mtime), "x")
+    except OSError:
+        return "0"
 
 
 @app.get("/", include_in_schema=False)
 def home():
-    return FileResponse(WEB / "index.html")
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    for name in ("app.js", "style.css"):
+        html = html.replace(f'"/static/{name}"', f'"/static/{name}?v={_version(name)}"')
+    # page images carry the renderer's version too, so an image cached before a highlight fix is never reused
+    html = html.replace("</head>", f'<script>window.RENDER_V="{_version("../pages.py")}";</script>\n</head>', 1)
+    return Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 LIBRARY = pages.PdfLibrary()
@@ -238,7 +261,7 @@ def page_image(file: str, page: int = Query(..., ge=1, le=2000), hl: List[str] =
     if out is None:
         raise HTTPException(status_code=404, detail="No such page.")
     png, ypos = out
-    headers = {"Cache-Control": "public, max-age=86400", "Access-Control-Expose-Headers": "X-Highlight"}
+    headers = {"Cache-Control": "no-cache", "Access-Control-Expose-Headers": "X-Highlight"}   # renders are cached in the server
     if ypos is not None:
         headers["X-Highlight"] = f"{ypos[0]},{ypos[1]}"                # where the highlight is, so the viewer can scroll to it
     return Response(png, media_type="image/png", headers=headers)
