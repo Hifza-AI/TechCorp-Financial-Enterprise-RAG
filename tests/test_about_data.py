@@ -53,7 +53,7 @@ def test_answer_one_uses_the_catalog_without_calling_a_model():
 
 
 def test_company_names_are_shown_cleanly():
-    pytest.importorskip("retriever")
+    pytest.importorskip("retriever", exc_type=ImportError)
 
     class R(FakeRetriever):
         known_companies = ["KImberly_Clark", "CHEVRON", "Ebay"]
