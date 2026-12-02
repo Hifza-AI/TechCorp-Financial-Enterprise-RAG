@@ -45,10 +45,59 @@ EVALUATED_MODEL = "groq:openai/gpt-oss-120b"    # held-out 91.7% isi model par n
 MAX_QUESTION = 500                  # is se lamba sawal galti ya ghalat istemal hai
 SOURCE_TEXT_LIMIT = 1500            # response mein har source ka itna text (poora chunk UI ke liye kaafi)
 ERROR_STATUS = {"no_model": 503, "network": 503, "too_large": 503}
+
+
+class RateLimiter:
+    """Per-visitor limit on questions that need a language model, so one visitor cannot use up the free
+    model quota of a public demo. Answers from the cache, the coverage catalogue and the front door
+    (greetings, off-topic) are free and never counted.
+
+    ASK_PER_MINUTE (default 5) and ASK_PER_DAY (default 20) per visitor; 0 turns a limit off."""
+
+    def __init__(self, per_minute=5, per_day=20):
+        self.per_minute, self.per_day = per_minute, per_day
+        self.hits = {}
+        self.lock = threading.Lock()
+
+    @classmethod
+    def from_env(cls):
+        return cls(int(os.getenv("ASK_PER_MINUTE", "5")), int(os.getenv("ASK_PER_DAY", "20")))
+
+    def _recent(self, key, now):
+        times = [t for t in self.hits.get(key, []) if now - t < 86400]
+        self.hits[key] = times
+        return times
+
+    def retry_after(self, key, now=None):
+        """Seconds until this visitor may ask again, or 0 if they may ask now."""
+        now = time.time() if now is None else now
+        with self.lock:
+            times = self._recent(key, now)
+            last_minute = [t for t in times if now - t < 60]
+            if self.per_minute and len(last_minute) >= self.per_minute:
+                return int(60 - (now - last_minute[0])) + 1
+            if self.per_day and len(times) >= self.per_day:
+                return int(86400 - (now - times[0])) + 1
+            return 0
+
+    def record(self, key, now=None):
+        with self.lock:
+            self._recent(key, time.time() if now is None else now).append(time.time() if now is None else now)
+
+
+def visitor(request):
+    """The visitor's address; behind a proxy (Hugging Face, Azure) the first X-Forwarded-For entry."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+
+
+FREE_MODELS = {"front door", "index catalog", None, ""}
 ERROR_TEXT = {
     "no_model": "All language models are at their rate limit. Try again in a few minutes.",
     "network": "Could not reach the language model provider.",
     "too_large": "This question needs more context than the model's per-minute limit allows.",
+    "rate_limited": "You have asked a lot of questions in a short time. The demo runs on a free model quota, "
+                    "so please wait a little. Saved example questions still answer at once.",
 }
 
 
@@ -121,6 +170,15 @@ class Backend:
         with self.lock:
             entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, question, k)
         self._log(question, entry)
+        return entry
+
+    def ask_free(self, question, k=5):
+        """Answer only if no model call is needed (cache, catalogue, front door); else None."""
+        only = self.chain.models[0] if len(self.chain.models) == 1 else None
+        with self.lock:
+            entry = A.answer_free(self.retriever, self.cache, question, k, only_model=only)
+        if entry is not None:
+            self._log(question, entry)
         return entry
 
     def _log(self, question, entry):
@@ -205,6 +263,7 @@ def to_response(entry):
 async def lifespan(app):
     if getattr(app.state, "backend", None) is None:      # tests apna (nakli) backend pehle se rakhte hain
         app.state.backend = Backend.from_env()
+        app.state.limiter = RateLimiter.from_env()      # the public app limits each visitor; tests do not
     yield
 
 
@@ -212,6 +271,7 @@ app = FastAPI(title="TechCorp Financial RAG API", version="1.0",
               description="Questions over 500 SEC 10-K filings, answered with page-level citations.",
               lifespan=lifespan)
 app.state.backend = None
+app.state.limiter = None
 
 
 class RevalidatedStatic(StaticFiles):
@@ -317,12 +377,25 @@ def health(request: Request):
                   prompt_version=A.PROMPT_VERSION)
 
 
-@app.post("/ask", response_model=AskResponse, responses={503: {"description": "No model available right now"}})
+@app.post("/ask", response_model=AskResponse, responses={503: {"description": "No model available right now"},
+                                                          429: {"description": "Too many questions from this visitor"}})
 def ask(req: AskRequest, request: Request):
     question = " ".join(req.question.split())
     if len(question) < 2:
         raise HTTPException(status_code=422, detail="Question is empty.")
-    entry = request.app.state.backend.ask(question, req.k)
+    limiter = getattr(request.app.state, "limiter", None)
+    who = visitor(request)
+    wait = limiter.retry_after(who) if limiter else 0
+    if wait:
+        entry = request.app.state.backend.ask_free(question, req.k)    # saved answers stay free
+        if entry is None:
+            return JSONResponse(status_code=429, headers={"Retry-After": str(wait)},
+                                content={"error": "rate_limited", "detail": ERROR_TEXT["rate_limited"],
+                                         "retry_after": wait})
+    else:
+        entry = request.app.state.backend.ask(question, req.k)
+    if limiter and not entry.get("cached") and entry.get("model") not in FREE_MODELS:
+        limiter.record(who)
     err = entry.get("error")
     if err in ERROR_STATUS:
         return JSONResponse(status_code=ERROR_STATUS[err], headers={"Retry-After": "60"},
