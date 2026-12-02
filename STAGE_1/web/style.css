@@ -221,11 +221,11 @@ a { color: var(--violet); }
 /* ---------------------------------------------------------------- smaller screens */
 @media (max-width: 1180px) {
   .title span { display: none; }
-  .body { grid-template-columns: 1fr; }
+  .body { grid-template-columns: minmax(0, 1fr); }     /* minmax: a wide PDF page must not widen the column */
   .viewer { position: static; height: 78vh; }
 }
 @media (max-width: 720px) {
-  body { grid-template-columns: 1fr; padding-bottom: 66px; }
+  body { grid-template-columns: minmax(0, 1fr); padding-bottom: 66px; }
   .rail { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: 62px; flex-direction: row; justify-content: space-around; padding: 4px 6px; }
   .logo { display: none; }
   .ri.bottom { margin-top: 0; }
@@ -238,8 +238,19 @@ a { color: var(--violet); }
   .trail { flex-wrap: wrap; }
   .trail div { flex-basis: 50%; }
   .drawer { left: 0; width: 100vw; max-width: 100vw; bottom: 62px; }
-  .vw { grid-template-columns: 1fr; }
+  .vw { grid-template-columns: minmax(0, 1fr); }
   .thumbs { flex-direction: row; }
+  /* phones: nothing may be wider than the screen */
+  body { overflow-x: clip; }      /* clip, not hidden: hidden would make body the scroll box */
+  .body > *, .turn, .qa, .kpis, .k, .chart, .viewer, .vh, .page-wrap { min-width: 0; max-width: 100%; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k { padding: 12px; }
+  .k .v { font-size: 19px; overflow-wrap: anywhere; }
+  .vh { flex-wrap: wrap; }
+  .tabs { margin-left: 0; flex-wrap: wrap; }
+  .ans table { display: block; overflow-x: auto; }
+  .viewer { height: 72vh; padding: 10px; }
+  .thumbs img { width: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .steps li.now::before { animation: none; background: var(--violet-2); }
