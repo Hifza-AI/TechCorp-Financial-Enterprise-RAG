@@ -329,7 +329,7 @@ METRIC_PATTERNS = [
     ("operating_income", r"\b(?:operating (?:income|profit|loss)|income from operations)\b"),
     # "profit" akela = net income ("gross profit" / "operating profit" nahi)
     # Roman Urdu (munafa / nuqsan, "loss hua") and a bare "income" that is not another income line also count.
-    ("net_income", r"\b(?:net (?:income|earnings|profit|loss)|(?<!gross )(?<!operating )prof(?:its?|ir|et)|"
+    ("net_income", r"\b(?:net (?:income|earnings|profit|loss)|(?<!gross )(?<!operating )prof(?:its?|ir|et|ts?)|"
                    r"(?<!gross )(?<!operating )profitab\w*|bottom line|lost money|"
                    r"(?:make|makes|made|post|posts|posted|report|reports|reported|record|recorded|incur|incurred) "
                    r"an? (?:net )?loss)\b|"
