@@ -162,3 +162,38 @@ def test_coverage_lists_companies_with_clean_names_and_years(make_client):
     names = [c["name"] for c in body["companies"]]
     assert names[0] == "Apple" and body["filings"] == 20
     assert body["companies"][0]["first_year"] == 2016 and body["companies"][0]["last_year"] == 2025
+
+
+def test_limiter_counts_per_visitor_and_frees_up():
+    lim = api.RateLimiter(per_minute=2, per_day=3)
+    lim.record("a", now=1000)
+    lim.record("a", now=1001)
+    assert lim.retry_after("a", now=1002) > 0                  # two in the last minute
+    assert lim.retry_after("b", now=1002) == 0                 # another visitor is not affected
+    assert lim.retry_after("a", now=1070) == 0                 # a minute later
+    lim.record("a", now=1070)
+    assert lim.retry_after("a", now=2000) > 3600               # three today
+    assert lim.retry_after("a", now=1000 + 86401) == 0         # next day
+
+
+def test_over_the_limit_new_questions_get_429_but_saved_answers_still_come(make_client):
+    client, backend, _ = make_client()
+    api.app.state.limiter = api.RateLimiter(per_minute=1, per_day=0)
+    try:
+        q = {"question": "What was Apple's total revenue in fiscal 2021?"}
+        assert client.post("/ask", json=q).status_code == 200             # uses the model, counted
+        r = client.post("/ask", json={"question": "What was Apple's net income in fiscal 2021?"})
+        assert r.status_code == 429 and r.json()["error"] == "rate_limited" and int(r.headers["Retry-After"]) > 0
+        again = client.post("/ask", json=q)                               # cached: free even over the limit
+        assert again.status_code == 200 and again.json()["cached"] is True
+        assert client.post("/ask", json={"question": "hello"}).status_code == 200     # front door: free
+        assert backend.chain.calls == 1
+    finally:
+        api.app.state.limiter = None
+
+
+def test_visitor_behind_a_proxy_is_the_first_forwarded_address():
+    class Req:
+        headers = {"x-forwarded-for": "203.0.113.7, 10.0.0.1"}
+        client = None
+    assert api.visitor(Req()) == "203.0.113.7"
