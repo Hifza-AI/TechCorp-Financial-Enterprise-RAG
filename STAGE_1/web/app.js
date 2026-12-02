@@ -11,7 +11,8 @@
     pdf_unchecked: ["Unchecked", false],
   };
   const ERRORS = {
-    no_model: "Every language model is at its rate limit. Ask again in a few minutes.",
+    no_model: "The demo's free language-model quota is used up for now. Ask again later; the example questions on the welcome page still answer at once.",
+    rate_limited: "You have asked a lot of questions in a short time. The demo runs on a free model quota, so please wait a minute. The example questions on the welcome page still answer at once.",
     network: "The language model provider did not respond. Ask again.",
     too_large: "This question needs more context than the model accepts per minute. Ask about one company or one year.",
   };
