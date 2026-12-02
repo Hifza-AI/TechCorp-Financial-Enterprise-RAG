@@ -419,7 +419,9 @@ class FinancialData:
 
     def source(self, question, companies, years, tag="D1"):
         """-> source dict (build_sources jaisa) ya None."""
-        if not self.available or not companies or DESCRIPTIVE.search(question):
+        # "explain the trend" / "last five years and explain": still a number question
+        wants_series = bool(LAST_N.search(question) or re.search(r"\btrend\b", question, re.I))
+        if not self.available or not companies or (DESCRIPTIVE.search(question) and not wants_series):
             return None
         years = question_years(question, years)
         metrics = detect_metrics(question)
