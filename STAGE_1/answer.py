@@ -567,6 +567,8 @@ def clean_answer(text):
     text = text.translate(_UNI)
     text = re.sub(r"[【〔［]\s*([SD]\d+)(?:\s*†[^】〕］]*)?\s*[】〕］]", r"[\1]", text)   # 【S1†L1-L9】 bhi
     text = re.sub(r"\(\s*([SD]\d+)\s*\)", r"[\1]", text)                 # (S3) -> [S3]
+    text = re.sub(r"\[\s+([SD]\d+)\s*\]|\[([SD]\d+)\s+\]", lambda m: f"[{m.group(1) or m.group(2)}]", text)  # [ D1 ]
+    text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
     return text
@@ -622,12 +624,13 @@ def _loose_companies(retriever, question):
     return found
 
 
-def prepare(retriever, cache, question, k=5, only_model=None):
+def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
     """Retrieval + prompt + cache. Wapas: dict(entry, prompt, key, cached_text, cached_model).
     entry["answer"] pehle se bhara ho (retriever ne 'nahi mila' kaha) to model ki zaroorat nahi."""
     t0 = time.time()
     compare = is_comparison(retriever, question)
-    resp = retriever.search(question, top_k=max(k, COMPARE_K) if compare else k)
+    top_k = max(k, COMPARE_K) if compare else k
+    resp = retriever.search(question, top_k=min(top_k, max_k) if max_k else top_k)
     entry = {"question": question, "model": None, "retrieval_matched": resp["matched"],
              "heading": resp.get("heading"), "comparison": compare, "_t0": t0}
     data = structured_source(retriever, question)
@@ -846,7 +849,8 @@ def answer_one(retriever, client, cache, chain, question, k=5):
     door = front_door(retriever, question)
     if door is not None:
         return door
-    prep = prepare(retriever, cache, question, k, only_model=chain.models[0] if len(chain.models) == 1 else None)
+    only = chain.models[0] if len(chain.models) == 1 else None
+    prep = prepare(retriever, cache, question, k, only_model=only)
     if prep["prompt"] is None:
         return prep["entry"]
     if prep["cached_text"] is not None:
@@ -854,6 +858,22 @@ def answer_one(retriever, client, cache, chain, question, k=5):
     try:
         used, text = chain.generate(client, prep["prompt"], log=lambda m: print(f"    ({m})"))
     except TooLarge:
+        # The prompt is over the model's per-request limit (a comparison reads 8 passages): try again with fewer.
+        for fewer in (5, 3):
+            small = prepare(retriever, cache, question, k, only_model=only, max_k=fewer)
+            if small["prompt"] is None:
+                return small["entry"]
+            if small["cached_text"] is not None:
+                return finish(small, cache, small["cached_text"], small["cached_model"], True)
+            try:
+                used, text = chain.generate(client, small["prompt"], log=lambda m: print(f"    ({m})"))
+                return finish(small, cache, text, used, False)
+            except TooLarge:
+                continue
+            except DailyQuota:
+                return finish(small, cache, None, None, False)
+            except NetworkDown:
+                return finish(small, cache, None, None, False, error="network")
         return finish(prep, cache, None, None, False, error="too_large")
     except DailyQuota:
         return finish(prep, cache, None, None, False)
