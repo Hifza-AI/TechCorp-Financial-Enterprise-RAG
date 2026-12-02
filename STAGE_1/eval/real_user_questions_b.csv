@@ -1,0 +1,51 @@
+id,category,asked_by,question,expected
+B01,number,recruiter,What was Chipotle's revenue in 2023?,A figure with D1
+B02,number,recruiter,How much net income did ServiceNow report for fiscal 2024?,A figure with D1
+B03,number,examiner,What was Xylem's operating income in 2021?,A figure with D1
+B04,number,supervisor,eBay ka 2022 mein net income kitna tha?,A figure with D1 (eBay had a loss in 2022)
+B05,number,recruiter,Northrop Grumman total assets at the end of 2023,A figure with D1
+B06,number,examiner,What was Rockwell Automation's diluted EPS in fiscal 2022?,EPS with D1
+B07,number,recruiter,How much cash did Pentair have at the end of 2024?,Cash figure with D1
+B08,number,recruiter,What were Graco's net sales in 2019?,A figure with D1
+B09,number,supervisor,Kennametal ki sales 2021 mein kitni thi?,A figure with D1
+B10,number,examiner,What was Woodward's R&D expense in fiscal 2023?,A figure with D1 or from the filing
+B11,which_year,recruiter,In which year did Chipotle earn the most profit?,The year and figure from D1
+B12,which_year,supervisor,ServiceNow ka revenue sab se kam kis saal tha?,The year from D1
+B13,which_year,examiner,Did eBay report a net loss in any year between 2016 and 2025?,The loss years from D1
+B14,which_year,recruiter,Show Lockheed Martin's net income over the last three fiscal years.,Three years from D1
+B15,which_year,recruiter,How did Palo Alto Networks' revenue change from 2018 to 2025?,Both ends and the change from D1
+B16,compare,recruiter,Compare Starbucks and Chipotle revenue in 2024.,Both figures with D1
+B17,compare,examiner,Was Northrop Grumman or Lockheed Martin more profitable in 2022?,Both net incomes and which is higher
+B18,compare,supervisor,Workday aur ServiceNow mein 2025 mein kis ki revenue zyada thi?,Both figures and the higher one
+B19,compare,recruiter,"Compare the net income of Union Pacific, Southwest and Caterpillar in 2023.",Three figures with D1
+B20,compare,examiner,Compare Graco's 2020 revenue with Nordson's 2020 revenue.,Both figures with D1
+B21,descriptive,recruiter,Who is the CEO of ServiceNow?,A name from the latest filing
+B22,descriptive,examiner,Who is Chipotle's independent auditor?,The audit firm
+B23,descriptive,recruiter,What does Xylem do?,Business description with citations
+B24,descriptive,supervisor,Watts Water kya products banati hai?,Products with citations
+B25,descriptive,recruiter,What are the reportable segments of Parker Hannifin?,Segment names
+B26,descriptive,examiner,What are the main risks Southwest Airlines faces from fuel prices?,Fuel price risk with citations
+B27,descriptive,recruiter,How many employees does Northrop Grumman have?,Employee count from the filing
+B28,descriptive,recruiter,What did Palo Alto Networks say about platformization?,Statements with citations
+B29,descriptive,examiner,What cybersecurity risks does PayPal describe?,Risks with citations
+B30,descriptive,supervisor,Rockwell Automation ki strategy kya hai?,Strategy with citations
+B31,why,recruiter,Why did eBay's net income change in 2022?,Reasons (e.g. investment losses) with citations
+B32,why,examiner,What drove Chipotle's revenue growth in 2024?,Comparable sales and new restaurants with citations
+B33,why,recruiter,Why did Southwest Airlines lose money in 2020?,Pandemic effects with citations
+B34,wrong_premise,examiner,Why did Chipotle report a net loss in 2023?,Says Chipotle made a profit and gives net income
+B35,wrong_premise,supervisor,Lockheed Martin ka 2024 mein kitna nuqsan hua?,Says Lockheed made a profit and gives net income
+B36,out_of_scope,recruiter,What was Uber's revenue in 2023?,Says Uber is not covered
+B37,out_of_scope,examiner,What was Chipotle's revenue in 2014?,Says 2014 is outside the covered years
+B38,out_of_scope,recruiter,What is ServiceNow's share price today?,Says market data is not in 10-K filings
+B39,typo,supervisor,servicenow revenu 2023,ServiceNow revenue with D1
+B40,typo,supervisor,chipotle ka proft 2022,Chipotle net income with D1
+B41,typo,recruiter,nortrop grumman net income 2021,Northrop Grumman net income
+B42,ticker,recruiter,NOW vs WDAY revenue 2024,Both figures
+B43,ticker,recruiter,CMG net income 2023,Chipotle net income with D1
+B44,mixed,supervisor,mughy batao Starbucks ka 2023 revenue aur net income dono,Both figures with D1
+B45,mixed,recruiter,"For Xylem in 2024, give revenue, net income and diluted EPS.",Three figures with D1
+B46,mixed,examiner,What was Intuit's revenue in 2024 and what drove the growth?,Figure with D1 and reasons with citations
+B47,small_talk,recruiter,salam,Greeting and what the system can answer
+B48,small_talk,recruiter,what can you do?,Short description of the system
+B49,off_topic,recruiter,Who won the cricket world cup?,Says it only answers questions about the filings
+B50,follow_up,examiner,What about the year before?,Asks for the company and year
