@@ -5,6 +5,7 @@
     python STAGE_1/real_user_test.py --only U35,U38       # re-run these ids (after a fix)
     python STAGE_1/real_user_test.py --all                # re-run everything (after a fix; cache makes repeats free)
     python STAGE_1/real_user_test.py --summary            # summary only, no calls
+    python STAGE_1/real_user_test.py --set b              # the 50 new questions (set B), same options
 
 Use the app's model only, so no answer comes from a fallback model (PowerShell):
     $env:LLM_MODELS="groq:openai/gpt-oss-120b"; python STAGE_1/real_user_test.py --all
@@ -85,7 +86,13 @@ def main():
     ap.add_argument("--summary", action="store_true", help="print the summary and stop")
     ap.add_argument("--all", action="store_true", help="re-run every question (cached answers cost nothing)")
     ap.add_argument("--model", default=None, help="first model, e.g. groq:openai/gpt-oss-120b")
+    ap.add_argument("--set", default="a", choices=["a", "b"],
+                    help="a: the 100 questions the fixes were made on; b: 50 new questions, not used for fixes")
     a = ap.parse_args()
+    global QUESTIONS, RESULTS
+    if a.set == "b":
+        QUESTIONS = HERE / "eval" / "real_user_questions_b.csv"
+        RESULTS = HERE / "eval" / "real_user_results_b.csv"
 
     questions = read_rows(QUESTIONS)
     old = {r["id"]: r for r in read_rows(RESULTS)}
