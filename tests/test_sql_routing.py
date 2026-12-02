@@ -22,6 +22,7 @@ from financials_db import DESCRIPTIVE, detect_metrics, fmt, question_years
     ("kis saal ma income sabse zyada tha", "net_income"),
     ("Intuit ko kis saal loss hua", "net_income"),
     ("Nike ka munafa 2020", "net_income"),
+    ("Google ko kitna proft hua recent year", "net_income"),
 ])
 def test_detects_metric(question, metric):
     assert metric in detect_metrics(question)
