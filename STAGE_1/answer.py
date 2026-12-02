@@ -842,6 +842,20 @@ def about_data(retriever, question):
             "seconds": 0.0, "retrieval_matched": True}
 
 
+def answer_free(retriever, cache, question, k=5, only_model=None):
+    """The answer if it needs no model call (catalogue, front door, retrieval miss or a cached answer),
+    else None. Used when a visitor is over the demo's rate limit."""
+    for quick in (about_data(retriever, question), front_door(retriever, question)):
+        if quick is not None:
+            return quick
+    prep = prepare(retriever, cache, question, k, only_model=only_model)
+    if prep["prompt"] is None:
+        return prep["entry"]
+    if prep["cached_text"] is not None:
+        return finish(prep, cache, prep["cached_text"], prep["cached_model"], True)
+    return None
+
+
 def answer_one(retriever, client, cache, chain, question, k=5):
     about = about_data(retriever, question)           # coverage first: "which companies do you cover?"
     if about is not None:
