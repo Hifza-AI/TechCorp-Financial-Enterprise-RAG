@@ -1,0 +1,26 @@
+name: docker
+
+# Builds the container image on every change to the code that goes into it, and checks that the
+# app inside starts its Python modules. Nothing is pushed anywhere.
+on:
+  push:
+    paths: ["Dockerfile", ".dockerignore", "docker/**", "requirements.txt", "STAGE_1/**.py", "STAGE_1/web/**"]
+  pull_request:
+    paths: ["Dockerfile", ".dockerignore", "docker/**", "requirements.txt", "STAGE_1/**.py", "STAGE_1/web/**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t techcorp-rag .
+      - name: Check the app imports inside the image
+        run: docker run --rm --entrypoint python techcorp-rag -c "import sys; sys.path.insert(0, '/app/STAGE_1'); import api, answer, retriever, pages; print('imports ok')"
+      - name: Check the start script refuses to run without data
+        run: |
+          set +e
+          out=$(docker run --rm techcorp-rag 2>&1); code=$?
+          echo "$out"
+          test $code -ne 0 && echo "$out" | grep -q "No data at /data"
