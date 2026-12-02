@@ -40,7 +40,7 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 12 | HTTP API: `/health`, `/ask`, `/page`, `/trend`, `/coverage`, one JSON log line per request | ✅ Complete | `api.py` |
 | 13 | Automated tests (113, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
 | 14 | Web app: answers with clickable citations, PDF page viewer with highlights, company comparison, trend charts | ✅ Complete | `web/`, `pages.py`, `sec_links.py` (Streamlit prototype: `app.py`) |
-| 15 | Deployment (Docker, live demo) | 🟡 In progress | — |
+| 15 | Deployment: Docker image, per-visitor rate limit, live demo | 🟡 Docker done, live demo in progress | `Dockerfile`, `docker/start.sh` |
 
 ## The web app
 
@@ -188,6 +188,18 @@ python -m pytest
 API keys go in a `.env` file at the repo root (`GROQ_API_KEY`, `GEMINI_API_KEY`), which is git-ignored.
 
 To rebuild from PDFs, run the pipeline scripts in the order listed in the table above (`pdf_extractor.py` → … → `build_embeddings.py`). Each script reads the previous stage's folder under `STAGE_1/` and writes its own.
+
+### Run with Docker
+
+The image holds the code and the embedding model; the data (search index, facts database and PDFs, about 4 GB) is mounted from your `STAGE_1` folder, and API keys come from `.env`.
+
+```bash
+docker build -t techcorp-rag .
+docker run -p 7860:7860 --env-file .env -v "$PWD/STAGE_1:/data" techcorp-rag
+# open http://localhost:7860
+```
+
+On Windows PowerShell use `-v "${PWD}\STAGE_1:/data"`. On a host without the data, set `DATA_REPO` to a Hugging Face dataset that holds `vector_store/`, `facts.db` and `data/pdfs/`, and the container downloads it at the first start. The public app limits each visitor to 5 model-backed questions a minute and 20 a day (`ASK_PER_MINUTE`, `ASK_PER_DAY`); cached answers, coverage questions and greetings are not counted. The `docker` workflow builds the image on every change.
 
 ### Requirements
 
