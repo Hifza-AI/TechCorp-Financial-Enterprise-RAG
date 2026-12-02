@@ -116,12 +116,26 @@ def main():
     cache = A.Cache(str(HERE / "answer_cache.json"))
     print(f"\nRunning {len(todo)} questions. Model: {chain.models[0]}\n")
 
+    out_of_quota, waiting = False, []
     for i, r in enumerate(todo, 1):
         t0 = time.time()
         e = A.answer_one(retriever, client, cache, chain, r["question"])
+        # The free tier allows about two answers a minute: a busy model is waited for, not counted as a failure.
+        for wait in (() if out_of_quota else (65, 65)):
+            if e.get("error") != "no_model":
+                break
+            print(f"    (model busy -- waiting {wait} s)")
+            time.sleep(wait)
+            e = A.answer_one(retriever, client, cache, chain, r["question"])
         if e.get("error") == "no_model":
-            print("\nEvery model's daily limit is used up. Run again later; finished questions are kept.")
-            break
+            if not out_of_quota:
+                print("    (the model's limit is used up -- questions that need it are skipped; the rest still run)")
+            out_of_quota = True
+            waiting.append(r["id"])
+            r.update(answer="", not_stated="", d1="", cited="", seconds="", model="", error="waiting for model",
+                     verdict="", note="")
+            write_rows(RESULTS, rows)
+            continue
         r.update(answer=(e.get("answer") or "").strip(), not_stated="yes" if e.get("not_stated") else "no",
                  d1="yes" if e.get("structured") else "no",
                  cited=" ".join(c.get("tag", "") for c in e.get("citations") or []),
@@ -131,6 +145,9 @@ def main():
         flag = "NOT STATED" if r["not_stated"] == "yes" else ("D1" if r["d1"] == "yes" else "")
         print(f"[{i}/{len(todo)}] {r['id']} {r['category']:<20} {r['seconds']:>5}s  {flag}")
     summary(rows)
+    if waiting:
+        print(f"\nWaiting for the model limit ({len(waiting)}): {', '.join(waiting)}\n"
+              f"Run again later with:  --only {','.join(waiting)}")
     print(f"\nResults: {RESULTS}")
 
 
