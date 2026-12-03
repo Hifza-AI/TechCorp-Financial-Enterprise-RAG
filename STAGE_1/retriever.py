@@ -74,6 +74,7 @@ import csv
 import difflib
 import inspect
 import json
+import os
 import re
 import sys
 import time
@@ -622,7 +623,9 @@ class Retriever:
             raise SystemExit(f"Index nahi mila: {d.resolve()}  (pehle build_embeddings.py chalao)")
         print("Loading FAISS index and metadata...")
         cfg = json.loads((d / "config.json").read_text(encoding="utf-8"))
-        self.index = faiss.read_index(str(d / "index.faiss"))
+        # INDEX_MMAP=1: read the vectors from disk on demand instead of loading ~350 MB into memory (same results)
+        flags = faiss.IO_FLAG_MMAP if os.environ.get("INDEX_MMAP") == "1" else 0
+        self.index = faiss.read_index(str(d / "index.faiss"), flags)
         L = np.load(d / "light.npz")
         self.names = cfg["companies"]
         self.type_names = cfg["type_names"]
