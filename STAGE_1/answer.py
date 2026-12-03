@@ -104,9 +104,27 @@ RULES_V4 = """11. Add nothing the cited source does not say: no extra effects, r
     year (for example "Walmart International"), say so; do not present it as the whole company. A risk
     factor's "may" or "could" describes a risk, not the company's plan or strategy.
 """
-PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "3")   # v4 jaanch ke baad default banega
-if PROMPT_VERSION != "3":
+# v5 (real-user tests, docs/ISSUES.md I1-I3, I8): wrong premises, unstated causes, ratios and table units.
+# Off by default until the dev and held-out runs show it does not lower accuracy (PROMPT_VERSION=5 to test).
+RULES_V5 = """11. If the question assumes something the sources contradict (for example a "net loss" when a source shows
+    positive net income, or an event no source mentions), do not reply only "Not stated". Say plainly what the
+    sources show instead and give that figure with its citation, e.g. "The company did not report a net loss
+    in that fiscal year; net income was <figure> [D1]."
+12. For "why" or "what drove" questions, name a cause only if a source states it as one (for example "due to",
+    "driven by", "primarily as a result of"). Never call a factor the main cause unless a source says so. If no
+    source gives the reason, say that the provided sources do not state it, then give what they do show.
+13. If the question asks for a simple ratio (margin, growth rate, debt to equity) and both inputs are in the
+    sources, compute it, cite both inputs and show the formula in one line, e.g. 120 / 480 = 25.0%.
+14. A table's figures are in the unit its heading gives. If a source is marked "figures in thousands" or
+    "figures in millions", write the unit with every number from it, e.g. "$12,345 thousand ($12.3 million)".
+"""
+PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "3")   # v4 tested and rejected; v5 under test
+if PROMPT_VERSION == "4":
     SYSTEM_PROMPT = SYSTEM_PROMPT + RULES_V4
+elif PROMPT_VERSION == "5":
+    SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
+        '5. If the sources do not contain the answer, reply exactly:',
+        '5. If the sources do not contain the answer (and rule 11 does not apply), reply exactly:') + RULES_V5
 
 
 # ----------------------------------------------------------------------
@@ -212,14 +230,27 @@ def build_sources(results):
     return out
 
 
+UNIT_HEADING = re.compile(r"\b(?:dollars |amounts |\$ ?)?in (thousands|millions|billions)\b", re.I)
+
+
+def table_unit(text):
+    """'thousands' / 'millions' / 'billions' if the passage states its unit ("in thousands, except per share"),
+    else None. Used to put the unit on the source line so the model does not drop it (docs/ISSUES.md I1)."""
+    m = UNIT_HEADING.search(text or "")
+    return m.group(1).lower() if m else None
+
+
 def build_prompt(question, sources, compare=False):
     blocks = []
     for s in sources:
         if s["type"] == "structured":
             blocks.append(f"[{s['tag']}] {s['company']} | {s['section']}\n{s['text']}")
             continue
+        unit = table_unit(s["text"]) if PROMPT_VERSION == "5" else None
         blocks.append(f"[{s['tag']}] {s['company']} | fiscal year {s['year']} | {s['type']} | "
-                      f"PDF page {page_str(s['pages'])} | section: {s['section']}\n{s['text']}")
+                      f"PDF page {page_str(s['pages'])} | section: {s['section']}"
+                      + (f" | figures in {unit} of USD unless marked otherwise" if unit else "")
+                      + f"\n{s['text']}")
     has_data = any(s["type"] == "structured" for s in sources)
     head = (COMPARE_PROMPT_DATA if has_data else COMPARE_PROMPT) + "\n" if compare else ""
     return head + "SOURCES:\n\n" + "\n\n---\n\n".join(blocks) + f"\n\nQUESTION: {question}\n\nANSWER:"
