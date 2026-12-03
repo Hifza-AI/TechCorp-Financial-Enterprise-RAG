@@ -42,6 +42,30 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 14 | Web app: answers with clickable citations, PDF page viewer with highlights, company comparison, trend charts | ✅ Complete | `web/`, `pages.py`, `sec_links.py` (Streamlit prototype: `app.py`) |
 | 15 | Deployment: Docker image, per-visitor rate limit, live demo | 🟡 Docker done, live demo in progress | `Dockerfile`, `docker/start.sh` |
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U([User question<br/>English or Roman Urdu]) --> FD{Front door}
+    FD -- "greeting, off-topic,<br/>market data, coverage" --> R1[Plain reply<br/>no model call]
+    FD -- question about the filings --> RT[Hybrid retriever<br/>FAISS + BM25, top 5]
+    FD --> SQL[SQL track<br/>facts.db]
+    RT --> P[Prompt: passages S1-S5<br/>+ verified figure D1]
+    SQL --> P
+    P --> LLM[Groq GPT-OSS-120B<br/>fallback chain]
+    LLM --> A[Answer with citations]
+    A --> V[Viewer: real 10-K page<br/>figures and sentences highlighted]
+    subgraph Offline pipeline
+        PDF[500 10-K PDFs] --> EX[Extract, clean,<br/>headings, tables] --> CH[40,027 chunks] --> EMB[bge-small embeddings<br/>FAISS index]
+        EX --> FACTS[1.0M PDF table facts]
+        XBRL[SEC XBRL<br/>1.3M facts] --> CHECK[Cross-check] 
+        FACTS --> CHECK --> SQL
+    end
+    EMB --> RT
+```
+
+The front door answers what the filings cannot (greetings, market data, questions about the system) without retrieval or a model call. Every other question goes to both tracks: the retriever finds passages, and the SQL track adds a figure verified against SEC XBRL when the question asks for a number. The model may only use what it is given and must cite it; the web app opens each cited page with the used text highlighted.
+
 ## The web app
 
 A FastAPI service serves a single-page app (`STAGE_1/web/`, plain HTML, CSS and JavaScript, no build step).
@@ -191,7 +215,7 @@ To rebuild from PDFs, run the pipeline scripts in the order listed in the table 
 
 ### Run with Docker
 
-The image holds the code and the embedding model; the data (search index, facts database and PDFs, about 4 GB) is mounted from your `STAGE_1` folder, and API keys come from `.env`.
+The image holds the code and the embedding model, run on ONNX Runtime instead of PyTorch (identical search results on the golden set, Hit@5 85.4% either way, and about 290 MB less memory: 779 MB instead of 1,066 MB); the data (search index, facts database and PDFs, about 4 GB) is mounted from your `STAGE_1` folder, and API keys come from `.env`.
 
 ```bash
 docker build -t techcorp-rag .
