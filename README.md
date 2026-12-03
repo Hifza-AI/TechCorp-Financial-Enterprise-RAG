@@ -10,11 +10,7 @@ A local, verifiable Retrieval-Augmented Generation (RAG) knowledge base over **5
 
 | Held-out accuracy (60 unseen questions, human labels) | Faithfulness | Financial facts | PDF figures vs SEC XBRL | Tests |
 |---|---|---|---|---|
-| **91.7%** | **98.3%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 113 offline, CI on every push |
-
-**Final Year Project** — BS INFORMATION TECHNOLOGY, Emerson University Multan
-**Supervisor:** Engr. Dr. Muhammad Naveed Yasir
-**Team:** Hifza Riaz (COSC232112112), Saman Saif (COSC232112102)
+| **91.7%** | **98.3%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 160+ offline, CI on every push |
 
 -----
 
@@ -38,7 +34,7 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 10 | SQL track: PDF facts, SEC XBRL, validation, serving layer, routing | ✅ Complete | `facts_db.py`, `metrics_db.py`, `xbrl_db.py`, `validate_xbrl.py`, `financials_db.py`, `eval_sql.py`, `spotcheck.py` |
 | 11 | Answer layer: Groq / Gemini model chain, citations, "not stated" guard, SQL source | ✅ Complete | `answer.py`, `eval_answers.py`, `judge_calibration.py`, `compare_runs.py` |
 | 12 | HTTP API: `/health`, `/ask`, `/page`, `/trend`, `/coverage`, one JSON log line per request | ✅ Complete | `api.py` |
-| 13 | Automated tests (113, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
+| 13 | Automated tests (160+, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
 | 14 | Web app: answers with clickable citations, PDF page viewer with highlights, company comparison, trend charts | ✅ Complete | `web/`, `pages.py`, `sec_links.py` (Streamlit prototype: `app.py`) |
 | 15 | Deployment: Docker image, per-visitor rate limit, live demo | 🟡 Docker done, live demo in progress | `Dockerfile`, `docker/start.sh` |
 
@@ -46,22 +42,25 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 
 ```mermaid
 flowchart LR
-    U([User question<br/>English or Roman Urdu]) --> FD{Front door}
-    FD -- "greeting, off-topic,<br/>market data, coverage" --> R1[Plain reply<br/>no model call]
-    FD -- question about the filings --> RT[Hybrid retriever<br/>FAISS + BM25, top 5]
-    FD --> SQL[SQL track<br/>facts.db]
-    RT --> P[Prompt: passages S1-S5<br/>+ verified figure D1]
+    U(["User question in English or Roman Urdu"]) --> FD{"Front door"}
+    FD -->|"greeting, off-topic, market data, coverage"| R1["Plain reply, no model call"]
+    FD -->|"question about the filings"| RT["Hybrid retriever: FAISS and BM25, top 5"]
+    FD --> SQL["SQL track: facts.db"]
+    RT --> P["Prompt: passages S1-S5 and verified figure D1"]
     SQL --> P
-    P --> LLM[Groq GPT-OSS-120B<br/>fallback chain]
-    LLM --> A[Answer with citations]
-    A --> V[Viewer: real 10-K page<br/>figures and sentences highlighted]
-    subgraph Offline pipeline
-        PDF[500 10-K PDFs] --> EX[Extract, clean,<br/>headings, tables] --> CH[40,027 chunks] --> EMB[bge-small embeddings<br/>FAISS index]
-        EX --> FACTS[1.0M PDF table facts]
-        XBRL[SEC XBRL<br/>1.3M facts] --> CHECK[Cross-check] 
-        FACTS --> CHECK --> SQL
+    P --> LLM["Groq GPT-OSS-120B with fallback chain"]
+    LLM --> A["Answer with citations"]
+    A --> V["Viewer: real 10-K page, used text highlighted"]
+    subgraph OFF["Offline pipeline"]
+        PDF["500 10-K PDFs"] --> EX["Extract, clean, headings, tables"]
+        EX --> CH["40,027 chunks"]
+        CH --> EMB["bge-small embeddings, FAISS index"]
+        EX --> FACTS["1.0M PDF table facts"]
+        XBRL["SEC XBRL, 1.3M facts"] --> CHECK["Cross-check"]
+        FACTS --> CHECK
     end
     EMB --> RT
+    CHECK --> SQL
 ```
 
 The front door answers what the filings cannot (greetings, market data, questions about the system) without retrieval or a model call. Every other question goes to both tracks: the retriever finds passages, and the SQL track adds a figure verified against SEC XBRL when the question asks for a number. The model may only use what it is given and must cite it; the web app opens each cited page with the used text highlighted.
@@ -285,18 +284,10 @@ tests/                          offline unit and API tests (pytest)
 requirements.txt                pinned runtime dependencies
 ```
 
-## Roadmap to 10 December 2026
-
-| Dates | Work |
-|-------|------|
-| 12–18 Nov | SQL facts layer: question → company/year/item → value; numeric-question test |
-| 19–26 Nov | Gemini answer layer with citations, "not stated in the filing" guard, response cache |
-| 27 Nov | Automated tests, CI, HTTP API, pinned dependencies |
-| 27–29 Nov | Final evaluation: prompt v4 tested and rejected; 60 held-out questions, 91.7% correct with human labels |
-| 30 Nov – 1 Dec | Web app: answers with citations, highlighted PDF pages, comparison, trends (done early) |
-| 2–7 Dec | Docker and live deployment; updated limitations |
-| 8–10 Dec | Report and presentation |
-
 ## Scope note
 
-The approved proposal referenced a Kaggle sales database for the SQL track and LangChain for orchestration. During implementation these were replaced with a facts database built from the filings' own tables and a purpose-built retriever, so that the SQL track answers questions about the actual documents and every retrieval feature can be measured in isolation. Live market APIs, authentication and rate limiting are deferred to future work. These changes are being finalised with the supervisor.
+The approved proposal referenced a Kaggle sales database for the SQL track and LangChain for orchestration. During implementation these were replaced with a facts database built from the filings' own tables and a purpose-built retriever, so that the SQL track answers questions about the actual documents and every retrieval feature can be measured in isolation. Live market APIs and user accounts are out of scope; the public app has a per-visitor rate limit instead. These changes are being finalised with the supervisor.
+
+## About
+
+Final year project, BS Information Technology, Emerson University Multan, supervised by Engr. Dr. Muhammad Naveed Yasir.
