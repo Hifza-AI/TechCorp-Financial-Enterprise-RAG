@@ -1,4 +1,6 @@
 """Answer clean-up and the retry with fewer passages when a prompt is over the model's limit."""
+import pytest
+
 import answer as A
 
 
@@ -35,3 +37,16 @@ def test_too_large_prompt_is_retried_with_fewer_passages(monkeypatch):
     monkeypatch.setattr(A, "about_data", lambda r, q: None)
     out = A.answer_one(R(), None, None, Chain(), "Compare PayPal and Block total assets in 2022.")
     assert seen == [None, 5] and out["answer"] == "ok [D1]" and out["error"] is None
+
+
+@pytest.mark.parametrize("text, expected", [
+    # B34: a table in thousands restated as millions -> the wrong restatement is removed
+    ("net income of $1.23 billion ( $1,228,737 million) for 2023 [D1]", "net income of $1.23 billion for 2023 [D1]"),
+    # restatements that match stay
+    ("revenue was $9.87 billion (approximately $9,871.6 million)[D1]",
+     "revenue was $9.87 billion (approximately $9,871.6 million)[D1]"),
+    ("Revenue $7,039.2 million (≈ $7.04 billion)[S1]", "Revenue $7,039.2 million (≈ $7.04 billion)[S1]"),
+    ("net income $72.88 billion (= 72,880,000,000 USD)[D1]", "net income $72.88 billion (= 72,880,000,000 USD)[D1]"),
+])
+def test_a_restated_figure_with_the_wrong_unit_is_removed(text, expected):
+    assert A.clean_answer(text) == expected
