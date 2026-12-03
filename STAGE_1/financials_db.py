@@ -399,6 +399,35 @@ def question_years(question, years):
     return years
 
 
+# A question that claims a loss or profit ("Why did Costco report a net loss?") still needs the figure, so the
+# answer can say what the filing shows (docs/ISSUES.md I2). Only for profit/loss words, not every "why".
+PREMISE = re.compile(r"\b(?:net loss|lost money|loss (?:hua|hui)|nuq?s(?:a|aa)n|nuksaan|bankrupt\w*|"
+                     r"(?:report|reported|post|posted|make|made) an? (?:net )?loss)\b", re.I)
+# Ratio questions need both inputs (docs/ISSUES.md I8): margin -> net income and revenue, and so on.
+RATIOS = [
+    (re.compile(r"\b(?:net )?profit margin|net margin|net income margin\b", re.I), ["net_income", "revenue"]),
+    (re.compile(r"\boperating margin\b", re.I), ["operating_income", "revenue"]),
+    # Many 10-Ks (Microsoft, Intel, Roper) report "gross margin" as a dollar amount, so revenue is added
+    # only when the question asks for it as a percentage.
+    (re.compile(r"\bgross margin\b.*(?:%|percent|ratio)|(?:%|percent|ratio).*\bgross margin\b", re.I),
+     ["gross_profit", "revenue"]),
+    (re.compile(r"\bdebt[- ]to[- ]equity|liabilities[- ]to[- ]equity|leverage ratio\b", re.I),
+     ["total_liabilities", "equity"]),
+    (re.compile(r"\breturn on (?:assets|roa)\b|\broa\b", re.I), ["net_income", "total_assets"]),
+    (re.compile(r"\breturn on equity\b|\broe\b", re.I), ["net_income", "equity"]),
+    (re.compile(r"\bfree cash flow\b", re.I), ["operating_cash_flow", "capex"]),
+]
+
+
+def ratio_metrics(question):
+    """Metrics a ratio question needs, in order; [] if it is not a ratio question."""
+    out = []
+    for rx, ms in RATIOS:
+        if rx.search(question):
+            out += [m for m in ms if m not in out]
+    return out
+
+
 class FinancialData:
     """Answer layer ke liye: sawal -> serving layer ke numbers ek 'source' ki shakal mein ([D1]).
     Database na ho to available=False aur sab kuch pehle jaisa chalta hai."""
@@ -421,10 +450,12 @@ class FinancialData:
         """-> source dict (build_sources jaisa) ya None."""
         # "explain the trend" / "last five years and explain": still a number question
         wants_series = bool(LAST_N.search(question) or re.search(r"\btrend\b", question, re.I))
-        if not self.available or not companies or (DESCRIPTIVE.search(question) and not wants_series):
+        premise = bool(PREMISE.search(question))
+        if not self.available or not companies or (DESCRIPTIVE.search(question) and not (wants_series or premise)):
             return None
         years = question_years(question, years)
-        metrics = detect_metrics(question)
+        ratio = ratio_metrics(question)
+        metrics = (ratio + [m for m in detect_metrics(question) if m not in ratio])[:4] if ratio else detect_metrics(question)
         if not metrics:
             return None
         comps = [c for c in dict.fromkeys(self.company(x) for x in sorted(companies)) if c][:4]
