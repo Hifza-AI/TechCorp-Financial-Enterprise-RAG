@@ -4,9 +4,9 @@ name: docker
 # app inside starts its Python modules. Nothing is pushed anywhere.
 on:
   push:
-    paths: ["Dockerfile", ".dockerignore", "docker/**", "requirements.txt", "STAGE_1/**.py", "STAGE_1/web/**"]
+    paths: ["Dockerfile", ".dockerignore", "docker/**", "requirements-serve.txt", "STAGE_1/**.py", "STAGE_1/web/**"]
   pull_request:
-    paths: ["Dockerfile", ".dockerignore", "docker/**", "requirements.txt", "STAGE_1/**.py", "STAGE_1/web/**"]
+    paths: ["Dockerfile", ".dockerignore", "docker/**", "requirements-serve.txt", "STAGE_1/**.py", "STAGE_1/web/**"]
   workflow_dispatch:
 
 jobs:
@@ -17,7 +17,7 @@ jobs:
       - name: Build the image
         run: docker build -t techcorp-rag .
       - name: Check the app imports inside the image
-        run: docker run --rm --entrypoint python techcorp-rag -c "import sys; sys.path.insert(0, '/app/STAGE_1'); import api, answer, retriever, pages; print('imports ok')"
+        run: docker run --rm --entrypoint python techcorp-rag -c "import sys; sys.path.insert(0, '/app/STAGE_1'); import api, answer, retriever, pages; from build_embeddings import EmbeddingIndexBuilder as E; e = E(); print('imports ok, embedding dim', e.dimension)"
       - name: Check the start script refuses to run without data
         run: |
           set +e
