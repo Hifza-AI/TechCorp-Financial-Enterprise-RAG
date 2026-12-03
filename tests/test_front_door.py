@@ -13,7 +13,7 @@ class R:
     "hello", "Hi!", "assalam o alaikum", "Who built this system?", "tum kaun ho?", "How accurate are your answers?",
     "What is Amazon's market cap?", "What is Apple's current stock price?", "What is Netflix's P/E ratio in 2024?",
     "Which company is the best investment?", "What is the weather in London today?", "Write me a poem about Apple.",
-    "What is 2+2?", "And what about its net income?", "Sab se bari company kaunsi hai?",
+    "What is 2+2?", "And what about its net income?", "Who won the cricket world cup?", "Sab se bari company kaunsi hai?",
     "Which company experienced the largest decline in revenue between two consecutive fiscal years?",
 ])
 def test_front_door_answers_without_a_model(q):
@@ -29,6 +29,8 @@ def test_front_door_answers_without_a_model(q):
     "hello products acquisition by Colgate",
     "What is Apple's dividend policy?",
     "Compare Apple and Amazon revenue in 2024",
+    "Who is the president of Apple's services business?",
+    "What did Netflix say about film production costs in 2023?",
 ])
 def test_ordinary_questions_pass_through(q):
     assert A.front_door(R(), q) is None
