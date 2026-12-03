@@ -25,6 +25,7 @@ Install (ek baar):  python -m pip install sentence-transformers faiss-cpu numpy 
 """
 import argparse
 import json
+import os
 import re
 import time
 import zlib
@@ -122,6 +123,7 @@ class EmbeddingIndexBuilder:
     def __init__(self, model_name=None, batch_size=32, max_len=512, include_section=True):
         self.model_name = model_name or self.MODEL_NAME
         self.batch_size = batch_size
+        self.max_len = max_len
         self.include_section = include_section
         print(f"Loading embedding model: {self.model_name} ...")
         self._enc = self._load(self.model_name, max_len)
@@ -133,6 +135,10 @@ class EmbeddingIndexBuilder:
         if name == "stub":
             m = _Stub()
             return lambda texts: m.encode(texts)
+        # EMBED_ENGINE=onnx: the same model run by fastembed (ONNX Runtime) instead of PyTorch. It needs a
+        # fraction of the memory, so the app fits a small server; the vectors match (checked by eval_golden.py).
+        if os.environ.get("EMBED_ENGINE", "").lower() == "onnx":
+            return self._load_onnx(name)
         try:
             from sentence_transformers import SentenceTransformer
             try:
@@ -148,20 +154,45 @@ class EmbeddingIndexBuilder:
         except ImportError:
             pass
         try:
-            from fastembed import TextEmbedding
-            try:
-                m = TextEmbedding(model_name=name, local_files_only=True)
-            except Exception:
-                m = TextEmbedding(model_name=name)
-
-            def enc(texts):
-                v = np.array(list(m.embed(texts, batch_size=self.batch_size)), dtype=np.float32)
-                n = np.linalg.norm(v, axis=1, keepdims=True)
-                n[n == 0] = 1
-                return v / n
-            return enc
+            return self._load_onnx(name)
         except ImportError:
             raise SystemExit("Koi embedding library nahi mili. Chalao:  python -m pip install sentence-transformers")
+
+    def _load_onnx(self, name):
+        """The model's own ONNX export (onnx/model.onnx in the model repo, full float32 precision) run by ONNX
+        Runtime, with BGE's pooling: the [CLS] vector, L2-normalised. No PyTorch needed."""
+        import onnxruntime as ort
+        from huggingface_hub import hf_hub_download
+        from tokenizers import Tokenizer
+
+        def get(fname):
+            try:
+                return hf_hub_download(name, fname, local_files_only=True)
+            except Exception:
+                return hf_hub_download(name, fname)
+
+        tok = Tokenizer.from_file(get("tokenizer.json"))
+        tok.enable_truncation(max_length=self.max_len)
+        tok.enable_padding(pad_id=0, pad_token="[PAD]")
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = int(os.environ.get("ONNX_THREADS", "2"))
+        sess = ort.InferenceSession(get("onnx/model.onnx"), opts, providers=["CPUExecutionProvider"])
+        wanted = {i.name for i in sess.get_inputs()}
+
+        def enc(texts):
+            out = []
+            for j in range(0, len(texts), self.batch_size):
+                batch = tok.encode_batch(list(texts[j:j + self.batch_size]))
+                feed = {"input_ids": np.array([b.ids for b in batch], dtype=np.int64),
+                        "attention_mask": np.array([b.attention_mask for b in batch], dtype=np.int64),
+                        "token_type_ids": np.array([b.type_ids for b in batch], dtype=np.int64)}
+                hidden = sess.run(None, {k: v for k, v in feed.items() if k in wanted})[0]
+                out.append(hidden[:, 0, :])                                   # [CLS]
+            v = np.vstack(out).astype(np.float32)
+            n = np.linalg.norm(v, axis=1, keepdims=True)
+            n[n == 0] = 1
+            return v / n
+        return enc
 
     def embed_passages(self, texts):
         if not texts:
