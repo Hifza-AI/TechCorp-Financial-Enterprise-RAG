@@ -1,0 +1,14 @@
+# Serving only (web app + API in the Docker image): the embedding model runs on ONNX Runtime, not PyTorch.
+# Same vectors as requirements.txt (checked by STAGE_1/check_onnx.py), about 290 MB less memory.
+pymupdf==1.24.10
+onnxruntime==1.26.0
+tokenizers==0.22.2
+huggingface-hub==1.23.0
+faiss-cpu==1.14.3
+rank-bm25==0.2.2
+numpy==2.4.6
+scipy==1.17.1
+google-genai==3.5.0
+fastapi==0.136.3
+uvicorn==0.48.0
+pydantic==2.13.4
