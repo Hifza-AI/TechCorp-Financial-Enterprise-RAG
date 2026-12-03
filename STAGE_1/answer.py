@@ -602,7 +602,27 @@ def clean_answer(text):
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
-    return text
+    return drop_unit_mismatch(text)
+
+
+# "$1.23 billion ($1,228,737 million)": the model restated a figure from a table in thousands with the wrong
+# unit (docs/ISSUES.md I1). A restatement in brackets that does not match the figure before it is removed;
+# the figure before it comes from D1 or is the model's own reading, and the two cannot both be right.
+_SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, None: 1}
+_RESTATED = re.compile(
+    r"(\$\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)\b)(\s*\(\s*(?:=|≈|~|i\.e\.,?|approximately|approx\.?|"
+    r"about|reported as|shown as)?\s*\$?\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)?(?:\s*USD)?\s*\))", re.I)
+
+
+def _num(digits, unit):
+    return float(digits.replace(",", "")) * _SCALE[unit.lower() if unit else None]
+
+
+def drop_unit_mismatch(text):
+    def fix(m):
+        a, b = _num(m.group(2), m.group(3)), _num(m.group(5), m.group(6))
+        return m.group(0) if a and abs(a - b) <= 0.02 * abs(a) else m.group(1)
+    return _RESTATED.sub(fix, text)
 
 
 def cited_sources(answer, sources):
@@ -760,8 +780,8 @@ ACROSS = re.compile(r"\b(?:which compan(?:y|ies)|kaun ?si company|kaunsi company
 ABOUT_TEXT = ("I answer questions about the annual reports (Form 10-K) of 50 US public companies, fiscal 2016-2026. "
               "Answers come from the filings themselves: every claim cites a passage or a figure checked against the "
               "SEC's XBRL data, and the cited page opens next to the answer. On a held-out test set of questions written "
-              "before the run, 91.7% of answers were correct and 98.3% made no claim beyond their sources. Built by "
-              "Hifza Riaz and Saman Saif as a final year project (BS IT, Emerson University Multan). Try: "
+              "before the run, 91.7% of answers were correct and 98.3% made no claim beyond their sources. Built as a "
+              "final year project (BS IT, Emerson University Multan). Try: "
               "\"What was Apple's revenue in 2024?\" or \"Compare Nike and Costco net income in 2024.\"")
 
 
