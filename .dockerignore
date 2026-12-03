@@ -12,6 +12,7 @@ tests
 *.json
 *.txt
 !requirements.txt
+!requirements-serve.txt
 *.csv
 *.html
 STAGE_1/data
