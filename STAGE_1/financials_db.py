@@ -404,27 +404,63 @@ def question_years(question, years):
 PREMISE = re.compile(r"\b(?:net loss|lost money|loss (?:hua|hui)|nuq?s(?:a|aa)n|nuksaan|bankrupt\w*|"
                      r"(?:report|reported|post|posted|make|made) an? (?:net )?loss)\b", re.I)
 # Ratio questions need both inputs (docs/ISSUES.md I8): margin -> net income and revenue, and so on.
+# The ratio itself is computed here, like every other change and difference, so the model does no arithmetic.
+# Each entry: pattern, the two inputs, the name shown in the answer, and how to combine them.
 RATIOS = [
-    (re.compile(r"\b(?:net )?profit margin|net margin|net income margin\b", re.I), ["net_income", "revenue"]),
-    (re.compile(r"\boperating margin\b", re.I), ["operating_income", "revenue"]),
+    (re.compile(r"\b(?:net )?profit margin|net margin|net income margin\b", re.I),
+     ["net_income", "revenue"], "Net profit margin (net income / revenue)", "pct"),
+    (re.compile(r"\boperating margin\b", re.I),
+     ["operating_income", "revenue"], "Operating margin (operating income / revenue)", "pct"),
     # Many 10-Ks (Microsoft, Intel, Roper) report "gross margin" as a dollar amount, so revenue is added
     # only when the question asks for it as a percentage.
     (re.compile(r"\bgross margin\b.*(?:%|percent|ratio)|(?:%|percent|ratio).*\bgross margin\b", re.I),
-     ["gross_profit", "revenue"]),
+     ["gross_profit", "revenue"], "Gross margin (gross profit / revenue)", "pct"),
     (re.compile(r"\bdebt[- ]to[- ]equity|liabilities[- ]to[- ]equity|leverage ratio\b", re.I),
-     ["total_liabilities", "equity"]),
-    (re.compile(r"\breturn on (?:assets|roa)\b|\broa\b", re.I), ["net_income", "total_assets"]),
-    (re.compile(r"\breturn on equity\b|\broe\b", re.I), ["net_income", "equity"]),
-    (re.compile(r"\bfree cash flow\b", re.I), ["operating_cash_flow", "capex"]),
+     ["total_liabilities", "equity"], "Total liabilities to shareholders' equity (often called debt to equity)", "x"),
+    (re.compile(r"\breturn on (?:assets|roa)\b|\broa\b", re.I),
+     ["net_income", "total_assets"], "Return on assets (net income / year-end total assets)", "pct"),
+    (re.compile(r"\breturn on equity\b|\broe\b", re.I),
+     ["net_income", "equity"], "Return on equity (net income / year-end shareholders' equity)", "pct"),
+    (re.compile(r"\bfree cash flow\b", re.I),
+     ["operating_cash_flow", "capex"], "Free cash flow (operating cash flow minus capital expenditures)", "minus"),
 ]
+
+
+def ratio_specs(question):
+    """(inputs, name, kind) for each ratio the question asks for."""
+    return [(ms, name, kind) for rx, ms, name, kind in RATIOS if rx.search(question)]
 
 
 def ratio_metrics(question):
     """Metrics a ratio question needs, in order; [] if it is not a ratio question."""
     out = []
-    for rx, ms in RATIOS:
-        if rx.search(question):
-            out += [m for m in ms if m not in out]
+    for ms, _, _ in ratio_specs(question):
+        out += [m for m in ms if m not in out]
+    return out
+
+
+def ratio_lines(comp, specs, values):
+    """Lines for the D1 text. values: {(metric, year): value} for one company."""
+    out = []
+    for (a, b), name, kind in specs:
+        years = sorted({y for (m, y) in values if m in (a, b)})
+        done = False
+        for y in years:
+            va, vb = values.get((a, y)), values.get((b, y))
+            if va is None or vb is None:
+                continue
+            if kind == "minus":
+                out.append(f"{comp} -- {name}, FY{y}: {fmt(va - abs(vb), 'revenue')}")
+            elif vb:
+                r = va / vb
+                out.append(f"{comp} -- {name}, FY{y}: " + (f"{100 * r:.1f}%" if kind == "pct" else f"{r:.2f}x"))
+            done = True
+        if not done:
+            missing = [METRIC_LABELS[m] for m in (a, b) if not any(k[0] == m for k in values)]
+            if missing:
+                out.append(f"{comp} -- {name}: cannot be computed from the database because "
+                           f"{' and '.join(missing)} is not reported as a single line for this company. "
+                           f"Say this and give the figure that is available.")
     return out
 
 
@@ -523,6 +559,11 @@ class FinancialData:
                         diff = (f"{va - vb:+.2f} per share" if m == "eps_diluted"
                                 else f"{fmt(va - vb, m)}{pct_text(va, vb)}")
                         lines.append(f"Difference FY{y} {METRIC_LABELS[m]}: {ca} is higher than {cb} by {diff}")
+        specs = ratio_specs(question)
+        if specs:
+            for comp in comps:
+                vals = {(r["metric"], r["fiscal_year"]): r["value"] for r in rows_used if r["company"] == comp}
+                lines += ratio_lines(comp, specs, vals)
         if not rows_used:
             return None
         years_used = sorted({r["fiscal_year"] for r in rows_used})
@@ -530,7 +571,7 @@ class FinancialData:
         text = ("Structured financial data from the project database: values in US dollars as originally reported "
                 "in each year's 10-K, checked against the SEC's XBRL data. Prefer these figures over numbers in the "
                 "passages. If a passage shows a different value for the same year, it is usually a restatement in a "
-                "later filing: say so instead of mixing the two. All changes and differences are already computed "
+                "later filing: say so instead of mixing the two. All changes, differences and ratios are already computed "
                 "below; use them and do not do your own arithmetic or write formulas.\n" + "\n".join(lines))
         return {
             "tag": tag, "company": ", ".join(comps), "company_key": first["company"],
