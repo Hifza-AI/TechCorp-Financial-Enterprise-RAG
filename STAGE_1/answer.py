@@ -717,7 +717,9 @@ ADVICE = re.compile(r"\b(?:best (?:investment|stock|company to (?:buy|invest))|s
                     r"which (?:stock|company) (?:should|to) (?:i )?(?:buy|invest)|kis mein invest|invest karun|invest karoon)\b", re.I)
 CREATIVE = re.compile(r"\b(?:write|compose|tell|sunao|likho)\b.{0,30}\b(?:poem|nazm|joke|lateefa|song|story|"
                       r"essay|rap)\b", re.I)
-OFF_TOPIC = re.compile(r"\b(?:weather|mausam|temperature|recipe)\b|"
+OFF_TOPIC = re.compile(r"\b(?:weather|mausam|temperature|recipe|cricket|football|world cup|olympics|match score|"
+                       r"movie|film|actor|actress|singer|celebrity|prime minister|president of|capital of|"
+                       r"translate|homework)\b|"
                        r"^\s*(?:what is |whats |kitna |kya hai )?\d+(?:\s*[-+*/x]\s*\d+)+\s*[?=]*\s*(?:kya hai|hota hai)?\s*\??\s*$",
                        re.I)
 FOLLOW_UP = re.compile(r"^\s*(?:and|also|what about|how about|aur|uska|uski|iska|iski|its|their|same for)\b", re.I)
