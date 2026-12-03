@@ -13,18 +13,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     HF_HOME=/opt/hf \
     VECTOR_STORE=/data/vector_store FIN_DB=/data/facts.db PDF_DIR=/data/data/pdfs \
     ANSWER_CACHE=/data/answer_cache.json REQUEST_LOG=/data/logs/requests.jsonl \
-    PORT=7860
+    EMBED_ENGINE=onnx PORT=7860
 
 WORKDIR /app
 
-# CPU-only PyTorch first, so pip does not pull the multi-gigabyte CUDA build.
-COPY requirements.txt .
-RUN pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu \
- && grep -v -E "^(torch|streamlit)==" requirements.txt > /tmp/req.txt \
- && pip install -r /tmp/req.txt
+# No PyTorch: the embedding model runs on ONNX Runtime (same vectors, checked by STAGE_1/check_onnx.py),
+# which keeps the image small and the app under 1 GB of memory.
+COPY requirements-serve.txt .
+RUN pip install -r requirements-serve.txt
 
-# The embedding model is baked in, so the container starts without downloading it.
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-en-v1.5')" \
+# The model's ONNX export and tokenizer are baked in, so the container starts without downloading them.
+RUN python -c "from huggingface_hub import hf_hub_download as d; [d('BAAI/bge-small-en-v1.5', f) for f in ('tokenizer.json', 'onnx/model.onnx', 'config.json')]" \
  && chmod -R a+rX /opt/hf
 
 COPY STAGE_1/ STAGE_1/
