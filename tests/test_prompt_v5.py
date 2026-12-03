@@ -1,0 +1,25 @@
+"""Prompt v5 (docs/ISSUES.md I1-I3, I8): rules and the unit line on table passages. Off unless PROMPT_VERSION=5."""
+import importlib
+import os
+
+import answer as A
+
+
+def test_table_unit_is_read_from_the_heading():
+    assert A.table_unit("(In thousands, except per share data) | Cash and cash equivalents | 717,259") == "thousands"
+    assert A.table_unit("(Dollars in millions) Net sales 24,948") == "millions"
+    assert A.table_unit("Net sales increased 5% in 2024") is None
+
+
+def test_v5_is_off_by_default_and_adds_rules_and_units_when_on(monkeypatch):
+    src = [{"tag": "S1", "company": "Ametek", "year": 2016, "type": "table", "pages": [60],
+            "section": "Balance sheet", "text": "(In thousands) Cash and cash equivalents 717,259"}]
+    assert "figures in thousands" not in A.build_prompt("Ametek cash 2016", src)
+    monkeypatch.setenv("PROMPT_VERSION", "5")
+    v5 = importlib.reload(A)
+    try:
+        assert "figures in thousands of USD" in v5.build_prompt("Ametek cash 2016", src)
+        assert "net loss" in v5.SYSTEM_PROMPT and "rule 11 does not apply" in v5.SYSTEM_PROMPT
+    finally:
+        monkeypatch.delenv("PROMPT_VERSION")
+        importlib.reload(A)
