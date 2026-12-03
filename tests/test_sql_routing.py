@@ -118,3 +118,32 @@ def test_any_year_between_two_years_means_every_year():
 def test_last_n_years():
     from financials_db import LAST_N
     assert LAST_N.search("Show Microsoft's revenue for the last five fiscal years").group(1) == "five"
+
+
+@pytest.mark.parametrize("question, metrics", [
+    ("What was Apple's net profit margin in 2023?", ["net_income", "revenue"]),
+    ("What is Intel's debt to equity ratio in 2024?", ["total_liabilities", "equity"]),
+    ("Microsoft operating margin 2022", ["operating_income", "revenue"]),
+    ("Apple revenue 2023", []),
+])
+def test_ratio_questions_ask_for_both_inputs(question, metrics):
+    from financials_db import ratio_metrics
+    assert ratio_metrics(question) == metrics
+
+
+@pytest.mark.parametrize("question, premise", [
+    ("Why did Costco report a net loss in 2024?", True),
+    ("Nvidia ka 2025 mein kitna nuqsan hua?", True),
+    ("Why did Intel's revenue fall in 2024?", False),
+    ("What are Boeing's main risks?", False),
+])
+def test_loss_claims_keep_the_figure(question, premise):
+    from financials_db import PREMISE
+    assert bool(PREMISE.search(question)) == premise
+
+
+def test_gross_margin_is_a_dollar_amount_unless_a_percentage_is_asked():
+    from financials_db import ratio_metrics
+    assert ratio_metrics("Microsoft gross margin 2024") == []
+    assert ratio_metrics("Microsoft gross margin percentage 2024") == ["gross_profit", "revenue"]
+    assert ratio_metrics("What was Intel's gross margin % in 2022?") == ["gross_profit", "revenue"]
