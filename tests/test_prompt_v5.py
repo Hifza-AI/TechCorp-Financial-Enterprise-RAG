@@ -26,3 +26,14 @@ def test_v5_is_off_by_default_and_adds_rules_and_units_when_on(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(A)
+
+
+def test_answers_from_another_prompt_version_are_cached_apart(monkeypatch):
+    monkeypatch.delenv("PROMPT_VERSION", raising=False)
+    try:
+        assert importlib.reload(A).cache_tag() == ""          # v3: old cache keys stay valid
+        monkeypatch.setenv("PROMPT_VERSION", "5")
+        assert importlib.reload(A).cache_tag() == "|prompt-v5"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(A)
