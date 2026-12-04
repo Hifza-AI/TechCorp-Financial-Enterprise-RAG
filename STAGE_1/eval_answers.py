@@ -295,6 +295,14 @@ def main():
     print(f"\n{len(todo)} sawal chalenge (pehle se ho chuke: {sum(1 for d in done.values() if d['category'] not in SKIP)})\n")
     for i, row in enumerate(todo, 1):
         entry = A.answer_one(retriever, client, cache, chain, row["question"])
+        # The free tier allows about two answers a minute: a busy model is waited for (twice) before the run stops,
+        # so a per-minute limit is not mistaken for the daily one.
+        for wait in (65, 65):
+            if entry.get("error") != "no_model":
+                break
+            print(f"    (model busy -- waiting {wait} s)")
+            time.sleep(wait)
+            entry = A.answer_one(retriever, client, cache, chain, row["question"])
         cat, ranks = judge(retriever, row, entry)
         done[row["id"]] = {
             "id": row["id"], "question": row["question"], "gold": row.get("answer"), "gold_page": row.get("page"),
@@ -320,7 +328,8 @@ def main():
             if entry.get("error") == "network":
                 print("\nInternet nahi chal raha. Connection theek karke yahi command dobara chalao -- yahin se shuru hoga.")
             else:
-                print("\nSab models (LLM_MODELS) ki free limits abhi khatam. Baad mein yahi command dobara chalao -- yahin se shuru hoga.")
+                print("\nThe model is still busy after two waits, so its daily limit is probably used up. Run the same "
+                      "command later; it continues from here.")
             break
         if not entry.get("cached"):
             time.sleep(a.pause)
