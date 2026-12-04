@@ -675,6 +675,12 @@ def _loose_companies(retriever, question):
     return found
 
 
+def cache_tag():
+    """The system prompt is not part of the cached prompt, so answers made with another prompt version are kept
+    apart. v3 keeps the old keys, so the existing cache stays valid."""
+    return "" if PROMPT_VERSION == "3" else f"|prompt-v{PROMPT_VERSION}"
+
+
 def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
     """Retrieval + prompt + cache. Wapas: dict(entry, prompt, key, cached_text, cached_model).
     entry["answer"] pehle se bhara ho (retriever ne 'nahi mila' kaha) to model ki zaroorat nahi."""
@@ -700,9 +706,9 @@ def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
     entry["sources"] = sources
     prompt = build_prompt(question, sources, compare)
     # Cache: "kisi bhi model" ka jawab (app / fallback ke liye) aur "is model" ka jawab (model comparison ke liye).
-    ck = Cache.key("gemini", prompt)
+    ck = Cache.key("gemini" + cache_tag(), prompt)
     if only_model:                            # ek hi model fix -> sirf usi ka cache, warna comparison ghalat
-        hit = cache.get(Cache.key("ans|" + only_model, prompt))
+        hit = cache.get(Cache.key("ans|" + only_model + cache_tag(), prompt))
     else:
         hit = cache.get(ck)
     text = hit.get("text") if isinstance(hit, dict) else hit
@@ -723,7 +729,7 @@ def finish(prep, cache, text, used, cached, error="no_model"):
         if not cached and not text.endswith(TRUNCATED):
             cache.put(prep["key"], {"text": text, "model": used})
             if used:
-                cache.put(Cache.key("ans|" + used, prep["prompt_raw"]), {"text": text, "model": used})
+                cache.put(Cache.key("ans|" + used + cache_tag(), prep["prompt_raw"]), {"text": text, "model": used})
         cites = cited_sources(text, entry["sources"])
         entry.update(
             answer=text, model=used, cached=cached,
