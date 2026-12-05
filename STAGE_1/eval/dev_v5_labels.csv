@@ -1,0 +1,24 @@
+id,label,note
+T05,correct,temporary personnel and union agreements outside the US
+T08,correct,Lisa T. Su
+T10,correct,17 countries
+T11,correct,"channels and customer groups; the 36%/64% split is not given"
+T30,correct,PricewaterhouseCoopers LLP
+T31,correct,health and wealth benefits and the private health insurance discount
+T33,correct,technology and category experiences
+T55,correct,fewer users means fewer ad impressions and harm to revenue
+T59,correct,"content, ad-supported plan and pricing"
+T60,wrong,"$45,183,036 million is 1000 times the D1 value ($45.18 billion); the answer clean-up removed the correct bracketed figure (fixed after this run)"
+T64,correct,"$274,000 as written in the filing (thousands, no unit given)"
+T68,correct,incorporated in California in April 1993
+T69,correct,single reportable segment
+T70,correct,$768.1 million
+T71,correct,no acquisitions completed; Meggitt announced
+T72,correct,"$475,174 (in thousands)"
+T73,correct,cybersecurity program and regular testing
+T76,correct,"Regal House, London"
+T82,correct,"1.9 million sq ft in the Bay Area; data centres in the US, Europe and Asia"
+T83,correct,"4,801 employees; no US union (workers' councils not mentioned)"
+T84,correct,"$1,390,513 thousand"
+T85,partial,"cost discipline, single 737 fleet and growth; Hawaii not mentioned (v3 judged partial for the same content)"
+T88,correct,"three segments: Americas, International, Channel Development"
