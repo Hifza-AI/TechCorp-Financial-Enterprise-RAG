@@ -593,8 +593,9 @@ _UNI = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-"
                       "\u200b": "", "\u200c": "", "\u200d": "", "\ufeff": ""})
 
 
-def clean_answer(text):
-    """Models ke alag citation / unicode andaaz ek jaise: 【S3】 / 【S1†L1-L9】 -> [S3], [S1, S2] -> [S1][S2], khaas dash/space."""
+def clean_answer(text, sources=None):
+    """Models ke alag citation / unicode andaaz ek jaise: 【S3】 / 【S1†L1-L9】 -> [S3], [S1, S2] -> [S1][S2], khaas dash/space.
+    sources given: figures are also checked against the SEC values in D1 (fix_units)."""
     text = text.translate(_UNI)
     text = re.sub(r"[【〔［]\s*([SD]\d+)(?:\s*†[^】〕］]*)?\s*[】〕］]", r"[\1]", text)   # 【S1†L1-L9】 bhi
     text = re.sub(r"\(\s*([SD]\d+)\s*\)", r"[\1]", text)                 # (S3) -> [S3]
@@ -602,27 +603,66 @@ def clean_answer(text):
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
-    return drop_unit_mismatch(text)
+    return fix_units(text, known_values(sources or []))
 
 
-# "$1.23 billion ($1,228,737 million)": the model restated a figure from a table in thousands with the wrong
-# unit (docs/ISSUES.md I1). A restatement in brackets that does not match the figure before it is removed;
-# the figure before it comes from D1 or is the model's own reading, and the two cannot both be right.
+# Unit slips (docs/ISSUES.md I1): a table in thousands read as millions, e.g. "$45,183,036 million" for Netflix's
+# $45.18 billion revenue. The SEC values in D1 decide which figure is right; without them nothing is changed,
+# because the code cannot tell which of two figures the model got wrong.
 _SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9, None: 1}
+_FIG = r"\$\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)\b"
 _RESTATED = re.compile(
-    r"(\$\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)\b)(\s*\(\s*(?:=|≈|~|i\.e\.,?|approximately|approx\.?|"
-    r"about|reported as|shown as)?\s*\$?\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)?(?:\s*USD)?\s*\))", re.I)
+    r"(" + _FIG + r")(\s*\(\s*(?:=|≈|~|i\.e\.,?|approximately|approx\.?|"
+    r"about|reported as|shown as)?\s*(\$?\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)?(?:\s*USD)?)\s*\))", re.I)
 
 
 def _num(digits, unit):
     return float(digits.replace(",", "")) * _SCALE[unit.lower() if unit else None]
 
 
-def drop_unit_mismatch(text):
-    def fix(m):
-        a, b = _num(m.group(2), m.group(3)), _num(m.group(5), m.group(6))
-        return m.group(0) if a and abs(a - b) <= 0.02 * abs(a) else m.group(1)
-    return _RESTATED.sub(fix, text)
+def known_values(sources):
+    """SEC-checked values (USD) from the D1 source rows."""
+    return [r["value"] for s in sources for r in (s.get("rows") or []) if r.get("value")
+            and r.get("metric") != "eps_diluted"]
+
+
+def _usd(v):
+    sign, a = ("-" if v < 0 else ""), abs(v)
+    for div, word in ((1e9, "billion"), (1e6, "million"), (1e3, "thousand")):
+        if a >= div:
+            return f"{sign}${a / div:,.2f} {word}"
+    return f"{sign}${a:,.0f}"
+
+
+def _near(x, known, tol=0.005):
+    return any(abs(x - k) <= tol * abs(k) for k in known)
+
+
+def fix_units(text, known):
+    if not known:
+        return text
+
+    def restated(m):                     # "$A unit ($B unit)": keep the one that matches D1
+        a, b = _num(m.group(2), m.group(3)), _num(m.group(6), m.group(7))
+        if abs(a - b) <= 0.02 * abs(a):
+            return m.group(0)
+        ka, kb = _near(a, known), _near(b, known)
+        if ka and not kb:
+            return m.group(1)
+        if kb and not ka:
+            return _usd(b)
+        return m.group(0)
+    text = _RESTATED.sub(restated, text)
+
+    def single(m):                       # "$45,183,036 million": 1000 times a D1 value -> the D1 value
+        v = _num(m.group(1), m.group(2))
+        if _near(v, known):
+            return m.group(0)
+        for k in known:
+            if _near(v, [k * 1e3]) or _near(v, [k / 1e3]):
+                return _usd(k)
+        return m.group(0)
+    return re.sub(_FIG, single, text, flags=re.I)
 
 
 def cited_sources(answer, sources):
@@ -725,7 +765,7 @@ def finish(prep, cache, text, used, cached, error="no_model"):
         entry.update(answer=NO_NET if error == "network" else NO_MODEL, not_stated=False, cached=False,
                      citations=[], error=error)
     else:
-        text = clean_answer(text).strip()
+        text = clean_answer(text, entry.get("sources")).strip()
         if not cached and not text.endswith(TRUNCATED):
             cache.put(prep["key"], {"text": text, "model": used})
             if used:
