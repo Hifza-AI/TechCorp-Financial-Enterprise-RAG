@@ -39,14 +39,27 @@ def test_too_large_prompt_is_retried_with_fewer_passages(monkeypatch):
     assert seen == [None, 5] and out["answer"] == "ok [D1]" and out["error"] is None
 
 
-@pytest.mark.parametrize("text, expected", [
-    # B34: a table in thousands restated as millions -> the wrong restatement is removed
-    ("net income of $1.23 billion ( $1,228,737 million) for 2023 [D1]", "net income of $1.23 billion for 2023 [D1]"),
+def d1(*values):
+    return [{"tag": "D1", "rows": [{"metric": "revenue", "value": v} for v in values]}]
+
+
+@pytest.mark.parametrize("text, values, expected", [
+    # B34: table in thousands restated as millions; D1 confirms the first figure
+    ("net income of $1.23 billion ( $1,228,737 million) for 2023 [D1]", [1_228_737_000],
+     "net income of $1.23 billion for 2023 [D1]"),
+    # T60 (v3 run): the wrong figure comes first; D1 confirms the bracketed one, so that one is kept
+    ("revenue was $45,183,036 million (≈ $45.18 billion) for fiscal 2025[S4][D1]", [45_183_036_000],
+     "revenue was $45.18 billion for fiscal 2025[S4][D1]"),
+    # T60 (v5 run): no bracket, 1000 times the D1 value
+    ("revenue was $45,183,036 million for fiscal 2025[S4][D1]", [45_183_036_000],
+     "revenue was $45.18 billion for fiscal 2025[S4][D1]"),
     # restatements that match stay
-    ("revenue was $9.87 billion (approximately $9,871.6 million)[D1]",
+    ("revenue was $9.87 billion (approximately $9,871.6 million)[D1]", [9_871_600_000],
      "revenue was $9.87 billion (approximately $9,871.6 million)[D1]"),
-    ("Revenue $7,039.2 million (≈ $7.04 billion)[S1]", "Revenue $7,039.2 million (≈ $7.04 billion)[S1]"),
-    ("net income $72.88 billion (= 72,880,000,000 USD)[D1]", "net income $72.88 billion (= 72,880,000,000 USD)[D1]"),
+    ("net income $72.88 billion (= 72,880,000,000 USD)[D1]", [72_880_000_000],
+     "net income $72.88 billion (= 72,880,000,000 USD)[D1]"),
+    # no D1: the code cannot tell which figure is wrong, so nothing changes
+    ("net income of $1.23 billion ( $1,228,737 million)", [], "net income of $1.23 billion ( $1,228,737 million)"),
 ])
-def test_a_restated_figure_with_the_wrong_unit_is_removed(text, expected):
-    assert A.clean_answer(text) == expected
+def test_unit_slips_are_fixed_against_d1(text, values, expected):
+    assert A.clean_answer(text, d1(*values) if values else None) == expected
