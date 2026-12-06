@@ -105,7 +105,8 @@ RULES_V4 = """11. Add nothing the cited source does not say: no extra effects, r
     factor's "may" or "could" describes a risk, not the company's plan or strategy.
 """
 # v5 (real-user tests, docs/ISSUES.md I1-I3, I8): wrong premises, unstated causes, ratios and table units.
-# Off by default until the dev and held-out runs show it does not lower accuracy (PROMPT_VERSION=5 to test).
+# Default since the dev run (90 vs 88 of 100 correct) and the held-out run (55/60 for both v3 and v5) showed it
+# keeps accuracy while answering wrong-premise questions with the actual figure. PROMPT_VERSION=3 for the old prompt.
 RULES_V5 = """11. If the question assumes something the sources contradict (for example a "net loss" when a source shows
     positive net income, or an event no source mentions), do not reply only "Not stated". Say plainly what the
     sources show instead and give that figure with its citation, e.g. "The company did not report a net loss
@@ -118,7 +119,7 @@ RULES_V5 = """11. If the question assumes something the sources contradict (for 
 14. A table's figures are in the unit its heading gives. If a source is marked "figures in thousands" or
     "figures in millions", write the unit with every number from it, e.g. "$12,345 thousand ($12.3 million)".
 """
-PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "3")   # v4 tested and rejected; v5 under test
+PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "5")   # v4 tested and rejected; v3 kept for comparison
 if PROMPT_VERSION == "4":
     SYSTEM_PROMPT = SYSTEM_PROMPT + RULES_V4
 elif PROMPT_VERSION == "5":
