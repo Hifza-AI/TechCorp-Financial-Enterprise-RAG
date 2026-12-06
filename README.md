@@ -143,19 +143,22 @@ The manual audit found two fiscal-year mapping bugs that no automatic test could
 
 ### Answer layer (LLM)
 
-**Final result (held-out set).** Questions were written by hand from randomly chosen 10-K pages before the run (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12), run once with the final setup (GPT-OSS-120B, prompt v3, SQL source on), and every answer was labelled by hand against the gold answer and the retrieved sources.
+**Final result (held-out set).** Questions were written by hand from randomly chosen 10-K pages before the first run (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12). Every answer was labelled by hand against the gold answer. The set was run twice: once with prompt v3 (29 Nov) and once, as a confirmation, with the final prompt v5 (6 Dec). The choice of v5 was made on the dev set; the held-out run only checked that v5 does not lower accuracy.
 
-| Held-out set: 60 questions written by hand, never used for tuning | Result |
-|---|---|
-| **Correct, human labels** | **55/60 = 91.7%** (95% CI 81.9–96.4) |
-| **Faithfulness (no unsupported claim), human labels** | **59/60 = 98.3%** |
-| Two-company comparisons | 10/10 |
-| Number questions | 19/21 (90.5%) |
-| Text questions | 26/29 (89.7%) |
-| Easy / medium / hard | 16/17 · 27/31 · 12/12 |
-| Judge–human agreement | 48/52 = 92.3% (Cohen's κ 0.47) |
+| Held-out set: 60 questions written by hand, never used for tuning | Prompt v3 | **Prompt v5 (default)** |
+|---|---|---|
+| **Correct, human labels** | 55/60 = 91.7% | **55/60 = 91.7%** (95% CI 81.9–96.4) |
+| Partial / wrong | 3 / 2 | 1 / 4 |
+| Number questions | 19/21 | 19/21 |
+| Text questions | 26/29 | 27/29 |
+| Two-company comparisons | 10/10 | 9/10 |
+| Easy / medium / hard | 16/17 · 27/31 · 12/12 | 17/17 · 26/31 · 12/12 |
+| Faithfulness (no unsupported claim), human labels | **59/60 = 98.3%** | not relabelled |
+| Judge–human agreement | 48/52 = 92.3% (Cohen's κ 0.47) | — |
 
-The held-out score matches the dev score (92.6%), so the tuning did not overfit the dev questions. Four of the five misses come from retrieval or chunking (the right page was not retrieved, a fiscal-year label, a table or list cut across chunks) and one from generation; see A7–A9 in the limitations. Labels are by one annotator, the system's author, who accepted wording differences from the gold answer when the meaning was the same.
+56 of the 60 v5 answers have the same outcome as v3. v5 answered one text question better (H34) and two worse: it replied "not stated" where v3 had given the reason (H20), and in one comparison it took Parker Hannifin's FY2017 capital expenditure for FY2018 (H59, a generation error; the correct figure was in [D1]). Most misses in both runs come from retrieval or chunking (the right page was not retrieved, a fiscal-year label, a table or list cut across chunks); see A7–A9 in the limitations and [`docs/ISSUES.md`](docs/ISSUES.md). Labels are by one annotator, the system's author, who accepted wording differences from the gold answer when the meaning was the same. Faithfulness was labelled for the v3 run only.
+
+**Why v5.** Real-user testing (150 questions written as a recruiter, examiner or supervisor would ask them) showed v3 replying only "not stated" to questions with a wrong premise ("Why did Costco report a net loss in 2024?"). v5 says what the filings show instead ("Costco did not report a net loss; net income was $7.37 billion [D1]"), names a cause only when a passage states it, and marks table units. On the dev set v5 scored 90/100 correct against 88/99 for v3 (LLM judge, with hand labels for the 23 answers the judge could not grade); on the held-out set the two are level.
 
 **Development history (dev set, used for tuning).**
 
@@ -179,7 +182,7 @@ The judge was checked blind against human labels. It is stricter on completeness
 
 One answer was fixed (ServiceNow 2016 revenue) and none got worse. The gain is small because only 12 dev questions are number questions and 10 of them were already right; the held-out set has 21 number and 10 comparison questions. One question (T96) is excluded from both runs because its prompt is larger than the free tier's per-minute limit (A6).
 
-**Prompt v4 was tested and rejected.** v4 added rules against unstated effects and widened scope. On the same 99 dev questions it scored lower on both measures (correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse, all descriptive answers that became incomplete), so v3 stays the default. The decision rule was fixed before the run.
+**Prompt v4 was tested and rejected.** v4 added rules against unstated effects and widened scope. On the same 99 dev questions it scored lower on both measures (correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse, all descriptive answers that became incomplete), so v4 was not used. The decision rule was fixed before the run.
 
 Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A10).
 
