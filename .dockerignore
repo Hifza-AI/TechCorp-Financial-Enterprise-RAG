@@ -29,3 +29,4 @@ STAGE_1/chk_output
 STAGE_1/logs
 STAGE_1/eval
 STAGE_1/answer_cache*.json
+archive

@@ -29,4 +29,5 @@ STAGE_1/facts.db
 STAGE_1/xbrl/
 .pytest_cache/
 STAGE_1/logs/STAGE_1/.cache/
+STAGE_1/logs/archive/local/
 STAGE_1/logs/
