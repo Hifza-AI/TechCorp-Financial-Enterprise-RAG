@@ -594,6 +594,9 @@ class Retriever:
         r"nowadays|these days|at present|presently|recent(?:ly)?)\b", re.IGNORECASE)
     # "2024", "FY2024", "in 2020, Kennametal" (saal ke baad comma) -- magar "2,020,000" / "$2,019" nahi
     YEAR_PATTERN = re.compile(r"(?<![\d,.$])(?:19|20)\d{2}(?!\d|,\d)")
+    # "FY22", "FY 22", "FY'22" -> 2022. Analysts write years this way (FinanceBench AMD questions); without it the
+    # year filter was skipped and filings from other years were retrieved.
+    FY_SHORT = re.compile(r"\bFY\s*['’]?(\d{2})(?!\d)", re.I)
     FRESH_POOL = 3          # "fresh": sab se naye 10-K ke sirf itne behtareen chunks ko extra vote
     EXPAND_MAX = 3200       # "expand": pichla + asal + agla chunk, zyada se zyada itne huroof
     FUZZY_CUTOFF = 0.85     # "names": spelling ki ghalti kitni milti julti ho (1.0 = bilkul wahi)
@@ -1022,6 +1025,9 @@ class Retriever:
         for y in sorted(years or []):
             s = re.sub(r"(?:\b(?:in|for|during|of)\s+)?(?:\b(?:the\s+)?(?:fiscal(?:\s+year)?|fy)\s*)?['’]?(?<!\d)" + str(y) +
                        r"(?!\d)", " ", s, flags=re.I)
+        for y in sorted(years or []):                             # "FY22" as well as "FY2022"
+            s = re.sub(r"(?:\b(?:in|for|during|of|as of)\s+)?(?:\bthe\s+)?\bFY\s*['’]?" + str(y)[2:] + r"(?!\d)", " ", s,
+                       flags=re.I)
         s = FILING_WORDS.sub(" ", s)
         s = re.sub(r"\s+", " ", s).strip()
         return s if re.search(r"[A-Za-z]{3,}", s) else query          # kuch bacha hi nahi -> asal sawal
@@ -1113,7 +1119,7 @@ class Retriever:
             unknown = self._unknown_subject(query)
             if unknown:
                 return NONE(f"No indexed data for '{unknown}'.")
-        years = {int(y) for y in self.YEAR_PATTERN.findall(query)}
+        years = {int(y) for y in self.YEAR_PATTERN.findall(query)} | {2000 + int(y) for y in self.FY_SHORT.findall(query)}
         if year:
             years = {int(year)}
         recency_rx = self.RECENCY_V2 if F["recency"] else self.RECENCY_KEYWORDS
