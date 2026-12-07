@@ -63,3 +63,13 @@ def d1(*values):
 ])
 def test_unit_slips_are_fixed_against_d1(text, values, expected):
     assert A.clean_answer(text, d1(*values) if values else None) == expected
+
+
+def test_a_reply_that_times_out_mid_read_is_retried_as_busy(monkeypatch):
+    class Slow:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): raise TimeoutError("The read operation timed out")
+    monkeypatch.setattr(A, "_groq_open", lambda *a, **k: Slow())
+    with pytest.raises(A.Busy):
+        A.call_groq("key", "openai/gpt-oss-120b", "prompt")
