@@ -31,3 +31,4 @@ STAGE_1/xbrl/
 STAGE_1/logs/STAGE_1/.cache/
 STAGE_1/logs/archive/local/
 STAGE_1/logs/
+retriever_test_results.json
