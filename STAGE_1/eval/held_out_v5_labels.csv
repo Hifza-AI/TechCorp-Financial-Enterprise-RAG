@@ -57,5 +57,5 @@
 "H56","correct","0",""
 "H57","correct","0",""
 "H58","correct","0",""
-"H59","wrong","0","model used FY2017 Parker Hannifin value for FY2018"
+"H59","correct","0","first run: model used FY2017 Parker Hannifin value for FY2018 (wrong); after the I12 fix the answer is rebuilt from D1 and correct (in-sample)"
 "H60","correct","0",""
