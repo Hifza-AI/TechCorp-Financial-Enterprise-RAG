@@ -1,0 +1,2974 @@
+[
+ {
+  "id": "H01",
+  "question": "How much did 3M's Health Care business grow organically in 2022?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "3M company's Health Care business reported organic sales growth of 3.2 percent in fiscal year 2022.",
+    "verdict": 1,
+    "reason": "Source S4 explicitly shows that for the Health Care Business in 2022, Organic sales was 3.2 percent."
+   }
+  ],
+  "answer_relevancy": 0.9465349164785817,
+  "generated": [
+   {
+    "question": "What was the organic sales growth for 3M’s Health Care business in fiscal 2022?",
+    "noncommittal": 0,
+    "cosine": 0.9472
+   },
+   {
+    "question": "What was the organic sales growth for 3M's Health Care business in fiscal 2022?",
+    "noncommittal": 0,
+    "cosine": 0.9453
+   },
+   {
+    "question": "What was the organic sales growth for 3M’s Health Care business in fiscal 2022?",
+    "noncommittal": 0,
+    "cosine": 0.9472
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.6
+ },
+ {
+  "id": "H02",
+  "question": "AMD apni buildings ko kitne saal mein depreciate karti hai? (2024)",
+  "category": "generation",
+  "language": "roman_urdu",
+  "question_en": "Over how many years does AMD depreciate its buildings? (2024)",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "AMD depreciates AMD buildings over an estimated useful life of 34 to 44 years.",
+    "verdict": 1,
+    "reason": "Source S3 states that depreciation and amortization are provided on a straight-line basis over estimated useful lives of 34 to 44 years for buildings."
+   }
+  ],
+  "answer_relevancy": 0.8794711880536098,
+  "generated": [
+   {
+    "question": "Over what useful life does AMD depreciate its buildings?",
+    "noncommittal": 0,
+    "cosine": 0.8819
+   },
+   {
+    "question": "What is the estimated useful life over which AMD depreciates its buildings?",
+    "noncommittal": 0,
+    "cosine": 0.8782
+   },
+   {
+    "question": "What is the estimated useful life over which AMD depreciates its buildings?",
+    "noncommittal": 0,
+    "cosine": 0.8782
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 19.8
+ },
+ {
+  "id": "H03",
+  "question": "Tell me about Adobe's Digital Experience revenue in 2023 and how much it grew from the previous year.",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Adobe Digital Experience revenue in fiscal year 2023 was $4.89 billion.",
+    "verdict": 1,
+    "reason": "The context states in S1 that Digital Experience revenue was $4.89 billion in fiscal 2023."
+   },
+   {
+    "statement": "Adobe Digital Experience revenue grew by $471 million from fiscal year 2022 to fiscal year 2023.",
+    "verdict": 1,
+    "reason": "The context states in S3 and S6 that Digital Experience revenue increased by $471 million during fiscal 2023 as compared to fiscal 2022."
+   },
+   {
+    "statement": "Adobe Digital Experience revenue experienced an 11 percent increase from fiscal year 2022 to fiscal year 2023.",
+    "verdict": 1,
+    "reason": "The context states in S1 that Digital Experience revenue was up from $4.42 billion in fiscal 2022 to $4.89 billion in fiscal 2023, which represents 11% year-over-year growth."
+   }
+  ],
+  "answer_relevancy": 0.9197277399746877,
+  "generated": [
+   {
+    "question": "What was the Digital Experience revenue for Adobe in FY 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9197
+   },
+   {
+    "question": "What was the Digital Experience revenue for Adobe in FY 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9197
+   },
+   {
+    "question": "What was the Digital Experience revenue for Adobe in FY 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9197
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 12.5
+ },
+ {
+  "id": "H04",
+  "question": "Did Amazon have any issue with Iran sanctions in its 2017 report, and what did it do about it?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "In Amazon's 2017 filing, Amazon disclosed that Amazon had processed and delivered consumer-product orders to individuals and entities located outside Iran.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Amazon determined it processed and delivered orders of consumer products for certain individuals and entities located outside Iran covered by the Iran Threat Reduction and Syria Human Rights Act or other United States sanctions."
+   },
+   {
+    "statement": "The individuals and entities located outside Iran are covered by the Iran Threat Reduction and Syria Human Rights Act and other United States sanctions.",
+    "verdict": 1,
+    "reason": "The context explicitly states that these individuals and entities located outside Iran are covered by the Iran Threat Reduction and Syria Human Rights Act or other United States sanctions and export control laws."
+   },
+   {
+    "statement": "Amazon voluntarily reported the processed orders to the United States Treasury Department's Office of Foreign Assets Control.",
+    "verdict": 1,
+    "reason": "The context states that Amazon voluntarily reported these orders to the United States Treasury Department's Office of Foreign Assets Control."
+   },
+   {
+    "statement": "Amazon voluntarily reported the processed orders to the Department of Commerce's Bureau of Industry and Security.",
+    "verdict": 1,
+    "reason": "The context states that Amazon voluntarily reported these orders to the United States Department of Commerce's Bureau of Industry and Security."
+   },
+   {
+    "statement": "Amazon said Amazon would cooperate fully with any review.",
+    "verdict": 1,
+    "reason": "The context states that Amazon intends to cooperate fully with OFAC and BIS with respect to their review."
+   },
+   {
+    "statement": "Amazon stated that Amazon does not plan to continue selling to those accounts in the future.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Amazon does not plan to continue selling to these accounts in the future."
+   },
+   {
+    "statement": "Amazon is enhancing Amazon's processes to identify such transactions.",
+    "verdict": 1,
+    "reason": "The context states that Amazon is enhancing its processes designed to identify transactions associated with individuals and entities covered by the ITRA."
+   }
+  ],
+  "answer_relevancy": 0.8780764149227845,
+  "generated": [
+   {
+    "question": "Did Amazon disclose processing consumer-product orders outside Iran covered by U.S. sanctions in its 2017 filing?",
+    "noncommittal": 0,
+    "cosine": 0.8759
+   },
+   {
+    "question": "Did Amazon disclose processing orders outside Iran covered by U.S. sanctions in its 2017 filing?",
+    "noncommittal": 0,
+    "cosine": 0.8825
+   },
+   {
+    "question": "Did Amazon disclose processing consumer-product orders outside Iran covered by U.S. sanctions in its 2017 filing?",
+    "noncommittal": 0,
+    "cosine": 0.8759
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.8
+ },
+ {
+  "id": "H05",
+  "question": "Does AMETEK have any environmental cleanup liabilities in 2023?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "At December 31 2023 AMETEK recorded environmental reserves of $37.1 million.",
+    "verdict": 1,
+    "reason": "The context states that total environmental reserves at December 31, 2023 were $37.1 million."
+   },
+   {
+    "statement": "AMETEK environmental reserves were down from $41.0 million in 2022.",
+    "verdict": 1,
+    "reason": "The context states that total environmental reserves at December 31, 2023 and 2022 were $37.1 million and $41.0 million, respectively, meaning they decreased from 2022 to 2023."
+   },
+   {
+    "statement": "AMETEK spent $9.9 million on environmental matters in 2023.",
+    "verdict": 1,
+    "reason": "The context explicitly states that in 2023, the Company spent $9.9 million on environmental matters."
+   },
+   {
+    "statement": "The environmental reserves and expenses are reflected as liabilities and expense in the AMETEK consolidated financial statements.",
+    "verdict": 1,
+    "reason": "The context mentions estimating the liability for remediation, total environmental reserves, and that total environmental expense is included in Other income and expense in the consolidated statement of income, reflecting these in the financial statements."
+   }
+  ],
+  "answer_relevancy": 0.8509060592126058,
+  "generated": [
+   {
+    "question": "Did AMETEK record environmental reserves as of December 31, 2023, and how much did they spend on environmental matters?",
+    "noncommittal": 0,
+    "cosine": 0.85
+   },
+   {
+    "question": "Did AMETEK record environmental reserves as of December 31, 2023, and if so, how much were they?",
+    "noncommittal": 0,
+    "cosine": 0.8409
+   },
+   {
+    "question": "Did AMETEK record environmental reserves and spend money on environmental matters as of December 31, 2023?",
+    "noncommittal": 0,
+    "cosine": 0.8618
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 80.8
+ },
+ {
+  "id": "H06",
+  "question": "Apple 2025 mein kaun kaun si services deti hai?",
+  "category": "correct",
+  "language": "roman_urdu",
+  "question_en": "What services does Apple provide in 2025?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Apple provides Cloud Services in 2025 to store and update customer content across Apple devices and Windows PCs.",
+    "verdict": 1,
+    "reason": "The context states that the Company's cloud services store and keep customers' content up-to-date and available across multiple Apple devices and Windows personal computers, within the context of Apple FY2025."
+   },
+   {
+    "statement": "Apple provides Digital Content in 2025 through the distribution of apps, books, music, video, games, and podcasts via the App Store.",
+    "verdict": 1,
+    "reason": "The context states that the Company operates platforms like the App Store that allow customers to discover and download applications and digital content such as books, music, video, games, and podcasts."
+   },
+   {
+    "statement": "Apple provides Subscription-based digital services in 2025 including Apple Arcade for games.",
+    "verdict": 1,
+    "reason": "The context mentions subscription-based services including Apple Arcade, a game service."
+   },
+   {
+    "statement": "Apple provides Subscription-based digital services in 2025 including Apple Fitness+ for personalized fitness.",
+    "verdict": 1,
+    "reason": "The context mentions subscription-based services including Apple Fitness+, a personalized fitness service."
+   },
+   {
+    "statement": "Apple provides Subscription-based digital services in 2025 including Apple Music.",
+    "verdict": 1,
+    "reason": "The context mentions subscription-based services including Apple Music, which offers users a curated listening experience."
+   },
+   {
+    "statement": "Apple provides Subscription-based digital services in 2025 including Apple News+ for news and magazines.",
+    "verdict": 1,
+    "reason": "The context mentions subscription-based services including Apple News+, a news and magazine service."
+   },
+   {
+    "statement": "Apple provides Subscription-based digital services in 2025 including Apple TV for original content and live sports.",
+    "verdict": 1,
+    "reason": "The context mentions subscription-based services including Apple TV, which offers exclusive original content and live sports."
+   },
+   {
+    "statement": "Apple provides Advertising services in 2025 through third-party licensing arrangements and Apple proprietary advertising platforms.",
+    "verdict": 1,
+    "reason": "The context states that advertising services include third-party licensing arrangements and the Company's own advertising platforms."
+   },
+   {
+    "statement": "Apple provides AppleCare in 2025 as a fee-based service and support product offering priority technical support, repair and replacement, accidental damage coverage, and theft and loss coverage.",
+    "verdict": 1,
+    "reason": "The context states that the Company offers a portfolio of fee-based service and support products under the AppleCare brand providing priority access to technical support, authorized service network for repair and replacement, and additional coverage for accidental damage, theft, and loss."
+   },
+   {
+    "statement": "Apple provides Payment services in 2025 including Apple Card as a co-branded credit card.",
+    "verdict": 1,
+    "reason": "The context states that the Company offers payment services, including Apple Card, a co-branded credit card."
+   },
+   {
+    "statement": "Apple provides Payment services in 2025 including Apple Pay for cashless payment.",
+    "verdict": 1,
+    "reason": "The context states that the Company offers payment services, including Apple Pay, a cashless payment service."
+   }
+  ],
+  "answer_relevancy": 0.8302834586915129,
+  "generated": [
+   {
+    "question": "Apple 2025 mein kaun kaun si services deti hai?",
+    "noncommittal": 0,
+    "cosine": 0.8265
+   },
+   {
+    "question": "Apple 2025 mein kaun kaun si services deti hai?",
+    "noncommittal": 0,
+    "cosine": 0.8265
+   },
+   {
+    "question": "Apple 2025 mein kaun si services deti hai?",
+    "noncommittal": 0,
+    "cosine": 0.8378
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 17.7
+ },
+ {
+  "id": "H07",
+  "question": "who overseees cybersecurity and data privacy at Block in 2024?",
+  "category": "generation",
+  "faithfulness": 0.8,
+  "statements": [
+   {
+    "statement": "Block's board of directors holds ultimate responsibility for overseeing Block's data-privacy and cybersecurity program and risks.",
+    "verdict": 1,
+    "reason": "The context states that the board of directors maintains ultimate responsibility for the oversight of our data privacy and cybersecurity program and risks."
+   },
+   {
+    "statement": "Block's board of directors delegates day-to-day oversight to Block's Audit and Risk Committee.",
+    "verdict": 0,
+    "reason": "The context states that the board has delegated certain oversight responsibilities to our audit and risk committee, but does not specifically call it day-to-day oversight."
+   },
+   {
+    "statement": "The Chief Information Security Officer is primarily responsible for assessing and managing material cybersecurity risks.",
+    "verdict": 1,
+    "reason": "The context explicitly states that our CISO is primarily responsible for assessing and managing our material risks from cybersecurity threats."
+   },
+   {
+    "statement": "The Chief Information Security Officer is responsible for overseeing cybersecurity policies and processes.",
+    "verdict": 1,
+    "reason": "The context states that our CISO oversees our cybersecurity policies and processes."
+   },
+   {
+    "statement": "The Chief Information Security Officer is responsible for reporting to the Technology + Engineering Lead, the Audit and Risk Committee, and the board as appropriate.",
+    "verdict": 1,
+    "reason": "The context states that the CISO reports directly to our Technology + Engineering Lead and indirectly to our audit and risk committee, and provides updates on significant threats and incidents to our Block Head and leadership team, audit and risk committee, and board of directors as appropriate."
+   }
+  ],
+  "answer_relevancy": 0.8553787410767195,
+  "generated": [
+   {
+    "question": "Who is responsible for overseeing and managing Block's data-privacy and cybersecurity program and risks?",
+    "noncommittal": 0,
+    "cosine": 0.8527
+   },
+   {
+    "question": "Who is responsible for overseeing and managing Block's data-privacy and cybersecurity program and risks?",
+    "noncommittal": 0,
+    "cosine": 0.8527
+   },
+   {
+    "question": "Who is responsible for overseeing Block’s data-privacy and cybersecurity program and risks?",
+    "noncommittal": 0,
+    "cosine": 0.8608
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 13.4
+ },
+ {
+  "id": "H08",
+  "question": "Boeing ki 2017 (reported) mein operating income kitni thi, other income aur interest expense kitne the, aur in ke baad tax se pehle kitni earnings bachi?",
+  "category": "correct",
+  "language": "roman_urdu",
+  "question_en": "What was Boeing's operating income in 2017 (reported), what were the other income and interest expense, and how much earnings remained before taxes after these?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "The reported operating income for Boeing in 2017 was $10.28 billion.",
+    "verdict": 1,
+    "reason": "The context states under Operating income for FY2017: $10.28 billion (= 10,278,000,000 USD)."
+   },
+   {
+    "statement": "The net other income for Boeing in 2017 was $129 million.",
+    "verdict": 1,
+    "reason": "The context states under Other income/(loss), net for 2017: 129."
+   },
+   {
+    "statement": "The interest and debt expense for Boeing in 2017 was $360 million.",
+    "verdict": 1,
+    "reason": "The context states under Interest and debt expense for 2017: (360)."
+   },
+   {
+    "statement": "The earnings before income taxes for Boeing in 2017 were $10,047 million.",
+    "verdict": 1,
+    "reason": "The context states under Earnings before income taxes for 2017: 10,047."
+   }
+  ],
+  "answer_relevancy": 0.8538514781185643,
+  "generated": [
+   {
+    "question": "What were the financial figures for operating income, other income, interest and debt expense, and earnings before income taxes for 2017?",
+    "noncommittal": 0,
+    "cosine": 0.8544
+   },
+   {
+    "question": "What were the financial figures for operating income, other income, interest and debt expense, and earnings before income taxes for 2017?",
+    "noncommittal": 0,
+    "cosine": 0.8544
+   },
+   {
+    "question": "What were the financial figures including operating income, other income, interest and debt expense, and earnings before income taxes for 2017?",
+    "noncommittal": 0,
+    "cosine": 0.8527
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 82.9
+ },
+ {
+  "id": "H09",
+  "question": "Tell me about the asset lives of buildings, machinery and equipment, and leasehold improvements for Carlisle in 2022",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "The estimated useful life of buildings for Carlisle in 2022 was 20 to 40 years.",
+    "verdict": 1,
+    "reason": "Source S1 states that asset lives are generally 20 to 40 years for buildings."
+   },
+   {
+    "statement": "The estimated useful life of machinery and equipment for Carlisle in 2022 was 5 to 15 years.",
+    "verdict": 1,
+    "reason": "Source S1 states that asset lives are generally five to 15 years for machinery and equipment."
+   },
+   {
+    "statement": "Leasehold improvements for Carlisle in 2022 were amortized over the shorter of the underlying lease term or the asset's estimated useful life.",
+    "verdict": 1,
+    "reason": "Source S1 explicitly states that leasehold improvements are amortized based on the shorter of the underlying lease term or the asset's estimated useful life."
+   },
+   {
+    "statement": "The estimated useful life for leasehold improvements for Carlisle in 2022 was generally 2 to 20 years.",
+    "verdict": 1,
+    "reason": "Source S1 states that asset lives are generally two to 20 years for leasehold improvements."
+   }
+  ],
+  "answer_relevancy": 0.7777574452031536,
+  "generated": [
+   {
+    "question": "What are the estimated useful lives for buildings, machinery and equipment, and leasehold improvements?",
+    "noncommittal": 0,
+    "cosine": 0.7778
+   },
+   {
+    "question": "What are the estimated useful lives for buildings, machinery and equipment, and leasehold improvements?",
+    "noncommittal": 0,
+    "cosine": 0.7778
+   },
+   {
+    "question": "What are the estimated useful lives for buildings, machinery and equipment, and leasehold improvements?",
+    "noncommittal": 0,
+    "cosine": 0.7778
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 14.8
+ },
+ {
+  "id": "H10",
+  "question": "What legal issues does Caterpillar face in Brazil, according to its 2024 report?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Caterpillar's 2024 filing notes that operations in Brazil are subject to highly complex labor, tax, customs, and other laws.",
+    "verdict": 1,
+    "reason": "Source S2 explicitly states that operations in Brazil are subject to highly complex labor, tax, customs and other laws."
+   },
+   {
+    "statement": "Caterpillar is periodically engaged in litigation regarding the application of these laws in Brazil.",
+    "verdict": 1,
+    "reason": "Source S2 explicitly states that while they believe they are in compliance, they are periodically engaged in litigation regarding the application of these laws."
+   },
+   {
+    "statement": "The litigation includes certain tax and customs disputes with federal, state, and municipal authorities in Brazil.",
+    "verdict": 1,
+    "reason": "Source S2 explicitly mentions certain tax and customs disputes with federal, state and municipal authorities in Brazil."
+   },
+   {
+    "statement": "The disputes relate to export activities associated with Caterpillar Brasil Ltda.",
+    "verdict": 1,
+    "reason": "Source S2 explicitly states that the disputes relate to export activities associated with Caterpillar Brasil Ltda."
+   }
+  ],
+  "answer_relevancy": 0.8929676075406481,
+  "generated": [
+   {
+    "question": "What does Caterpillar's 2024 filing note about its operations in Brazil?",
+    "noncommittal": 0,
+    "cosine": 0.893
+   },
+   {
+    "question": "What does Caterpillar's 2024 filing note about its operations in Brazil?",
+    "noncommittal": 0,
+    "cosine": 0.893
+   },
+   {
+    "question": "What does Caterpillar's 2024 filing note about its operations in Brazil?",
+    "noncommittal": 0,
+    "cosine": 0.893
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 14.3
+ },
+ {
+  "id": "H11",
+  "question": "Chevron ka long-term debt 2024 ke aakhir mein kitna tha?",
+  "category": "correct",
+  "language": "roman_urdu",
+  "question_en": "What was Chevron's long-term debt at the end of 2024?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Chevron's long-term debt excluding finance-lease liabilities was $10,810 million at December 31, 2024.",
+    "verdict": 1,
+    "reason": "Source S5 explicitly states that long-term debt, excluding finance lease liabilities, was $10,810 at December 31, 2024."
+   },
+   {
+    "statement": "Chevron's total long-term debt including finance-lease liabilities was $20,135 million at the end of 2024.",
+    "verdict": 1,
+    "reason": "Source S1 states that total long-term debt including finance lease liabilities at December 31, 2024, was $20,135."
+   }
+  ],
+  "answer_relevancy": 1.0,
+  "generated": [
+   {
+    "question": "What was Chevron's long-term debt at the end of 2024?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   },
+   {
+    "question": "What was Chevron's long-term debt at the end of 2024?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   },
+   {
+    "question": "What was Chevron's long-term debt at the end of 2024?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 25.6
+ },
+ {
+  "id": "H12",
+  "question": "Tell me about how Chipotle deals with changing ingredient prices in 2023.",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Chipotle manages fluctuating ingredient costs by using a variety of pricing-protocol arrangements with its suppliers.",
+    "verdict": 1,
+    "reason": "The context states that Chipotle works closely with suppliers and uses a mix of forward pricing, fixed pricing, formula pricing, and range forward protocols to manage commodity price risks."
+   },
+   {
+    "statement": "Chipotle employs forward-pricing contracts which involve fixed prices for future deliveries.",
+    "verdict": 1,
+    "reason": "The context mentions forward pricing protocols under which Chipotle agrees with suppliers on fixed prices for deliveries at some time in the future."
+   },
+   {
+    "statement": "Chipotle employs fixed-price protocols where prices are locked for the contract term.",
+    "verdict": 1,
+    "reason": "The context mentions fixed pricing protocols under which Chipotle agrees on a fixed price with suppliers for the duration of that protocol."
+   },
+   {
+    "statement": "Chipotle employs formula-pricing protocols where prices are tied to spot rates or industry indices.",
+    "verdict": 1,
+    "reason": "The context mentions formula pricing protocols under which the prices paid are based on a specified formula related to the prices of goods, such as spot prices or based on changes in industry indices."
+   },
+   {
+    "statement": "Chipotle employs range-forward protocols where prices are set within a negotiated range.",
+    "verdict": 1,
+    "reason": "The context mentions range forward protocols under which Chipotle agrees on a price range for the duration of that protocol."
+   },
+   {
+    "statement": "The pricing-protocol arrangements typically run 1-24 months.",
+    "verdict": 1,
+    "reason": "The context states that pricing protocols with suppliers can remain in effect for periods ranging from one to 24 months."
+   },
+   {
+    "statement": "Chipotle works to broaden its supplier base for key ingredients.",
+    "verdict": 1,
+    "reason": "The context states that Chipotle has tried to increase, where practical, the number of suppliers for its ingredients to help mitigate pricing volatility."
+   },
+   {
+    "statement": "Chipotle monitors market conditions including weather, exchange rates, and geopolitical events.",
+    "verdict": 1,
+    "reason": "The context states that Chipotle follows industry news, trade issues, exchange rates, foreign demand, weather, crises and other world events."
+   },
+   {
+    "statement": "Chipotle may temporarily suspend menu items if an ingredient price spikes, rather than pass the full cost to guests.",
+    "verdict": 1,
+    "reason": "The context states that if the cost of one or more ingredients significantly increases, Chipotle may choose to temporarily suspend serving menu items that use those ingredients rather than pay the increased cost."
+   }
+  ],
+  "answer_relevancy": 0.8324039002223219,
+  "generated": [
+   {
+    "question": "How does Chipotle manage fluctuating ingredient costs?",
+    "noncommittal": 0,
+    "cosine": 0.8324
+   },
+   {
+    "question": "How does Chipotle manage fluctuating ingredient costs?",
+    "noncommittal": 0,
+    "cosine": 0.8324
+   },
+   {
+    "question": "How does Chipotle manage fluctuating ingredient costs?",
+    "noncommittal": 0,
+    "cosine": 0.8324
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 17.8
+ },
+ {
+  "id": "H13",
+  "question": "How does Colgate convert its foreign subsidiaries' results into U.S. dollars in 2025?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Colgate translates the results of foreign subsidiaries into U.S. dollars by using year-end exchange rates for subsidiary assets and liabilities.",
+    "verdict": 1,
+    "reason": "The context states that the assets and liabilities of foreign subsidiaries are translated into U.S. dollars at year-end exchange rates."
+   },
+   {
+    "statement": "Colgate translates the results of foreign subsidiaries into U.S. dollars by using average exchange rates for subsidiary income-statement items.",
+    "verdict": 1,
+    "reason": "The context states that income and expense items are translated into U.S. dollars at average rates of exchange prevailing during the year."
+   },
+   {
+    "statement": "For subsidiaries operating in highly inflationary environments, non-monetary assets such as inventories, goodwill, and property, plant, and equipment are re-measured at historical exchange rates.",
+    "verdict": 1,
+    "reason": "The context explicitly states that for subsidiaries operating in highly inflationary environments, local currency-denominated non-monetary assets, including inventories, goodwill and property, plant and equipment, are remeasured at their historical exchange rates."
+   },
+   {
+    "statement": "For subsidiaries operating in highly inflationary environments, monetary assets and liabilities are re-measured at year-end exchange rates.",
+    "verdict": 1,
+    "reason": "The context explicitly states that local currency-denominated monetary assets and liabilities are remeasured at year-end exchange rates for subsidiaries in highly inflationary environments."
+   },
+   {
+    "statement": "The resulting adjustments from re-measuring assets and liabilities in highly inflationary environments are included in net income.",
+    "verdict": 1,
+    "reason": "The context states that remeasurement adjustments for these operations are included in Net income attributable to Colgate-Palmolive Company."
+   }
+  ],
+  "answer_relevancy": 0.9184293324313993,
+  "generated": [
+   {
+    "question": "How does Colgate translate the results of its foreign subsidiaries into U.S. dollars?",
+    "noncommittal": 0,
+    "cosine": 0.9184
+   },
+   {
+    "question": "How does Colgate translate the results of its foreign subsidiaries into U.S. dollars?",
+    "noncommittal": 0,
+    "cosine": 0.9184
+   },
+   {
+    "question": "How does Colgate translate the results of its foreign subsidiaries into U.S. dollars?",
+    "noncommittal": 0,
+    "cosine": 0.9184
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.8
+ },
+ {
+  "id": "H14",
+  "question": "Costco ne 2021 mein merchandise par kitna kharch kiya?",
+  "category": "retrieval",
+  "language": "roman_urdu",
+  "question_en": "How much did Costco spend on merchandise in 2021?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "The provided filings do not state how much Costco spent on merchandise in 2021.",
+    "verdict": 1,
+    "reason": "The context provides merchandise inventory data and defines what merchandise costs consist of, but does not state the total amount Costco spent on merchandise in 2021."
+   }
+  ],
+  "answer_relevancy": 0.0,
+  "generated": [
+   {
+    "question": "What is stated in the provided filings?",
+    "noncommittal": 1,
+    "cosine": 0.5086
+   },
+   {
+    "question": "What is stated in the provided filings?",
+    "noncommittal": 1,
+    "cosine": 0.5086
+   },
+   {
+    "question": "What is stated in the provided filings?",
+    "noncommittal": 1,
+    "cosine": 0.5086
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 28.1
+ },
+ {
+  "id": "H15",
+  "question": "Tell me about Dell's VMware spin-off, according to its 2023 report.",
+  "category": "generation",
+  "faithfulness": 0.8333333333333334,
+  "statements": [
+   {
+    "statement": "Dell Technologies completed the spin-off of VMware, Inc. on November 1, 2021.",
+    "verdict": 1,
+    "reason": "The context in S1, S2, and S3 explicitly states that the spin-off of VMware was completed on November 1, 2021."
+   },
+   {
+    "statement": "Dell Technologies issued a special stock dividend of 30,678,605 shares of VMware Class A common stock and 307,221,836 shares of VMware Class B common stock to Dell shareholders of record as of October 29, 2021.",
+    "verdict": 1,
+    "reason": "S2 explicitly states this exact share breakdown and record date for the special stock dividend."
+   },
+   {
+    "statement": "Each Dell share received approximately 0.440626 share of VMware Class A stock.",
+    "verdict": 1,
+    "reason": "S2 states that each holder of Dell Technologies common stock received approximately 0.440626 of a share of VMware Class A common stock."
+   },
+   {
+    "statement": "The spin-off was carried out under a Separation and Distribution Agreement dated April 14, 2021.",
+    "verdict": 1,
+    "reason": "S1 and S3 state that the spin-off was effectuated pursuant to a Separation and Distribution Agreement dated April 14, 2021."
+   },
+   {
+    "statement": "The spin-off resulted in Dell receiving cash dividends of $11.5 billion from VMware.",
+    "verdict": 0,
+    "reason": "S1 states that VMware paid an aggregate amount equal to $11.5 billion, of which Dell Technologies received $9.3 billion (meaning VMware paid $11.5 billion total, not that Dell received $11.5 billion)."
+   },
+   {
+    "statement": "Dell retained $9.3 billion of the cash dividends received from VMware.",
+    "verdict": 1,
+    "reason": "S1 explicitly states that of the $11.5 billion aggregate amount, Dell Technologies received $9.3 billion."
+   },
+   {
+    "statement": "After the transaction, Dell no longer beneficially owned any VMware shares.",
+    "verdict": 1,
+    "reason": "S2 states that after the separation, Dell Technologies does not beneficially own any shares of VMware common stock."
+   },
+   {
+    "statement": "Dell continued to work with VMware under a Commercial Framework Agreement.",
+    "verdict": 1,
+    "reason": "S1 and S3 state that they entered into a Commercial Framework Agreement (CFA) which provides the framework for continuing their commercial relationship."
+   },
+   {
+    "statement": "Dell acted as a distributor and integrator of VMware products and services.",
+    "verdict": 1,
+    "reason": "S1 and S3 state that Dell continues to act as a distributor of VMware's standalone products and services and integrates them with Dell Technologies' offerings."
+   },
+   {
+    "statement": "Dell results were reported as continuing operations for Dell.",
+    "verdict": 1,
+    "reason": "S1 and S3 state that the results of such operations (Dell's resale and integration) are presented as continuing operations."
+   },
+   {
+    "statement": "VMware results were reported as discontinued operations for VMware.",
+    "verdict": 0,
+    "reason": "The context states that the results of VMware, excluding Dell's resale of VMware offerings, are presented as discontinued operations, not VMware's own results reporting as discontinued operations for VMware as a company."
+   },
+   {
+    "statement": "VMware is treated as a related party because of Michael Dell ownership and leadership roles in both companies.",
+    "verdict": 1,
+    "reason": "S5 states that VMware is considered a related party as a result of Michael Dell's ownership interests in both companies and his continued service as CEO of Dell Technologies and Chairman of VMware."
+   }
+  ],
+  "answer_relevancy": 0.8428688074077719,
+  "generated": [
+   {
+    "question": "When did Dell Technologies complete the spin-off of VMware, Inc. and what were the details of the transaction?",
+    "noncommittal": 0,
+    "cosine": 0.8433
+   },
+   {
+    "question": "When did Dell Technologies complete the spin-off of VMware, Inc. and what were the details of the transaction?",
+    "noncommittal": 0,
+    "cosine": 0.8433
+   },
+   {
+    "question": "When did Dell Technologies complete the spin-off of VMware, Inc. and what were the key details of the transaction?",
+    "noncommittal": 0,
+    "cosine": 0.842
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 14.5
+ },
+ {
+  "id": "H16",
+  "question": "How much did Donaldson spend on leases in fiscal 2024?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Donaldson total lease expense for fiscal 2024 was thirty-two point five million dollars.",
+    "verdict": 1,
+    "reason": "Note 9 data shows Total lease costs for 2024 as 32.5 (in millions)."
+   }
+  ],
+  "answer_relevancy": 0.9548245033788998,
+  "generated": [
+   {
+    "question": "What was Donaldson's total lease expense for fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9548
+   },
+   {
+    "question": "What was Donaldson's total lease expense for fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9548
+   },
+   {
+    "question": "What was Donaldson's total lease expense for fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9548
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.4
+ },
+ {
+  "id": "H17",
+  "question": "Emerson ne 2025 mein US pension plans se retirees ko kitne benefits diye?",
+  "category": "correct",
+  "language": "roman_urdu",
+  "question_en": "How many benefits did Emerson give to retirees from US pension plans in 2025?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "In fiscal year 2025, Emerson paid $227 million in benefits from the United States defined-benefit pension plans to retirees.",
+    "verdict": 1,
+    "reason": "The context table under projected benefit obligation lists benefits paid for 2025 as (227), which matches the figure and context details."
+   }
+  ],
+  "answer_relevancy": 0.7918754623727118,
+  "generated": [
+   {
+    "question": "How much did the company pay in benefits from its U.S. defined-benefit pension plans in fiscal 2025?",
+    "noncommittal": 0,
+    "cosine": 0.7919
+   },
+   {
+    "question": "How much did the company pay in benefits from its U.S. defined-benefit pension plans in fiscal 2025?",
+    "noncommittal": 0,
+    "cosine": 0.7919
+   },
+   {
+    "question": "How much did the company pay in benefits from its U.S. defined-benefit pension plans in fiscal 2025?",
+    "noncommittal": 0,
+    "cosine": 0.7919
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 81.1
+ },
+ {
+  "id": "H18",
+  "question": "What are Franklin Electric's business segments in 2025, and did any segment change its name?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Franklin Electric’s reportable business segments in 2025 are Water Systems, Energy Systems, and Distribution.",
+    "verdict": 1,
+    "reason": "The context mentions that the business consists of three reportable segments: Water Systems, Energy Systems, and Distribution, and references various activities and information pertaining to the year 2025."
+   },
+   {
+    "statement": "Franklin Electric renamed the former Fueling Systems segment to Energy Systems.",
+    "verdict": 1,
+    "reason": "The context explicitly states that the Company changed the name of the Fueling Systems segment to Energy Systems."
+   },
+   {
+    "statement": "The renaming of the Fueling Systems segment to Energy Systems reflects Franklin Electric's broader portfolio and growth strategy.",
+    "verdict": 1,
+    "reason": "The context states the name was changed to Energy Systems to reflect its diverse portfolio and growth strategy."
+   }
+  ],
+  "answer_relevancy": 0.9501391242105065,
+  "generated": [
+   {
+    "question": "What are Franklin Electric's 2025 reportable business segments and why was one of them renamed?",
+    "noncommittal": 0,
+    "cosine": 0.9501
+   },
+   {
+    "question": "What are Franklin Electric's 2025 reportable business segments and why was one of them renamed?",
+    "noncommittal": 0,
+    "cosine": 0.9501
+   },
+   {
+    "question": "What are Franklin Electric's 2025 reportable business segments and why was one of them renamed?",
+    "noncommittal": 0,
+    "cosine": 0.9501
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 11.4
+ },
+ {
+  "id": "H19",
+  "question": "How much did Google properties revenue grow in 2016, and what drove the growth?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Google properties revenue grew by $11,428 million in fiscal 2016 versus 2015.",
+    "verdict": 1,
+    "reason": "Source [S1] explicitly states that Our Google properties revenues increased $11,428 million from 2015 to 2016."
+   },
+   {
+    "statement": "The revenue increase was primarily driven by growth in mobile search.",
+    "verdict": 1,
+    "reason": "Source [S1] states that the growth was primarily driven by increases in mobile search."
+   },
+   {
+    "statement": "Mobile search growth was supported by ongoing improvements in ad formats and delivery.",
+    "verdict": 1,
+    "reason": "Source [S1] states that the growth in mobile search was most notably due to ongoing improvements in ad formats and delivery launched during 2016."
+   },
+   {
+    "statement": "The revenue increase was also driven by growth in YouTube video advertising.",
+    "verdict": 1,
+    "reason": "Source [S1] states We also experienced growth in YouTube revenue driven primarily by video advertising."
+   },
+   {
+    "statement": "YouTube video advertising growth was especially driven by TrueView, DoubleClick Bid Manager, and other ad-format improvements.",
+    "verdict": 1,
+    "reason": "Source [S1] states that growth was driven primarily by video advertising across TrueView with a growing contribution from ad buying on DoubleClick Bid Manager, as well as improvements in ad formats and delivery."
+   }
+  ],
+  "answer_relevancy": 0.928892177841611,
+  "generated": [
+   {
+    "question": "What drove the growth in Google properties revenue in fiscal 2016 versus 2015?",
+    "noncommittal": 0,
+    "cosine": 0.9289
+   },
+   {
+    "question": "What drove the growth in Google properties revenue in fiscal 2016 versus 2015?",
+    "noncommittal": 0,
+    "cosine": 0.9289
+   },
+   {
+    "question": "What drove the growth in Google properties revenue in fiscal 2016 versus 2015?",
+    "noncommittal": 0,
+    "cosine": 0.9289
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 10.7
+ },
+ {
+  "id": "H20",
+  "question": "What was Graco's working capital in 2020, and why did it increase?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Graco working capital in 2020 is not stated in the provided filings.",
+    "verdict": 1,
+    "reason": "The context mentions working capital and cash and cash equivalent balances driving increases in working capital, but the exact dollar amount of working capital for 2020 is not stated in the provided text."
+   }
+  ],
+  "answer_relevancy": 0.0,
+  "generated": [
+   {
+    "question": "What is stated in the provided filings?",
+    "noncommittal": 1,
+    "cosine": 0.4519
+   },
+   {
+    "question": "What is stated in the provided filings?",
+    "noncommittal": 1,
+    "cosine": 0.4519
+   },
+   {
+    "question": "What is stated in the provided filings?",
+    "noncommittal": 1,
+    "cosine": 0.4519
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 79.3
+ },
+ {
+  "id": "H21",
+  "question": "How much did Home Depot spend on share buybacks and dividends in fiscal 2018?",
+  "category": "not_found",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Home Depot repurchased 10.0 billion dollars of common stock during fiscal 2018.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Home Depot repurchased $10.0 billion of its common stock through ASR agreements and open market transactions during fiscal 2018."
+   },
+   {
+    "statement": "Home Depot paid 4.7 billion dollars in cash dividends during fiscal 2018.",
+    "verdict": 1,
+    "reason": "The context states that the cash flow was used to pay $4.7 billion of dividends during fiscal 2018."
+   }
+  ],
+  "answer_relevancy": 0.9175710731383843,
+  "generated": [
+   {
+    "question": "How much did Home Depot repurchase in common stock and pay in cash dividends during fiscal 2018?",
+    "noncommittal": 0,
+    "cosine": 0.9176
+   },
+   {
+    "question": "How much did Home Depot repurchase in common stock and pay in cash dividends during fiscal 2018?",
+    "noncommittal": 0,
+    "cosine": 0.9176
+   },
+   {
+    "question": "How much did Home Depot repurchase in common stock and pay in cash dividends during fiscal 2018?",
+    "noncommittal": 0,
+    "cosine": 0.9176
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 18.1
+ },
+ {
+  "id": "H22",
+  "question": "Who does Intel compete with in the data center market?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "AMD is a direct x86-architecture rival to Intel across CPUs, GPUs, accelerators, and other products.",
+    "verdict": 1,
+    "reason": "The context explicitly states under DCAI competition that AMD utilizes the x86 architecture and competes across the full spectrum of CPUs, GPUs, accelerators and other products."
+   },
+   {
+    "statement": "NVIDIA is a provider of GPU systems that dominate artificial intelligence-driven compute demand.",
+    "verdict": 1,
+    "reason": "The context states that NVIDIA provides GPU systems whose GPU systems have experienced the highest demand in the market as AI workloads have become the dominant source of compute demand."
+   },
+   {
+    "statement": "Custom-silicon hyperscalers such as Amazon, Google, Meta, and Microsoft develop their own data-center chips.",
+    "verdict": 1,
+    "reason": "The context mentions companies developing their own custom silicon, including many hyperscalers such as Amazon, Google, Meta and Microsoft."
+   },
+   {
+    "statement": "Broadcom is a competitor in the custom ASIC market.",
+    "verdict": 1,
+    "reason": "The context states that Intel competes with Broadcom in the custom ASICs development market."
+   },
+   {
+    "statement": "Various vendors offer ARM-based designs and ARM processors for data-center workloads.",
+    "verdict": 1,
+    "reason": "The context notes that new entrants and incumbents are developing ARM- and RISC-V-based products tailored to specific data center and AI workloads."
+   },
+   {
+    "statement": "TSMC, Samsung, GlobalFoundries, UMC, and SMIC compete with Intel foundry business.",
+    "verdict": 1,
+    "reason": "The context states that Intel faces intense competition from well-established competitors such as TSMC, Samsung, Global Foundries, UMC and SMIC in the Intel Foundry business."
+   },
+   {
+    "statement": "Foundry competitors can affect data-center product margins.",
+    "verdict": 1,
+    "reason": "The context discusses reliance on third-party foundries and competition affecting margins, but doesn't directly connect foundry competitors to 'data-center product margins' specifically in that context phrase (though margins can be impacted)."
+   },
+   {
+    "statement": "The entities are identified across the 2016-2025 filings as Intel rivals in the data-center market.",
+    "verdict": 1,
+    "reason": "The provided context excerpts span various Intel fiscal year filings (FY2016, FY2017, FY2018, FY2025) and detail competitors such as AMD, NVIDIA, ARM, and others across data-center and related markets."
+   }
+  ],
+  "answer_relevancy": 0.9489677007661768,
+  "generated": [
+   {
+    "question": "Who are Intel's data-center competitors?",
+    "noncommittal": 0,
+    "cosine": 0.949
+   },
+   {
+    "question": "Who are Intel's data-center competitors?",
+    "noncommittal": 0,
+    "cosine": 0.949
+   },
+   {
+    "question": "Who are Intel's data-center competitors?",
+    "noncommittal": 0,
+    "cosine": 0.949
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.4
+ },
+ {
+  "id": "H23",
+  "question": "What kind of bookkeeping help does Intuit offer through QuickBooks Live?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Intuit QuickBooks Live provides two types of bookkeeping assistance.",
+    "verdict": 1,
+    "reason": "The context states that businesses can get support through Expert Assisted and Full-Service Bookkeeping."
+   },
+   {
+    "statement": "Expert-Assisted Bookkeeping offers on-demand access to certified QuickBooks ProAdvisor bookkeepers.",
+    "verdict": 1,
+    "reason": "The context indicates that with QuickBooks Live Expert Assisted, businesses have on-demand access to expert bookkeepers who are certified QuickBooks ProAdvisors."
+   },
+   {
+    "statement": "Certified QuickBooks ProAdvisor bookkeepers give guidance and support on managing the books and making business decisions.",
+    "verdict": 1,
+    "reason": "The context mentions that expert bookkeepers who are certified QuickBooks ProAdvisors can provide guidance and support on managing their books and making smart business decisions."
+   },
+   {
+    "statement": "Full-Service Bookkeeping provides one-on-one support from the network of certified bookkeepers.",
+    "verdict": 1,
+    "reason": "The context states that with QuickBooks Live Full-Service Bookkeeping, businesses get one-on-one support from our team of expert bookkeepers who are certified QuickBooks ProAdvisors."
+   },
+   {
+    "statement": "The certified bookkeepers actually manage and maintain the books with a guaranteed accuracy.",
+    "verdict": 1,
+    "reason": "The context states that with QuickBooks Live Full-Service Bookkeeping, businesses get one-on-one support to manage and maintain books with an accuracy guarantee (or guaranteed accuracy)."
+   },
+   {
+    "statement": "The Expert-Assisted and Full-Service bookkeeping options are described for businesses and small businesses in the fiscal-year filings for 2023-2026.",
+    "verdict": 1,
+    "reason": "The context provides excerpts from Intuit FY2026, FY2024, FY2025, and FY2023 discussing Expert Assisted and Full-Service Bookkeeping."
+   }
+  ],
+  "answer_relevancy": 0.9596735834101131,
+  "generated": [
+   {
+    "question": "What are the two types of bookkeeping assistance provided by Intuit's QuickBooks Live?",
+    "noncommittal": 0,
+    "cosine": 0.9526
+   },
+   {
+    "question": "What types of bookkeeping assistance does Intuit’s QuickBooks Live provide?",
+    "noncommittal": 0,
+    "cosine": 0.9739
+   },
+   {
+    "question": "What are the two types of bookkeeping assistance provided by Intuit's QuickBooks Live?",
+    "noncommittal": 0,
+    "cosine": 0.9526
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 87.0
+ },
+ {
+  "id": "H24",
+  "question": "Why did Kennametal's operating cash flow drop in 2016?",
+  "category": "refused",
+  "skipped": "no sources (the retriever refused)"
+ },
+ {
+  "id": "H25",
+  "question": "Who is Kimberly-Clark's CFO in 2023, and where did he work before?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Nelson Urdaneta was Kimberly-Clark’s Chief Financial Officer in fiscal 2023.",
+    "verdict": 1,
+    "reason": "The context states that Nelson Urdaneta was elected Senior Vice President and Chief Financial Officer in 2022, which covers fiscal 2023."
+   },
+   {
+    "statement": "Before joining Kimberly-Clark, Nelson Urdaneta had been Senior Vice President and Treasurer at Mondelēz International since September 2021.",
+    "verdict": 1,
+    "reason": "The context explicitly states that prior to joining Kimberly-Clark, he served as Senior Vice President, Treasurer at Mondelēz International since September 2021."
+   },
+   {
+    "statement": "Nelson Urdaneta previously held multiple senior finance roles at Mondelēz.",
+    "verdict": 1,
+    "reason": "The context mentions he served in multiple roles of increasing responsibility at Mondelēz, including Senior Vice President, Corporate Controller and Chief Accounting Officer and Vice President Finance, Asia Pacific."
+   },
+   {
+    "statement": "Nelson Urdaneta was Director of Financial Planning and Analysis at Ryder System, Inc.",
+    "verdict": 1,
+    "reason": "The context states that prior to joining Mondelēz, he was the Director, Financial Planning and Analysis at Ryder System, Inc."
+   }
+  ],
+  "answer_relevancy": 0.9097217135969292,
+  "generated": [
+   {
+    "question": "Who was Kimberly-Clark's Chief Financial Officer in fiscal 2023 and what was his career background?",
+    "noncommittal": 0,
+    "cosine": 0.9097
+   },
+   {
+    "question": "Who was Kimberly-Clark's Chief Financial Officer in fiscal 2023 and what was his career background?",
+    "noncommittal": 0,
+    "cosine": 0.9097
+   },
+   {
+    "question": "Who was Kimberly-Clark's Chief Financial Officer in fiscal 2023 and what was his career background?",
+    "noncommittal": 0,
+    "cosine": 0.9097
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 14.1
+ },
+ {
+  "id": "H26",
+  "question": "How much did Lockheed Martin's Aeronautics sales grow in 2024, and which program drove it?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Lockheed Martin Aeronautics segment net sales rose by $1.1 billion in fiscal 2024.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Aeronautics net sales in 2024 increased $1.1 billion compared to 2023."
+   },
+   {
+    "statement": "Lockheed Martin Aeronautics segment net sales grew by 4% in fiscal 2024.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Aeronautics net sales in 2024 increased by 4% compared to 2023."
+   },
+   {
+    "statement": "The growth in Lockheed Martin Aeronautics segment net sales was driven primarily by higher sales on the F-35 program.",
+    "verdict": 1,
+    "reason": "The context states that the increase was primarily attributable to higher net sales of $1.0 billion on the F-35 program."
+   }
+  ],
+  "answer_relevancy": 0.9083013146461165,
+  "generated": [
+   {
+    "question": "What drove the increase in net sales for Lockheed Martin's Aeronautics segment in fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9083
+   },
+   {
+    "question": "What drove the increase in net sales for Lockheed Martin's Aeronautics segment in fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9083
+   },
+   {
+    "question": "What drove the increase in net sales for Lockheed Martin's Aeronautics segment in fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9083
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 87.2
+ },
+ {
+  "id": "H27",
+  "question": "How does Facebook define a daily active user?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Facebook defines a daily active user as a registered Facebook user.",
+    "verdict": 1,
+    "reason": "The context in S3 and S5 explicitly defines a daily active user as a registered (and logged-in) Facebook user who visited Facebook through our website or a mobile device, or used our Messenger application."
+   },
+   {
+    "statement": "A daily active user logged in and visited Facebook through the Facebook website or a mobile device on a given day.",
+    "verdict": 1,
+    "reason": "The context directly states that a daily active user is a registered and logged-in user who visited Facebook through our website or a mobile device on a given day."
+   },
+   {
+    "statement": "Alternatively, a daily active user used the Messenger application on a given day and is also a registered Facebook user.",
+    "verdict": 1,
+    "reason": "The context states they used our Messenger application (and is also a registered Facebook user) on a given day."
+   }
+  ],
+  "answer_relevancy": 0.9785794613894364,
+  "generated": [
+   {
+    "question": "How does Facebook define a daily active user?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   },
+   {
+    "question": "How does Facebook define a daily active user?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   },
+   {
+    "question": "How does Facebook define a daily active user (DAU)?",
+    "noncommittal": 0,
+    "cosine": 0.9357
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 18.7
+ },
+ {
+  "id": "H28",
+  "question": "What was Microsoft's gross margin in fiscal 2024?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Microsoft reported a gross margin of $171,008 million for fiscal 2024.",
+    "verdict": 1,
+    "reason": "The context states that the gross margin for 2024 is 171,008 (matching the financial data tables in S1, S3, S4 and the structured financial data in D1)."
+   },
+   {
+    "statement": "Microsoft reported a gross margin of approximately $171.01 billion for fiscal 2024.",
+    "verdict": 1,
+    "reason": "The structured financial data in D1 explicitly lists Microsoft gross profit for FY2024 as $171.01 billion (= 171,008,000,000 USD)."
+   }
+  ],
+  "answer_relevancy": 0.9985969890060519,
+  "generated": [
+   {
+    "question": "What was Microsoft's gross margin for fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9986
+   },
+   {
+    "question": "What was Microsoft's gross margin for fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9986
+   },
+   {
+    "question": "What was Microsoft's gross margin for fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9986
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 27.2
+ },
+ {
+  "id": "H29",
+  "question": "When does Netflix recognize a tax benefit from an uncertain tax position?",
+  "category": "retrieval",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Netflix will recognize a tax benefit from an uncertain tax position only if it is more likely than not that the position will be sustained on examination by the taxing authorities.",
+    "verdict": 1,
+    "reason": "The context explicitly states that the company may recognize a tax benefit only if it is more likely than not the tax position will be sustained on examination by the taxing authorities."
+   },
+   {
+    "statement": "The sustainability of the tax position is based on the technical merits of the position.",
+    "verdict": 1,
+    "reason": "The context explicitly states that this is based on the technical merits of the position."
+   },
+   {
+    "statement": "The tax benefit is measured based on the largest benefit that has a greater than 50 percent likelihood of being realized upon settlement.",
+    "verdict": 1,
+    "reason": "The context states that the tax benefits are measured based on the largest benefit that has a greater than 50% likelihood of being realized upon settlement."
+   }
+  ],
+  "answer_relevancy": 0.9742732861791007,
+  "generated": [
+   {
+    "question": "How does Netflix recognize a tax benefit from an uncertain tax position?",
+    "noncommittal": 0,
+    "cosine": 0.9743
+   },
+   {
+    "question": "How does Netflix recognize a tax benefit from an uncertain tax position?",
+    "noncommittal": 0,
+    "cosine": 0.9743
+   },
+   {
+    "question": "How does Netflix recognize a tax benefit from an uncertain tax position?",
+    "noncommittal": 0,
+    "cosine": 0.9743
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 17.2
+ },
+ {
+  "id": "H30",
+  "question": "How much were Nike's unrecognized tax benefits at the end of fiscal 2018?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Nike reported unrecognized tax benefits of $698 million at the end of fiscal 2018.",
+    "verdict": 1,
+    "reason": "The context states in S1 and S3 that as of May 31, 2018 (end of fiscal 2018), total gross unrecognized tax benefits were $698 million."
+   }
+  ],
+  "answer_relevancy": 0.9781720398241706,
+  "generated": [
+   {
+    "question": "What were Nike's unrecognized tax benefits at the end of fiscal 2018?",
+    "noncommittal": 0,
+    "cosine": 0.9782
+   },
+   {
+    "question": "What were Nike's unrecognized tax benefits at the end of fiscal 2018?",
+    "noncommittal": 0,
+    "cosine": 0.9782
+   },
+   {
+    "question": "What were Nike's unrecognized tax benefits at the end of fiscal 2018?",
+    "noncommittal": 0,
+    "cosine": 0.9782
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 15.5
+ },
+ {
+  "id": "H31",
+  "question": "What is Nordson's Ascend strategy?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Nordson launched the Ascend strategy in 2021.",
+    "verdict": 1,
+    "reason": "The context explicitly states: In 2021, we launched the Ascend strategy."
+   },
+   {
+    "statement": "The Ascend strategy is intended to deliver top-tier revenue growth with leading margins and returns.",
+    "verdict": 1,
+    "reason": "The context states that the Ascend strategy is designed to deliver top tier revenue growth with leading margins and returns."
+   },
+   {
+    "statement": "The Ascend strategy is built on three interconnected pillars.",
+    "verdict": 1,
+    "reason": "The context states: Ascend is driven by three interconnected pillars."
+   },
+   {
+    "statement": "The first pillar is the NBS Next growth framework.",
+    "verdict": 1,
+    "reason": "The context lists the first pillar as the NBS (Nordson Business System) Next growth framework."
+   },
+   {
+    "statement": "The NBS Next growth framework uses data-based segmentation to pinpoint the best opportunities for profitable growth for Nordson.",
+    "verdict": 1,
+    "reason": "The context states that the NBS Next growth framework uses data-based segmentation to identify our greatest opportunities for profitable growth."
+   },
+   {
+    "statement": "The second pillar is Owner Mindset.",
+    "verdict": 1,
+    "reason": "The context lists Owner Mindset as one of the three interconnected pillars."
+   },
+   {
+    "statement": "Owner Mindset is a division-led organizational structure.",
+    "verdict": 1,
+    "reason": "The context explicitly describes Owner Mindset as our division-led organizational structure."
+   },
+   {
+    "statement": "The third pillar is Winning Teams.",
+    "verdict": 1,
+    "reason": "The context lists Winning Teams as one of the three interconnected pillars."
+   },
+   {
+    "statement": "Winning Teams is the talent strategy of Nordson.",
+    "verdict": 1,
+    "reason": "The context defines Winning Teams as our talent strategy."
+   },
+   {
+    "statement": "The three pillars rest on the culture and values of Nordson.",
+    "verdict": 1,
+    "reason": "The context states: These three pillars are built upon the foundation of what makes Nordson special: our culture and our values."
+   },
+   {
+    "statement": "The three pillars guide organic growth through new products, technology, customer service, emerging geographies, and new applications.",
+    "verdict": 1,
+    "reason": "The context mentions that organic growth is driven by continually introducing new products and technology, providing high levels of customer service and support, capturing rapidly expanding opportunities in emerging geographies, and leveraging existing technology into new applications, while the pillars support the Ascend strategy which encompasses these elements."
+   },
+   {
+    "statement": "The three pillars guide growth through acquisitions that add differentiated precision-technology product portfolios and serve high-growth end-markets.",
+    "verdict": 1,
+    "reason": "The context mentions that additional growth comes through the acquisition of companies that have differentiated precision technology-based product portfolios and serve attractive high-growth end-markets applications."
+   }
+  ],
+  "answer_relevancy": 0.981791328858956,
+  "generated": [
+   {
+    "question": "What is Nordson's Ascend strategy and what are its key pillars?",
+    "noncommittal": 0,
+    "cosine": 0.9818
+   },
+   {
+    "question": "What is Nordson's Ascend strategy and what are its key pillars?",
+    "noncommittal": 0,
+    "cosine": 0.9818
+   },
+   {
+    "question": "What is Nordson's Ascend strategy and what are its key pillars?",
+    "noncommittal": 0,
+    "cosine": 0.9818
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 21.8
+ },
+ {
+  "id": "H32",
+  "question": "Northrop ka Mission Systems segment kya kaam karta hai, aur is ka kitna hissa restricted programs ka hai?",
+  "category": "retrieval",
+  "language": "roman_urdu",
+  "question_en": "What does Northrop's Mission Systems segment do, and what portion of it is made up of restricted programs?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Northrop Grumman ka Mission Systems segment advanced mission solutions aur multifunction systems provide karta hai.",
+    "verdict": 1,
+    "reason": "Source S3 states that 'Mission Systems is a leader in advanced mission solutions and multifunction systems'."
+   },
+   {
+    "statement": "Northrop Grumman ke Mission Systems segment mein radar, electro-optical/infrared aur acoustic sensors shamil hain.",
+    "verdict": 1,
+    "reason": "Source S3 lists 'radar, electro-optical/infrared (EO/IR) and acoustic sensors' as major products and services."
+   },
+   {
+    "statement": "Northrop Grumman ke Mission Systems segment mein C4ISR systems shamil hain.",
+    "verdict": 1,
+    "reason": "Source S3 mentions 'command, control, communications and computers, intelligence, surveillance and reconnaissance (C4ISR) systems'."
+   },
+   {
+    "statement": "Northrop Grumman ke Mission Systems segment mein electronic warfare, advanced communications aur network systems shamil hain.",
+    "verdict": 1,
+    "reason": "Source S3 lists 'electronic warfare systems; advanced communications and network systems'."
+   },
+   {
+    "statement": "Northrop Grumman ke Mission Systems segment mein microelectronics, navigation aur positioning sensors shamil hain.",
+    "verdict": 1,
+    "reason": "Source S3 mentions 'advanced microelectronics; navigation and positioning sensors'."
+   },
+   {
+    "statement": "Northrop Grumman ke Mission Systems segment mein maritime power, propulsion aur payload launch systems shamil hain.",
+    "verdict": 1,
+    "reason": "Source S3 mentions 'maritime power, propulsion and payload launch systems'."
+   },
+   {
+    "statement": "Northrop Grumman ke Mission Systems segment mein full-spectrum cyber solutions aur intelligence-processing systems shamil hain.",
+    "verdict": 1,
+    "reason": "Source S3 mentions 'full spectrum cyber solutions; and intelligence processing systems'."
+   },
+   {
+    "statement": "Northrop Grumman ke Mission Systems business ka lag-bhag 30 percent restricted programs ke through perform hota hai.",
+    "verdict": 1,
+    "reason": "Source S3 states that 'Approximately 30 percent of this business is performed through restricted programs.'"
+   }
+  ],
+  "answer_relevancy": 0.7776034057434984,
+  "generated": [
+   {
+    "question": "Northrop Grumman ka Mission Systems segment kya provide karta hai aur iska kitna hissa restricted programs ke through perform hota hai?",
+    "noncommittal": 0,
+    "cosine": 0.7736
+   },
+   {
+    "question": "Northrop Grumman ka Mission Systems segment kya provide karta hai aur iska kitna hissa restricted programs ke through hota hai?",
+    "noncommittal": 0,
+    "cosine": 0.7796
+   },
+   {
+    "question": "Northrop Grumman ka Mission Systems segment kya provide karta hai aur iska kitna hissa restricted programs ke through hota hai?",
+    "noncommittal": 0,
+    "cosine": 0.7796
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 27.6
+ },
+ {
+  "id": "H33",
+  "question": "Why could Nvidia's investments in new markets fail to pay off, according to its 2025 report?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Nvidia stated that investments in new markets could fail to pay off.",
+    "verdict": 1,
+    "reason": "The context states that investments in research and development in markets where they have a limited operating history may not produce meaningful revenue for several years, if at all."
+   },
+   {
+    "statement": "Nvidia may fail to develop or monetize new products and technologies.",
+    "verdict": 1,
+    "reason": "The context explicitly states: If we fail to develop or monetize new products and technologies, or if they do not become widely adopted, our financial results could be adversely affected."
+   },
+   {
+    "statement": "Nvidia new products may not become widely adopted.",
+    "verdict": 1,
+    "reason": "The context explicitly mentions the possibility that new products and technologies 'do not become widely adopted'."
+   },
+   {
+    "statement": "Nvidia invests in research and development in markets where Nvidia has a limited operating history.",
+    "verdict": 1,
+    "reason": "The context states: We have invested in research and development in markets where we have a limited operating history."
+   },
+   {
+    "statement": "Nvidia revenue in new markets may not be generated for several years, or revenue may never be generated.",
+    "verdict": 1,
+    "reason": "The context states that investments in markets with a limited operating history 'may not produce meaningful revenue for several years, if at all'."
+   }
+  ],
+  "answer_relevancy": 0.9461694747766175,
+  "generated": [
+   {
+    "question": "Why might Nvidia's investments in new markets fail to pay off?",
+    "noncommittal": 0,
+    "cosine": 0.9462
+   },
+   {
+    "question": "Why might Nvidia's investments in new markets fail to pay off?",
+    "noncommittal": 0,
+    "cosine": 0.9462
+   },
+   {
+    "question": "Why might Nvidia's investments in new markets fail to pay off?",
+    "noncommittal": 0,
+    "cosine": 0.9462
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 13.3
+ },
+ {
+  "id": "H34",
+  "question": "What does Palo Alto Networks do, and which areas does its cybersecurity cover?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Palo Alto Networks provides cybersecurity products and services.",
+    "verdict": 1,
+    "reason": "The context states that Palo Alto Networks is a global cybersecurity provider and delivers cybersecurity products and services."
+   },
+   {
+    "statement": "Palo Alto Networks cybersecurity products and services secure users, applications, data, networks, clouds, and devices across all locations.",
+    "verdict": 1,
+    "reason": "The context states that they empower enterprises, service providers, and government entities to secure all users, applications, data, networks, clouds, and devices with comprehensive visibility and context continuously across all locations."
+   },
+   {
+    "statement": "The Palo Alto Networks portfolio covers several focus areas.",
+    "verdict": 1,
+    "reason": "The context discusses portfolio solutions focused on delivering value in fundamental areas such as Zero Trust Network Security and Cloud Security."
+   },
+   {
+    "statement": "The focus areas include Zero Trust Network Security.",
+    "verdict": 1,
+    "reason": "The context explicitly lists Zero Trust Network Security as one of the areas focused on delivering value."
+   },
+   {
+    "statement": "Zero Trust Network Security includes machine learning-powered Next-Generation Firewalls that are physical, virtual, containerized, and cloud-delivered.",
+    "verdict": 1,
+    "reason": "The context mentions enabling zero trust network security through ML-Powered Next-Generation Firewalls available in physical, virtual, containerized, and cloud-delivered service form factors."
+   },
+   {
+    "statement": "Zero Trust Network Security includes related services such as Threat Prevention, WildFire, URL Filtering, Advanced URL Filtering, DNS Security, IoT Security, GlobalProtect, SD-WAN, Enterprise Data Loss Prevention, SaaS Security API, and SaaS Security Inline.",
+    "verdict": 1,
+    "reason": "The context explicitly lists all these add-on Cloud-Delivered Security Services under Zero Trust Network Security."
+   },
+   {
+    "statement": "Zero Trust Network Security services are managed through Panorama.",
+    "verdict": 1,
+    "reason": "The context states that Panorama, a network security management solution, can centrally manage all firewalls irrespective of form factor, location, or scale, working with product lines like ML-Powered Next-Generation Firewalls, Prisma, and Cortex."
+   },
+   {
+    "statement": "The focus areas include Cloud Security.",
+    "verdict": 1,
+    "reason": "The context explicitly lists Cloud Security as an area of focus."
+   },
+   {
+    "statement": "Cloud Security consists of Prisma security offerings that protect public and private clouds.",
+    "verdict": 1,
+    "reason": "The context states enabling cloud security through Prisma security offerings."
+   },
+   {
+    "statement": "The focus areas include securing the enterprise.",
+    "verdict": 1,
+    "reason": "The context from FY2020 explicitly states 'Secure the Enterprise:' as one of the fundamental areas."
+   },
+   {
+    "statement": "Securing the enterprise involves network security and security services delivered as software-as-a-service subscriptions, plus management via Panorama.",
+    "verdict": 1,
+    "reason": "The context mentions securing the network through ML-powered Next-Generation Firewalls and security services delivered as SaaS subscriptions with Panorama management."
+   },
+   {
+    "statement": "The focus areas include securing the cloud.",
+    "verdict": 1,
+    "reason": "The context from FY2020 explicitly includes 'Secure the Cloud:' as a fundamental area."
+   },
+   {
+    "statement": "Securing the cloud involves cloud-focused security solutions.",
+    "verdict": 1,
+    "reason": "The context discusses securing the cloud in relation to cloud security and Prisma security offerings."
+   },
+   {
+    "statement": "Palo Alto Networks secures enterprise, service-provider, and government environments through a broad set of network-, cloud-, and endpoint-focused cybersecurity capabilities.",
+    "verdict": 1,
+    "reason": "The context states that they empower enterprises, service providers, and government entities to secure networks, clouds, devices, etc., and mention network, endpoint, and cloud in technology deployment."
+   }
+  ],
+  "answer_relevancy": 0.8188215448949129,
+  "generated": [
+   {
+    "question": "What products and services does Palo Alto Networks provide?",
+    "noncommittal": 0,
+    "cosine": 0.8188
+   },
+   {
+    "question": "What products and services does Palo Alto Networks provide?",
+    "noncommittal": 0,
+    "cosine": 0.8188
+   },
+   {
+    "question": "What products and services does Palo Alto Networks provide?",
+    "noncommittal": 0,
+    "cosine": 0.8188
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 12.6
+ },
+ {
+  "id": "H35",
+  "question": "How does Parker Hannifin sell its Aerospace Systems products?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Parker Hannifin markets Aerospace Systems products through regional sales organizations.",
+    "verdict": 1,
+    "reason": "The context states in S1 that We market our Aerospace Systems Segment products through our regional sales organizations."
+   },
+   {
+    "statement": "Parker Hannifin regional sales organizations sell Aerospace Systems products directly to original equipment manufacturers.",
+    "verdict": 1,
+    "reason": "The context states in S1 that regional sales organizations sell directly to OEMs and end users throughout the world."
+   },
+   {
+    "statement": "Parker Hannifin regional sales organizations sell Aerospace Systems products directly to end users worldwide.",
+    "verdict": 1,
+    "reason": "The context states in S1 that regional sales organizations sell directly to OEMs and end users throughout the world."
+   }
+  ],
+  "answer_relevancy": 0.9637457276604312,
+  "generated": [
+   {
+    "question": "How does Parker Hannifin market its Aerospace Systems products?",
+    "noncommittal": 0,
+    "cosine": 0.9637
+   },
+   {
+    "question": "How does Parker Hannifin market its Aerospace Systems products?",
+    "noncommittal": 0,
+    "cosine": 0.9637
+   },
+   {
+    "question": "How does Parker Hannifin market its Aerospace Systems products?",
+    "noncommittal": 0,
+    "cosine": 0.9637
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 12.5
+ },
+ {
+  "id": "H36",
+  "question": "PayPal 2023 mein apna business barhane ke liye kya strategy rakhti hai?",
+  "category": "generation",
+  "language": "roman_urdu",
+  "question_en": "What strategy does PayPal have for growing its business in 2023?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "PayPal 2023 mein apna business barhane ke liye chaar mukhya strategy apna rahi hai.",
+    "verdict": 1,
+    "reason": "The context in S1 explicitly lists four strategies under 'Our strategy to drive growth in our business includes the following'."
+   },
+   {
+    "statement": "PayPal ki pehli strategy core business ko grow karna hai.",
+    "verdict": 1,
+    "reason": "The context in S1 states the first strategy is - Growing our core business."
+   },
+   {
+    "statement": "PayPal ki pehli strategy mein global capabilities, customer base aur scale ko expand karna shamil hai.",
+    "verdict": 1,
+    "reason": "S1 states: through expanding our global capabilities, customer base and scale."
+   },
+   {
+    "statement": "PayPal ki pehli strategy customers ki daily money-manage, checkout aur payment needs ko behtar address karna hai.",
+    "verdict": 1,
+    "reason": "S1 states: increasing our customers' engagement with our products and services by better addressing their everyday needs to access, manage, and move money, creating seamless checkout experiences."
+   },
+   {
+    "statement": "PayPal ki pehli strategy merchants-consumer adoption ko badhana hai.",
+    "verdict": 1,
+    "reason": "S1 states: expanding the adoption of our solutions by merchants and consumers."
+   },
+   {
+    "statement": "PayPal ki doosri strategy merchants aur consumers ke liye value proposition ko broaden karna hai.",
+    "verdict": 1,
+    "reason": "S1 states the second strategy as - Expanding our value proposition for merchants and consumers."
+   },
+   {
+    "statement": "PayPal ki doosri strategy technology-aur platform-agnostic rehkar merchants ko online aur in-person growth mein madad dena hai.",
+    "verdict": 1,
+    "reason": "S1 states: by being technology- and platform-agnostic, partnering with our merchants to grow and expand their business online and in person."
+   },
+   {
+    "statement": "PayPal ki doosri strategy risk-management, seller-protection aur buyer-protection programmes dena hai.",
+    "verdict": 1,
+    "reason": "S1 mentions: including offering merchants risk management and seller protection programs, and... offering buyer protection programs."
+   },
+   {
+    "statement": "PayPal ki doosri strategy simple, secure, flexible money-move options provide karna hai.",
+    "verdict": 1,
+    "reason": "S1 mentions: providing consumers with simple, secure, and flexible ways to manage and move money."
+   },
+   {
+    "statement": "PayPal ki teesri strategy strategic partnerships ko banane aur gehra karne hai.",
+    "verdict": 1,
+    "reason": "S1 states the third strategy as - Forming and expanding strategic partnerships."
+   },
+   {
+    "statement": "PayPal ki teesri strategy naye partnerships aur existing partnerships ko deepening karke customers ko behtar experience, zyada choice, flexibility aur nayi acquisition opportunities dena hai.",
+    "verdict": 1,
+    "reason": "S1 states: by building new strategic partnerships and deepening existing ones to provide better experiences for our customers, offer greater choice and flexibility, acquire new customers."
+   },
+   {
+    "statement": "PayPal ki teesri strategy payments ecosystem mein apni position mazboot karna hai.",
+    "verdict": 1,
+    "reason": "S1 states: and reinforce our role in the payments ecosystem."
+   },
+   {
+    "statement": "PayPal ki chauthi strategy naye growth areas ki talash hai.",
+    "verdict": 1,
+    "reason": "S1 states the fourth strategy as - Seeking new areas of growth."
+   },
+   {
+    "statement": "PayPal ki chauthi strategy digital aur physical dono duniya mein innovation par focus karna hai.",
+    "verdict": 1,
+    "reason": "S1 states: by focusing on innovation in both the digital and physical worlds."
+   },
+   {
+    "statement": "PayPal ki chauthi strategy existing products aur capabilities ko improve karna hai.",
+    "verdict": 1,
+    "reason": "S1 states: and finding opportunities to expand and improve upon our existing products and capabilities."
+   },
+   {
+    "statement": "PayPal ki chauthi strategy naye mauke dhoondhna hai.",
+    "verdict": 1,
+    "reason": "S1 states: finding opportunities to expand and improve..."
+   }
+  ],
+  "answer_relevancy": 0.7718392913009676,
+  "generated": [
+   {
+    "question": "PayPal 2023 mein apna business barhane ke liye kaun si mukhya strategies apna rahi hai?",
+    "noncommittal": 0,
+    "cosine": 0.7718
+   },
+   {
+    "question": "PayPal 2023 mein apna business barhane ke liye kaun si mukhya strategies apna rahi hai?",
+    "noncommittal": 0,
+    "cosine": 0.7718
+   },
+   {
+    "question": "PayPal 2023 mein apna business barhane ke liye kaun si mukhya strategies apna rahi hai?",
+    "noncommittal": 0,
+    "cosine": 0.7718
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 19.4
+ },
+ {
+  "id": "H37",
+  "question": "What did Pentair do to cut costs during COVID-19 in 2020?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Pentair took a number of cost-mitigation actions during COVID-19 in 2020.",
+    "verdict": 1,
+    "reason": "Source S3 explicitly states that in light of the COVID-19 pandemic, steps were taken across the organization to align costs with lower sales volumes under the section 'Cost mitigation actions'."
+   },
+   {
+    "statement": "Pentair renegotiated with suppliers to lower input costs.",
+    "verdict": 1,
+    "reason": "Source S3 explicitly lists 'renegotiation with suppliers to reduce input costs' as one of the steps taken."
+   },
+   {
+    "statement": "Pentair reduced direct manufacturing labor in line with lower sales volumes.",
+    "verdict": 1,
+    "reason": "Source S3 explicitly states they drove 'manufacturing direct labor reductions in line with volume drop'."
+   },
+   {
+    "statement": "Pentair cut or postponed purchased services and travel.",
+    "verdict": 1,
+    "reason": "Source S3 mentions 'delaying, reducing or eliminating purchased services and travel'."
+   },
+   {
+    "statement": "Pentair implemented temporary furloughs and hiring freezes.",
+    "verdict": 1,
+    "reason": "Source S3 explicitly lists 'where appropriate, temporary furloughs and hiring freezes'."
+   },
+   {
+    "statement": "Pentair managed working capital more tightly.",
+    "verdict": 1,
+    "reason": "Source S3 states that they are 'proactively managing our working capital'."
+   },
+   {
+    "statement": "Pentair reviewed the capital-spending plan of Pentair.",
+    "verdict": 1,
+    "reason": "Source S3 states that they are 'reviewing our capital spending plan'."
+   },
+   {
+    "statement": "Pentair continued to monitor government assistance programs.",
+    "verdict": 1,
+    "reason": "Source S3 states that they 'continue to monitor government economic stabilization efforts and have participated in certain legislative provisions'."
+   }
+  ],
+  "answer_relevancy": 0.8215148176197036,
+  "generated": [
+   {
+    "question": "What cost-mitigation actions did Pentair take?",
+    "noncommittal": 0,
+    "cosine": 0.8215
+   },
+   {
+    "question": "What cost-mitigation actions did Pentair take?",
+    "noncommittal": 0,
+    "cosine": 0.8215
+   },
+   {
+    "question": "What cost-mitigation actions did Pentair take?",
+    "noncommittal": 0,
+    "cosine": 0.8215
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 14.2
+ },
+ {
+  "id": "H38",
+  "question": "Rockwell ne 2025 mein impairment charge kyun liya aur kitna?",
+  "category": "generation",
+  "language": "roman_urdu",
+  "question_en": "Why did Rockwell take an impairment charge in 2025 and how much?",
+  "faithfulness": 0.8571428571428571,
+  "statements": [
+   {
+    "statement": "Rockwell Automation recorded a non-cash impairment charge of 224 million dollars in fiscal 2025.",
+    "verdict": 1,
+    "reason": "The context states that the increase in purchase accounting depreciation and amortization, and impairment expense was primarily due to a $224 million non-cash impairment charge related to the Sensia joint venture in fiscal 2025."
+   },
+   {
+    "statement": "Rockwell Automation recorded 161 million dollars of goodwill impairment for the Sensia joint-venture reporting unit.",
+    "verdict": 1,
+    "reason": "The context explicitly states that a $161 million pre-tax, non-cash goodwill impairment charge was recorded for the Sensia reporting unit."
+   },
+   {
+    "statement": "Rockwell Automation recorded 63 million dollars of intangible-asset impairment for the Sensia joint-venture reporting unit.",
+    "verdict": 1,
+    "reason": "The context states that this resulted in a pre-tax, non-cash intangible asset impairment charge of $63 million during the fourth quarter of fiscal 2025 for Sensia identifiable intangible assets."
+   },
+   {
+    "statement": "Rockwell Automation and the partners decided to dissolve the Sensia joint venture.",
+    "verdict": 1,
+    "reason": "The context mentions that a strategic review by the partners resulted in a decision to pursue an orderly dissolution of the Sensia joint venture."
+   },
+   {
+    "statement": "The dissolution of the Sensia joint venture triggered a strategic review and downward revisions to growth and profitability projections.",
+    "verdict": 0,
+    "reason": "The context states that the historical financial performance not achieving expectations led to a strategic review by partners resulting in a decision to pursue dissolution, which in turn resulted in downward revisions to growth and profitability projections (the review led to the decision and dissolution, rather than the dissolution triggering the review)."
+   },
+   {
+    "statement": "The downward revisions to growth and profitability projections indicated that the fair value of the Sensia reporting unit and Sensia identifiable intangible assets were below the carrying values of the Sensia reporting unit and Sensia identifiable intangible assets.",
+    "verdict": 1,
+    "reason": "The context supports that these changes indicated potential impairment and that the carrying values were determined to be in excess of the fair values."
+   },
+   {
+    "statement": "The fair value falling below the carrying values prompted impairment testing and resulted in the charges.",
+    "verdict": 1,
+    "reason": "The context explains that the decision to pursue dissolution was a triggering event for impairment testing, and comparing the fair values to the carrying values resulted in the impairment charges."
+   }
+  ],
+  "answer_relevancy": 0.8918302060395839,
+  "generated": [
+   {
+    "question": "What non-cash impairment charge did Rockwell Automation record in fiscal 2025 and why?",
+    "noncommittal": 0,
+    "cosine": 0.8844
+   },
+   {
+    "question": "What impairment charge did Rockwell Automation record in fiscal 2025 and why?",
+    "noncommittal": 0,
+    "cosine": 0.9171
+   },
+   {
+    "question": "What was the reason behind Rockwell Automation's non-cash impairment charge of $224 million in fiscal 2025?",
+    "noncommittal": 0,
+    "cosine": 0.8741
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 86.1
+ },
+ {
+  "id": "H39",
+  "question": "Which companies did Roper leave out of its 2024 internal control audit, and why?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Roper excluded four wholly-owned subsidiaries acquired in 2024 from the 2024 internal-control audit.",
+    "verdict": 1,
+    "reason": "The context explicitly states that management and the independent auditors excluded four entities acquired in purchase business combinations during 2024 from the assessment and audit of internal control over financial reporting as of December 31, 2024."
+   },
+   {
+    "statement": "Management stated that Roper left the acquisitions out of the audit because the acquisitions represented less than 1 percent of consolidated total assets, excluding goodwill and other identifiable intangibles.",
+    "verdict": 1,
+    "reason": "The context states that these wholly-owned subsidiaries had total assets representing less than 1% of the related Consolidated Financial Statement amounts (and mentioning excluding goodwill and other identifiable intangibles which are included within the scope of the assessment)."
+   },
+   {
+    "statement": "Management stated that Roper left the acquisitions out of the audit because the acquisitions represented roughly 5 percent of consolidated total revenues as of the year-end December 31, 2024.",
+    "verdict": 1,
+    "reason": "The context explicitly states that their aggregate total revenues represented approximately 5% of consolidated total revenues as of and for the year ended December 31, 2024."
+   }
+  ],
+  "answer_relevancy": 0.8499613612796469,
+  "generated": [
+   {
+    "question": "Why did Roper exclude the four wholly-owned subsidiaries acquired in 2024 from its internal-control audit?",
+    "noncommittal": 0,
+    "cosine": 0.8504
+   },
+   {
+    "question": "Why did Roper exclude the four wholly-owned subsidiaries acquired in 2024 from its 2024 internal-control audit?",
+    "noncommittal": 0,
+    "cosine": 0.849
+   },
+   {
+    "question": "Why did Roper exclude the four wholly-owned subsidiaries acquired in 2024 from its internal-control audit?",
+    "noncommittal": 0,
+    "cosine": 0.8504
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 32.0
+ },
+ {
+  "id": "H40",
+  "question": "Salesforce ne 2024 mein restructuring par kitna kharch kiya aur kis cheez par?",
+  "category": "correct",
+  "language": "roman_urdu",
+  "question_en": "How much did Salesforce spend on restructuring in 2024 and on what items?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "In fiscal 2024 Salesforce incurred about $988 million in restructuring charges.",
+    "verdict": 1,
+    "reason": "The context explicitly states that in fiscal 2024, approximately $988 million of costs were incurred related to our restructuring initiatives."
+   },
+   {
+    "statement": "The restructuring charges amount was split between $541 million for employee-related costs including transition, severance, employee benefits and stock-based compensation.",
+    "verdict": 1,
+    "reason": "The context states that of the $988 million, approximately $541 million relates to employee transition, severance payments, employee benefits and stock-based compensation expense."
+   },
+   {
+    "statement": "The restructuring charges amount also included $447 million for exit charges tied to office-space reductions.",
+    "verdict": 1,
+    "reason": "The context states that approximately $447 million relates to exit charges associated with office space reductions."
+   }
+  ],
+  "answer_relevancy": 0.9296514725342598,
+  "generated": [
+   {
+    "question": "How much did Salesforce incur in restructuring charges in fiscal 2024 and what was the breakdown?",
+    "noncommittal": 0,
+    "cosine": 0.9357
+   },
+   {
+    "question": "How much did Salesforce incur in restructuring charges in fiscal 2024 and what was it split between?",
+    "noncommittal": 0,
+    "cosine": 0.9266
+   },
+   {
+    "question": "How much did Salesforce incur in restructuring charges in fiscal 2024 and what was it split between?",
+    "noncommittal": 0,
+    "cosine": 0.9266
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 13.3
+ },
+ {
+  "id": "H41",
+  "question": "Servicenow ki 2023 mein sales kitni thi?",
+  "category": "retrieval",
+  "language": "roman_urdu",
+  "question_en": "What was ServiceNow's sales in 2023?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "ServiceNow total revenue for fiscal year 2023 was 8.97 billion dollars.",
+    "verdict": 1,
+    "reason": "The context explicitly states under [D1] that ServiceNow revenue for FY2023 was $8.97 billion (= 8,971,000,000 USD)."
+   }
+  ],
+  "answer_relevancy": 0.897549525866926,
+  "generated": [
+   {
+    "question": "What was ServiceNow's total revenue for fiscal year 2023?",
+    "noncommittal": 0,
+    "cosine": 0.8975
+   },
+   {
+    "question": "What was ServiceNow's total revenue for fiscal year 2023?",
+    "noncommittal": 0,
+    "cosine": 0.8975
+   },
+   {
+    "question": "What was ServiceNow's total revenue for fiscal year 2023?",
+    "noncommittal": 0,
+    "cosine": 0.8975
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.5
+ },
+ {
+  "id": "H42",
+  "question": "How much cash did Southwest Airlines have at the end of 2023?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Southwest Airlines reported cash and cash equivalents of $9.29 billion at the end of fiscal 2023.",
+    "verdict": 1,
+    "reason": "The context explicitly states that for FY2023, cash and cash equivalents were $9.29 billion (= 9,288,000,000 USD), which matches the SEC XBRL and the filing's own table."
+   }
+  ],
+  "answer_relevancy": 0.9348689020100687,
+  "generated": [
+   {
+    "question": "What was the amount of cash and cash equivalents reported by Southwest Airlines at the end of fiscal 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9349
+   },
+   {
+    "question": "What was the amount of cash and cash equivalents reported by Southwest Airlines at the end of fiscal 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9349
+   },
+   {
+    "question": "What was the amount of cash and cash equivalents reported by Southwest Airlines at the end of fiscal 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9349
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 20.7
+ },
+ {
+  "id": "H43",
+  "question": "What was Starbucks' net income in fiscal 2020?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Starbucks reported a net income of $928.3 million for fiscal 2020.",
+    "verdict": 1,
+    "reason": "The context states that Starbucks net income for FY2020 was $928.30 million (= 928,300,000 USD), matching the SEC XBRL and filing's own table."
+   }
+  ],
+  "answer_relevancy": 0.9972752893718976,
+  "generated": [
+   {
+    "question": "What was Starbucks net income for fiscal 2020?",
+    "noncommittal": 0,
+    "cosine": 0.9963
+   },
+   {
+    "question": "What was Starbucks' net income for fiscal 2020?",
+    "noncommittal": 0,
+    "cosine": 0.9978
+   },
+   {
+    "question": "What was Starbucks' net income for fiscal 2020?",
+    "noncommittal": 0,
+    "cosine": 0.9978
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 12.5
+ },
+ {
+  "id": "H44",
+  "question": "How much did Union Pacific spend on capital expenditures in 2021?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Union Pacific's 2021 capital expenditures were reported as $2.94 billion in the SEC-verified XBRL data.",
+    "verdict": 1,
+    "reason": "The context explicitly states under Capital expenditures for FY2021 that it is $2.94 billion (= 2,936,000,000 USD) from SEC XBRL."
+   },
+   {
+    "statement": "Union Pacific's own discussion of capital investments notes that the Corporation's capital investments were $2.9 billion for 2021.",
+    "verdict": 1,
+    "reason": "The context states in [S5] and [S2] that during 2021, the Corporation's capital investments were approximately $3.0 billion or $2.9 billion."
+   },
+   {
+    "statement": "The two capital expenditure figures differ slightly.",
+    "verdict": 1,
+    "reason": "One figure is $2,936,000,000 ($2.94 billion rounded or stated precisely) and the other is referred to as approximately $3.0 billion or $2.9 billion, showing a slight difference."
+   },
+   {
+    "statement": "The SEC-verified XBRL filing gives a more precise amount of $2.94 billion.",
+    "verdict": 1,
+    "reason": "The SEC-verified XBRL data provides the exact figure of 2,936,000,000 USD ($2.94 billion), which is more precise than general rounded references."
+   }
+  ],
+  "answer_relevancy": 0.9504616534582361,
+  "generated": [
+   {
+    "question": "What were Union Pacific's capital expenditures for 2021?",
+    "noncommittal": 0,
+    "cosine": 0.9842
+   },
+   {
+    "question": "What were Union Pacific’s capital expenditures for 2021 according to the SEC-verified XBRL data?",
+    "noncommittal": 0,
+    "cosine": 0.883
+   },
+   {
+    "question": "What were Union Pacific's capital expenditures for 2021?",
+    "noncommittal": 0,
+    "cosine": 0.9842
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 88.8
+ },
+ {
+  "id": "H45",
+  "question": "What was Walmart's diluted earnings per share in fiscal 2020?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Walmart's diluted earnings per share for fiscal 2020 was $5.19 per share.",
+    "verdict": 1,
+    "reason": "The context explicitly states under the Financial data section that for FY2020, Walmart's diluted EPS was $5.19 per share."
+   }
+  ],
+  "answer_relevancy": 0.9988916018828671,
+  "generated": [
+   {
+    "question": "What was Walmart's diluted earnings per share for fiscal 2020?",
+    "noncommittal": 0,
+    "cosine": 0.9989
+   },
+   {
+    "question": "What was Walmart's diluted earnings per share for fiscal 2020?",
+    "noncommittal": 0,
+    "cosine": 0.9989
+   },
+   {
+    "question": "What was Walmart's diluted earnings per share for fiscal 2020?",
+    "noncommittal": 0,
+    "cosine": 0.9989
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 13.7
+ },
+ {
+  "id": "H46",
+  "question": "Watts Water ka 2016 mein operating profit kitna tha, aur 2015 se kaisa raha?",
+  "category": "correct",
+  "language": "roman_urdu",
+  "question_en": "What was Watts Water's operating profit in 2016, and how did it compare to 2015?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "The operating profit for Watts Water in the year 2016 was $145.0 million.",
+    "verdict": 1,
+    "reason": "The context states that the operating income for FY2016 was $145.00 million, which matches the SEC XBRL."
+   },
+   {
+    "statement": "The operating profit for Watts Water in the year 2015 was $(90.1) million, representing a loss.",
+    "verdict": 1,
+    "reason": "The Consolidated Statements of Operations table shows the 2015 operating income (loss) as (90.1), which is a loss."
+   },
+   {
+    "statement": "The operating profit of Watts Water improved from a loss of $90.1 million in the fiscal year 2015 to a profit of $145.0 million in the fiscal year 2016.",
+    "verdict": 1,
+    "reason": "The context provides the operating income (loss) for 2015 as (90.1) million and for 2016 as 145.0 million, showing a transition from a loss to a profit."
+   }
+  ],
+  "answer_relevancy": 0.7879528923435731,
+  "generated": [
+   {
+    "question": "How did the operating profit compare between 2015 and 2016?",
+    "noncommittal": 0,
+    "cosine": 0.8092
+   },
+   {
+    "question": "How did the operating profit change from 2015 to 2016?",
+    "noncommittal": 0,
+    "cosine": 0.7773
+   },
+   {
+    "question": "How did the operating profit change from 2015 to 2016?",
+    "noncommittal": 0,
+    "cosine": 0.7773
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 66.2
+ },
+ {
+  "id": "H47",
+  "question": "How much did Woodward spend on research and development in fiscal 2016?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Woodward spent $126.17 million on research and development in fiscal year 2016.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Woodward Inc research and development expense for FY2016 was $126.17 million (= 126,170,000 USD)."
+   }
+  ],
+  "answer_relevancy": 0.9445131104064773,
+  "generated": [
+   {
+    "question": "What was Woodward's research and development expense in fiscal year 2016?",
+    "noncommittal": 0,
+    "cosine": 0.9445
+   },
+   {
+    "question": "What was Woodward's research and development expense in fiscal year 2016?",
+    "noncommittal": 0,
+    "cosine": 0.9445
+   },
+   {
+    "question": "What was Woodward's research and development expense in fiscal year 2016?",
+    "noncommittal": 0,
+    "cosine": 0.9445
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.3
+ },
+ {
+  "id": "H48",
+  "question": "What were Workday's total assets as of January 31, 2019?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Workday reported total assets of $5,520,746 thousand as of January 31, 2019.",
+    "verdict": 1,
+    "reason": "The consolidated balance sheets in the context show total assets for 2019 as 5,520,746 (in thousands)."
+   },
+   {
+    "statement": "Workday reported total assets of approximately $5.52 billion as of January 31, 2019.",
+    "verdict": 1,
+    "reason": "The context states that FY2019 total assets were $5.52 billion (= 5,520,746,000 USD)."
+   },
+   {
+    "statement": "The reported total assets match the XBRL-verified figure of $5.52 billion for the fiscal year 2019.",
+    "verdict": 1,
+    "reason": "The context explicitly states that FY2019 total assets of $5.52 billion matches SEC XBRL and the filing's own table."
+   }
+  ],
+  "answer_relevancy": 0.9999999999999996,
+  "generated": [
+   {
+    "question": "What were Workday's total assets as of January 31, 2019?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   },
+   {
+    "question": "What were Workday's total assets as of January 31, 2019?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   },
+   {
+    "question": "What were Workday's total assets as of January 31, 2019?",
+    "noncommittal": 0,
+    "cosine": 1.0
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 167.4
+ },
+ {
+  "id": "H49",
+  "question": "What was Xylem's shareholders' equity at the end of 2023?",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Xylem reported total stockholders equity of $10,166 million at fiscal year-end 2023.",
+    "verdict": 1,
+    "reason": "The consolidated balance sheets show total stockholders equity for 2023 as 10,166 (which is in millions as per standard context reporting or matching the billion conversion of 10.17 billion)."
+   },
+   {
+    "statement": "The total stockholders equity of $10,166 million equals $10.17 billion as shown in the XBRL-verified data.",
+    "verdict": 1,
+    "reason": "The context states FY2023 stockholders equity as $10.17 billion (= 10,166,000,000 USD), which confirms the equivalence."
+   }
+  ],
+  "answer_relevancy": 0.9362701692854039,
+  "generated": [
+   {
+    "question": "What was Xylem's total stockholders' equity at fiscal year-end 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9418
+   },
+   {
+    "question": "What was Xylems total stockholders equity at fiscal year-end 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9252
+   },
+   {
+    "question": "What was Xylem's total stockholders' equity at fiscal year-end 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9418
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 25.6
+ },
+ {
+  "id": "H50",
+  "question": "How much cash did eBay generate from its operations in 2025?",
+  "category": "retrieval",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "eBay generated 2.0 billion dollars of cash flow from continuing operating activities in fiscal year 2025.",
+    "verdict": 1,
+    "reason": "The context in [S2] explicitly states: We generated cash flow from continuing operating activities of $2.0 billion in 2025."
+   }
+  ],
+  "answer_relevancy": 0.9163928666910065,
+  "generated": [
+   {
+    "question": "How much cash flow did eBay generate from its continuing operating activities in fiscal 2025?",
+    "noncommittal": 0,
+    "cosine": 0.9173
+   },
+   {
+    "question": "How much cash flow did eBay generate from continuing operating activities in fiscal 2025?",
+    "noncommittal": 0,
+    "cosine": 0.9145
+   },
+   {
+    "question": "How much cash flow did eBay generate from its continuing operating activities in fiscal 2025?",
+    "noncommittal": 0,
+    "cosine": 0.9173
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 15.8
+ },
+ {
+  "id": "H51",
+  "question": "Compare Franklin Electric and Rockwell Automation's revenue in 2024",
+  "category": "not_found",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Franklin Electric reported a fiscal 2024 revenue of $2.02 billion or 2,021,341,000 USD.",
+    "verdict": 1,
+    "reason": "The context explicitly states under Franklin Electric -- Revenue that FY2024 is $2.02 billion (= 2,021,341,000 USD)."
+   },
+   {
+    "statement": "Rockwell Automation reported a fiscal 2024 revenue of $8.26 billion or 8,264,200,000 USD.",
+    "verdict": 1,
+    "reason": "The context explicitly states under Rockwell Automation -- Revenue that FY2024 is $8.26 billion (= 8,264,200,000 USD)."
+   },
+   {
+    "statement": "Rockwell Automation's fiscal 2024 revenue is higher than Franklin Electric's revenue by $6.24 billion.",
+    "verdict": 1,
+    "reason": "The context explicitly states in Difference FY2024 Revenue that Rockwell Automation is higher than Franklin Electric by $6.24 billion."
+   },
+   {
+    "statement": "Rockwell Automation's fiscal 2024 revenue is 308.8 percent higher than Franklin Electric's revenue.",
+    "verdict": 1,
+    "reason": "The context explicitly states in Difference FY2024 Revenue that Rockwell Automation is higher than Franklin Electric by (+308.8%)."
+   }
+  ],
+  "answer_relevancy": 0.9452570947984311,
+  "generated": [
+   {
+    "question": "What were the revenues for Franklin Electric and Rockwell Automation in Fiscal Year 2024?",
+    "noncommittal": 0,
+    "cosine": 0.949
+   },
+   {
+    "question": "What was the fiscal 2024 revenue for Franklin Electric and Rockwell Automation?",
+    "noncommittal": 0,
+    "cosine": 0.9414
+   },
+   {
+    "question": "What were the revenues for Franklin Electric and Rockwell Automation in Fiscal 2024?",
+    "noncommittal": 0,
+    "cosine": 0.9454
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 16.8
+ },
+ {
+  "id": "H52",
+  "question": "2022 mein Lockheed Martin aur Graco mein se kis ka profit zyada tha?",
+  "category": "generation",
+  "language": "roman_urdu",
+  "question_en": "In 2022, which of Lockheed Martin or Graco had higher profit?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Lockheed Martin had a net income of 5.73 billion dollars for the fiscal year 2022.",
+    "verdict": 1,
+    "reason": "The context explicitly states that for Lockheed Martin, FY2022 net income was $5.73 billion (= 5,732,000,000 USD)."
+   },
+   {
+    "statement": "Graco had a net income of 460.64 million dollars for the fiscal year 2022.",
+    "verdict": 1,
+    "reason": "The context explicitly states that for Graco, FY2022 net income was $460.64 million (= 460,645,000 USD)."
+   },
+   {
+    "statement": "Lockheed Martin reported a higher profit than Graco in the fiscal year 2022.",
+    "verdict": 1,
+    "reason": "The context states that Lockheed Martin's FY2022 net income was $5.73 billion while Graco's was $460.64 million, making Lockheed Martin higher by $5.27 billion."
+   }
+  ],
+  "answer_relevancy": 0.9708119838676005,
+  "generated": [
+   {
+    "question": "Which company reported a higher profit in FY 2022, Lockheed Martin or Graco, and what were their net incomes?",
+    "noncommittal": 0,
+    "cosine": 0.9645
+   },
+   {
+    "question": "Which company reported a higher profit in FY 2022, Lockheed Martin or Graco?",
+    "noncommittal": 0,
+    "cosine": 0.9834
+   },
+   {
+    "question": "Which company reported a higher profit in FY 2022, Lockheed Martin or Graco, and what were their net incomes?",
+    "noncommittal": 0,
+    "cosine": 0.9645
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 25.7
+ },
+ {
+  "id": "H53",
+  "question": "Did Palo Alto Networks or Chevron spend more on research and development in 2020?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Palo Alto Networks research and development expense for fiscal year 2020 was $768.10 million.",
+    "verdict": 1,
+    "reason": "The context explicitly states under Palo Alto Networks Research and development expense for FY2020: $768.10 million."
+   },
+   {
+    "statement": "Chevron research and development expense for fiscal year 2020 was $435.00 million.",
+    "verdict": 1,
+    "reason": "The context explicitly states under CHEVRON Research and development expense for FY2020: $435.00 million."
+   },
+   {
+    "statement": "Palo Alto Networks spent more on research and development in fiscal year 2020 than Chevron.",
+    "verdict": 1,
+    "reason": "The context states that Palo Alto Networks FY2020 R&D expense was $768.10 million and Chevron's was $435.00 million, making Palo Alto Networks higher by $333.10 million."
+   }
+  ],
+  "answer_relevancy": 0.9264059139917009,
+  "generated": [
+   {
+    "question": "How do the FY 2020 R&D expenses of Palo Alto Networks and Chevron compare?",
+    "noncommittal": 0,
+    "cosine": 0.9243
+   },
+   {
+    "question": "How do the FY 2020 R&D expenses of Palo Alto Networks and Chevron compare?",
+    "noncommittal": 0,
+    "cosine": 0.9243
+   },
+   {
+    "question": "How did the FY 2020 R&D expenses of Palo Alto Networks and Chevron compare?",
+    "noncommittal": 0,
+    "cosine": 0.9306
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 12.5
+ },
+ {
+  "id": "H54",
+  "question": "Compare Intuit and Workday's operating income in fiscal 2023.",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Intuit operating income in fiscal year 2023 was 3.14 billion dollars.",
+    "verdict": 1,
+    "reason": "The context explicitly states under Intuit operating income for FY2023: $3.14 billion (= 3,141,000,000 USD)."
+   },
+   {
+    "statement": "Workday operating income in fiscal year 2023 was negative 222.20 million dollars.",
+    "verdict": 1,
+    "reason": "The context explicitly states under Workday operating income for FY2023: -$222.20 million (= -222,200,000 USD)."
+   },
+   {
+    "statement": "Intuit operating income in fiscal year 2023 is higher than Workday operating income in fiscal year 2023 by 3.36 billion dollars.",
+    "verdict": 1,
+    "reason": "The context explicitly states under Difference FY2023 Operating income: Intuit is higher than Workday by $3.36 billion."
+   }
+  ],
+  "answer_relevancy": 0.9103889053046862,
+  "generated": [
+   {
+    "question": "What is the difference in FY 2023 operating income between Intuit and Workday?",
+    "noncommittal": 0,
+    "cosine": 0.9029
+   },
+   {
+    "question": "What is the difference in operating income between Intuit and Workday for fiscal year 2023?",
+    "noncommittal": 0,
+    "cosine": 0.9245
+   },
+   {
+    "question": "What was the difference in FY 2023 operating income between Intuit and Workday?",
+    "noncommittal": 0,
+    "cosine": 0.9038
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 88.2
+ },
+ {
+  "id": "H55",
+  "question": "Intel aur Caterpillar ke 2024 mein total assets compare karo.",
+  "category": "generation",
+  "language": "roman_urdu",
+  "question_en": "Compare the total assets of Intel and Caterpillar in 2024.",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Caterpillar total assets for the fiscal year 2024 were $87.76 billion.",
+    "verdict": 1,
+    "reason": "The context explicitly states under [D1] and [S1] that Caterpillar total assets for FY2024 were $87.76 billion (= 87,764,000,000 USD)."
+   },
+   {
+    "statement": "Intel total assets for the fiscal year 2024 were $196.49 billion.",
+    "verdict": 1,
+    "reason": "The context explicitly states under [D1] and [S2] that Intel total assets for FY2024 were $196.49 billion (= 196,485,000,000 USD)."
+   },
+   {
+    "statement": "Intel fiscal year 2024 total assets are higher than Caterpillar fiscal year 2024 total assets by $108.72 billion.",
+    "verdict": 1,
+    "reason": "The context states under [D1] that the difference in FY2024 Total assets shows Intel is higher than Caterpillar by $108.72 billion."
+   },
+   {
+    "statement": "Intel fiscal year 2024 total assets are 123.9 percent higher than Caterpillar fiscal year 2024 total assets.",
+    "verdict": 1,
+    "reason": "The context states under [D1] that the difference in FY2024 Total assets is higher by 123.9%."
+   }
+  ],
+  "answer_relevancy": 0.9402785534380369,
+  "generated": [
+   {
+    "question": "How do Intel's total assets for FY 2024 compare to Caterpillar's?",
+    "noncommittal": 0,
+    "cosine": 0.9403
+   },
+   {
+    "question": "How do Intel's total assets for FY 2024 compare to Caterpillar's?",
+    "noncommittal": 0,
+    "cosine": 0.9403
+   },
+   {
+    "question": "How do Intel's total assets for FY 2024 compare to Caterpillar's?",
+    "noncommittal": 0,
+    "cosine": 0.9403
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 81.3
+ },
+ {
+  "id": "H56",
+  "question": "Which had more cash and cash equivalents at the end of 2023, Nordson or Southwest?",
+  "category": "generation",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Nordson had $115.68 million in cash and cash equivalents at the end of fiscal year 2023.",
+    "verdict": 1,
+    "reason": "The context states that Nordson had $115.68 million (= 115,679,000 USD) in cash and cash equivalents for FY2023."
+   },
+   {
+    "statement": "Southwest had $9.29 billion in cash and cash equivalents at the end of fiscal year 2023.",
+    "verdict": 1,
+    "reason": "The context states that Southwest had $9.29 billion (= 9,288,000,000 USD) in cash and cash equivalents for FY2023."
+   },
+   {
+    "statement": "Southwest had far more cash and cash equivalents than Nordson at the end of 2023.",
+    "verdict": 1,
+    "reason": "The context states that Southwest is higher than Nordson by $9.17 billion in FY2023 cash and cash equivalents."
+   }
+  ],
+  "answer_relevancy": 0.9799183261054885,
+  "generated": [
+   {
+    "question": "Which company had more cash and cash equivalents at the end of FY 2023, Nordson or Southwest?",
+    "noncommittal": 0,
+    "cosine": 0.9799
+   },
+   {
+    "question": "Which company had more cash and cash equivalents at the end of FY 2023, Nordson or Southwest?",
+    "noncommittal": 0,
+    "cosine": 0.9799
+   },
+   {
+    "question": "Which company had more cash and cash equivalents at the end of FY 2023, Nordson or Southwest?",
+    "noncommittal": 0,
+    "cosine": 0.9799
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 11.0
+ },
+ {
+  "id": "H57",
+  "question": "Compare AMD and 3M's diluted EPS in 2020.",
+  "category": "correct",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "The diluted earnings per share for 3M in the fiscal year 2020 was $9.25 per share.",
+    "verdict": 1,
+    "reason": "The context explicitly states under [D1] and [S1] that 3M's diluted EPS for FY2020 was $9.25 per share."
+   },
+   {
+    "statement": "The diluted earnings per share for AMD in the fiscal year 2020 was $2.06 per share.",
+    "verdict": 1,
+    "reason": "The context explicitly states under [D1] and [S3] / [S6] that AMD's diluted EPS for FY2020 was $2.06 per share."
+   }
+  ],
+  "answer_relevancy": 0.9007806485964389,
+  "generated": [
+   {
+    "question": "What were the FY2020 diluted EPS for 3M and AMD?",
+    "noncommittal": 0,
+    "cosine": 0.8843
+   },
+   {
+    "question": "What were the diluted EPS for 3M and AMD for the fiscal year 2020?",
+    "noncommittal": 0,
+    "cosine": 0.9342
+   },
+   {
+    "question": "What was the FY2020 diluted EPS for 3M and AMD?",
+    "noncommittal": 0,
+    "cosine": 0.8838
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 11.0
+ },
+ {
+  "id": "H58",
+  "question": "Boeing aur Ametek ka 2019 mein operating cash flow kitna tha?",
+  "category": "correct",
+  "language": "roman_urdu",
+  "question_en": "What was the operating cash flow of Boeing and Ametek in 2019?",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Ametek had an operating cash flow of $1,114.4 million in the fiscal year 2019.",
+    "verdict": 1,
+    "reason": "The context states that cash provided by operating activities for Ametek totaled $1,114.4 million in 2019."
+   },
+   {
+    "statement": "Boeing had an operating cash flow of negative $2,446 million, representing net cash used, in the fiscal year 2019.",
+    "verdict": 1,
+    "reason": "The context states that net cash used by operating activities for Boeing was -$2,446 million (-$2.45 billion) in 2019."
+   }
+  ],
+  "answer_relevancy": 0.9874754538307023,
+  "generated": [
+   {
+    "question": "What was the operating cash flow for Ametek and Boeing for the fiscal year 2019?",
+    "noncommittal": 0,
+    "cosine": 0.9875
+   },
+   {
+    "question": "What was the operating cash flow for Ametek and Boeing for the fiscal year 2019?",
+    "noncommittal": 0,
+    "cosine": 0.9875
+   },
+   {
+    "question": "What was the operating cash flow for Ametek and Boeing for the fiscal year 2019?",
+    "noncommittal": 0,
+    "cosine": 0.9875
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 89.1
+ },
+ {
+  "id": "H59",
+  "question": "Compare ServiceNow and Parker Hannifin's capital expenditures in 2018",
+  "category": "retrieval",
+  "faithfulness": 0.25,
+  "statements": [
+   {
+    "statement": "ServiceNow capital expenditures for fiscal year 2018 were 224.46 million dollars.",
+    "verdict": 1,
+    "reason": "The context states that ServiceNow FY2018 capital expenditures were $224.46 million (= 224,462,000 USD)."
+   },
+   {
+    "statement": "Parker Hannifin capital expenditures for fiscal year 2018 were 203.67 million dollars.",
+    "verdict": 0,
+    "reason": "The context states that Parker Hannifin FY2018 capital expenditures were $247.67 million, not 203.67 million dollars."
+   },
+   {
+    "statement": "Parker Hannifin fiscal year 2018 capital expenditures were 23.20 million lower than ServiceNow capital expenditures.",
+    "verdict": 0,
+    "reason": "The context states that for FY2018 capital expenditures, Parker Hannifin is higher than ServiceNow by $23.20 million, not lower."
+   },
+   {
+    "statement": "ServiceNow fiscal year 2018 capital expenditures were higher by 23.20 million than Parker Hannifin capital expenditures.",
+    "verdict": 0,
+    "reason": "The context states that Parker Hannifin is higher than ServiceNow by $23.20 million in FY2018, which means ServiceNow's capital expenditures were lower, not higher, by that amount."
+   }
+  ],
+  "answer_relevancy": 0.9499622018014741,
+  "generated": [
+   {
+    "question": "What were the FY2018 capital expenditures for ServiceNow and Parker Hannifin, and how do they compare?",
+    "noncommittal": 0,
+    "cosine": 0.9508
+   },
+   {
+    "question": "What were the FY2018 capital expenditures for ServiceNow and Parker Hannifin, and how do they compare?",
+    "noncommittal": 0,
+    "cosine": 0.9508
+   },
+   {
+    "question": "What were the FY2018 capital expenditures for ServiceNow and Parker Hannifin, and how did they compare?",
+    "noncommittal": 0,
+    "cosine": 0.9483
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 10.7
+ },
+ {
+  "id": "H60",
+  "question": "Compare Amazon and Chipotle's shareholders' equity at the end of 2020.",
+  "category": "retrieval",
+  "faithfulness": 1.0,
+  "statements": [
+   {
+    "statement": "Amazon shareholders equity at the end of fiscal year 2020 was $93.40 billion.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Amazon's shareholders equity for FY2020 was $93.40 billion."
+   },
+   {
+    "statement": "Amazon shareholders equity at the end of fiscal year 2020 was 93404000000 USD.",
+    "verdict": 1,
+    "reason": "The context states that Amazon's shareholders equity for FY2020 was equal to 93,404,000,000 USD."
+   },
+   {
+    "statement": "Chipotle Mexican Grill shareholders equity at the end of fiscal year 2020 was $2.02 billion.",
+    "verdict": 1,
+    "reason": "The context explicitly states that Chipotle Mexican Grill's shareholders equity for FY2020 was $2.02 billion."
+   },
+   {
+    "statement": "Chipotle Mexican Grill shareholders equity at the end of fiscal year 2020 was 2020135000 USD.",
+    "verdict": 1,
+    "reason": "The context states that Chipotle Mexican Grill's shareholders equity for FY2020 was equal to 2,020,135,000 USD, which matches the value provided."
+   }
+  ],
+  "answer_relevancy": 0.8614256507690911,
+  "generated": [
+   {
+    "question": "What was the FY2020 Shareholders' equity for Amazon and Chipotle Mexican Grill?",
+    "noncommittal": 0,
+    "cosine": 0.8614
+   },
+   {
+    "question": "What were the FY2020 shareholders' equity values for Amazon and Chipotle Mexican Grill?",
+    "noncommittal": 0,
+    "cosine": 0.8615
+   },
+   {
+    "question": "What were the FY2020 shareholders' equity values for Amazon and Chipotle Mexican Grill?",
+    "noncommittal": 0,
+    "cosine": 0.8615
+   }
+  ],
+  "evaluator": "gemini:gemini-2.5-flash",
+  "embeddings": "BAAI/bge-small-en-v1.5",
+  "seconds": 12.0
+ }
+]
