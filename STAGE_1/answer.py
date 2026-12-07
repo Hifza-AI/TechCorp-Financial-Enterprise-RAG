@@ -489,7 +489,8 @@ def call_groq(key, model, prompt, system=SYSTEM_PROMPT):
     try:
         with _groq_open(key, model, prompt, system, stream=False) as r:
             data = json.loads(r.read().decode("utf-8"))
-    except (http.client.HTTPException, ConnectionError, json.JSONDecodeError):
+    except (http.client.HTTPException, ConnectionError, json.JSONDecodeError, TimeoutError):
+        # TimeoutError: the connection opened but the reply stopped mid-way (slow network); retry like a busy model
         raise Busy("groq:" + model, 5)
     ch = (data.get("choices") or [{}])[0]
     text = re.sub(r"<think>.*?</think>", "", (ch.get("message") or {}).get("content") or "", flags=re.S).strip()
