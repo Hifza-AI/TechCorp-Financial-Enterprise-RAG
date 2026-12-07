@@ -611,6 +611,7 @@ class Retriever:
     INTENT_POOL = 5         # "intent": sahi hisse ke itne behtareen chunks ko extra vote
     HEAD_POOL = 8           # "heading": section ke pehle itne chunks (page ki tarteeb mein) ko vote
     HEAD_WEIGHT = 3         # "heading": wo vote itni dafa (dense + keyword dono cross-reference par ja sakte hain)
+    RERANK_POOL = 30        # RERANK=all|text: the cross-encoder re-scores this many candidates (reranker.py)
     TYPO_CUTOFF = 0.85      # "typo": kitna milta julta ho (difflib ratio)
     TYPO_MIN_DF = 20        # "typo": sirf un alfaaz se badlo jo kam az kam itne chunks mein hain
 
@@ -1269,6 +1270,10 @@ class Retriever:
             elif len(years) >= 2:
                 group_by = "year"
         want = top_k * 4 if (group_by or F["expand"]) else top_k
+        rmode = os.environ.get("RERANK", "off").strip().lower()
+        use_rerank = rmode == "all" or (rmode == "text" and not item_types)
+        if use_rerank:
+            want = max(want, self.RERANK_POOL)
 
         cands, seen, same_text = [], set(), {}
         for doc in sorted(rrf, key=lambda x: -rrf[x]):
@@ -1301,6 +1306,13 @@ class Retriever:
             cands.append(item)
             if len(cands) == want:
                 break
+
+        if use_rerank and len(cands) > 1:            # cross-encoder: question + chunk read together -> new order
+            from reranker import get_reranker
+            scores = get_reranker().score(query_t, [it["text"] for it in cands])
+            for it, sc in zip(cands, scores):
+                it["rerank_score"] = float(sc)
+            cands.sort(key=lambda it: -it["rerank_score"])
 
         if group_by:
             buckets = {}
