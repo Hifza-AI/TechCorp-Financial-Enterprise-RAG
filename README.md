@@ -160,6 +160,23 @@ The manual audit found two fiscal-year mapping bugs that no automatic test could
 
 **Why v5.** Real-user testing (150 questions written as a recruiter, examiner or supervisor would ask them) showed v3 replying only "not stated" to questions with a wrong premise ("Why did Costco report a net loss in 2024?"). v5 says what the filings show instead ("Costco did not report a net loss; net income was $7.37 billion [D1]"), names a cause only when a passage states it, and marks table units. On the dev set v5 scored 90/100 correct against 88/99 for v3 (LLM judge, with hand labels for the 23 answers the judge could not grade); on the held-out set the two are level.
 
+**External benchmark: FinanceBench.** FinanceBench (Islam et al., 2023) is a set of questions written by financial analysts about public-company filings. Its open sample has 150 questions; 44 of them are about 10-K filings of companies and years in this corpus (3M, Adobe, Amazon, AMD, Block, Boeing, Costco, Lockheed Martin, Microsoft, Netflix, Nike, PayPal, Walmart). They were run with the final setup and labelled by hand against the FinanceBench answers ([`STAGE_1/eval/FINANCEBENCH.md`](STAGE_1/eval/FINANCEBENCH.md)).
+
+| FinanceBench, 44 questions | First run | After two bug fixes |
+|---|---|---|
+| **Correct** | 17 (38.6%) | **21 (47.7%)** |
+| Partial | 2 | 3 |
+| Wrong or "not stated" | 25 | 20 |
+
+| By question type (after fixes) | Correct |
+|---|---|
+| A figure read from a statement (capex, total assets, net income) | 8/9 |
+| A change or simple ratio (year-on-year growth, working-capital ratio, asset turnover) | 6/6 |
+| A multi-step metric (DPO, inventory turnover, CAGR, a three-year average margin) | 0/7 |
+| An analyst's judgement ("Is the margin profile improving?", "What drove the change?") | 7/22 |
+
+The run found two bugs that the project's own test sets did not contain: two-digit fiscal years ("FY22") were not read as years, and long analyst questions that mention "you" and "year" got the coverage reply. Both are fixed (the 100-question retrieval test and the golden set are unchanged); the fixes turned four answers correct. The system answers questions whose figure or statement is in the filing; it does not chain several calculations, and most of its misses are a plain "not stated" rather than an invented figure (2 of 44 answers state something the sources do not). The questions are harder than the held-out set because many ask for an analyst's calculation or opinion. The FinanceBench paper reports that GPT-4-Turbo with a shared retrieval index answered 19% of all 150 questions correctly; the setups differ (single-company filtering here, a subset of 44), so the numbers are not directly comparable.
+
 **Development history (dev set, used for tuning).**
 
 | Measure (dev set, 95 of 100 questions) | Result |
