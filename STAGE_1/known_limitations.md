@@ -1,7 +1,7 @@
 # Known Limitations
 
 **Project:** TechCorp Financial Enterprise RAG: 500 SEC 10-K filings (50 companies × 10 fiscal years)
-**Last updated:** 29 Nov 2026
+**Last updated:** 7 Dec 2026
 
 **How to read this file**
 - **Impact:** *Data* = a value or label is wrong or missing · *Structure* = text is intact but sits under a wrong or split heading · *Cosmetic* = display only, no effect on answers.
@@ -156,8 +156,18 @@ Roper Technologies FY2016: (1) the Stockholders' Equity table was attached to th
 
 ## 6. Embeddings and retrieval
 
-**M1: Small embedding model** · Status: Deferred (comparison planned)
-BAAI/bge-small-en-v1.5 (384 dimensions) was chosen to fit a CPU-only laptop (8 GB RAM; a full build takes about 9–10 hours). Larger models score higher on public retrieval benchmarks (MTEB retrieval average: small 51.68, base 53.25, large 54.29). A bge-large build on a GPU (Google Colab) and a reranker are planned, to be compared against the current index on the same evaluation set.
+**M1: Small embedding model, no reranker** · Status: Deferred (bge-large); reranker tested and rejected
+BAAI/bge-small-en-v1.5 (384 dimensions) was chosen to fit a CPU-only laptop (8 GB RAM; a full build takes about 9–10 hours). Larger models score higher on public retrieval benchmarks (MTEB retrieval average: small 51.68, base 53.25, large 54.29). A bge-large build on a GPU (Google Colab) is still deferred.
+
+Reranker (7 Dec 2026): a MiniLM cross-encoder trained on MS MARCO (`reranker.py`, ONNX Runtime) reordered the top 30 candidates. Rule fixed before the run: keep it only if golden Hit@5 rises by 3 points or more.
+
+| Golden set, 48 in-scope | Hit@1 | Hit@5 | Hit@10 | Time (56 questions) |
+|---|---|---|---|---|
+| No reranker (v2.4.1) | 62.5% | **85.4%** | 93.8% | 7 s |
+| `RERANK=all` | 37.5% | 70.8% | 87.5% | 169 s |
+| `RERANK=text` (questions without a statement line item) | 45.8% | 68.8% | 87.5% | 113 s |
+
+Text questions fell from 100% to 50% Hit@5 and "latest" questions from 100% to 40%. The model was trained on short web passages, not 10-K tables, and reordering the candidates removed the retriever's own signals: asked for Dell's employee count, it ranked the 2021, 2022 and 2024 filings above the newest one. The reranker stays off (`RERANK` unset); the code is kept so the experiment can be repeated, for example with a finance-tuned model.
 
 **M2: Stage 2 (Apple-only) findings, kept as history** · Status: Superseded / Mitigated
 The first retriever, tested on Apple only (24 queries), reached Recall@3 ≈ 95% (21/22) but Precision@1 ≈ 54% (13/24). Issues found:
@@ -166,7 +176,7 @@ The first retriever, tested on Apple only (24 queries), reached Recall@3 ≈ 95%
 - "current stock price" returned balance-sheet data with a high score (0.755);
 - an out-of-scope Tesla question scored 0.657–0.668, inside the range of real Apple answers (dividend 0.670, executive officers 0.609), so a score threshold alone cannot reject out-of-scope questions.
 
-Lesson: with one company, semantic similarity alone works; with 50 companies, company and year filtering must happen before ranking. Since then the retriever has added company/year filters, statement routing for line items (`stmt`), recency handling and the company guard (R7), and the v2 evaluation below replaces these numbers. These exact Apple queries were not re-run. In Stage 2, tables sometimes over-ranked for conceptual questions; in v2 this was not a major issue (Hit@5: section 97.3%, natural 95.6%). Reranking remains deferred.
+Lesson: with one company, semantic similarity alone works; with 50 companies, company and year filtering must happen before ranking. Since then the retriever has added company/year filters, statement routing for line items (`stmt`), recency handling and the company guard (R7), and the v2 evaluation below replaces these numbers. These exact Apple queries were not re-run. In Stage 2, tables sometimes over-ranked for conceptual questions; in v2 this was not a major issue (Hit@5: section 97.3%, natural 95.6%). A reranker was tested in Dec 2026 and rejected (M1).
 
 ### Retrieval stage: retriever v2.2, evaluated 21 Oct 2026
 
@@ -244,7 +254,7 @@ Eval set v2 is generated from the chunks themselves, so its wording overlaps the
 - depreciation and amortization taken from either the income statement or the cash-flow statement;
 - a natural-topic answer matched through a risk-factor sentence (Block "repurchase the Notes" for a share-buyback question).
 
-The golden dev set is small (48 in-scope questions, so one question ≈ 2 percentage points), its answers come mostly from FY2016/FY2025-26 filings, and it was used to design v2.2 (see the caution above). Answer-key fixes are documented in git: v1.1 accepts other wordings of "200 countries and territories" (G28). A frozen test set and a RAGAS evaluation of the answer step are planned.
+The golden dev set is small (48 in-scope questions, so one question ≈ 2 percentage points), its answers come mostly from FY2016/FY2025-26 filings, and it was used to design v2.2 (see the caution above). Answer-key fixes are documented in git: v1.1 accepts other wordings of "200 countries and territories" (G28). A frozen 100-question test set and a hand-written held-out set followed (sections 6 and 9); RAGAS on the held-out answers is in section 9.
 
 **R9: Query-time rules are pattern-based**
 The clutter, statement and unknown-company rules are regular expressions designed on these 500 filings (2,176 of 240,919 vectors flagged as tables of contents or exhibit lists, 6,196 as primary-statement windows; flagged chunks reviewed on a 75-file sample). v2.2 adds more hand-made lists: 24 synonym rules, a small suffix stemmer, about 130 non-indexed company names, and fuzzy-name thresholds (similarity 0.85, or 0.80 for words that never occur in the corpus). Unusual layouts, new companies or new user vocabulary may need rule updates. Every rule can be switched off in `FEATURES` and measured with both ablation scripts.
@@ -358,7 +368,7 @@ Chevron FY2019 revenue has no value (absent from both the PDF curated layer and 
 
 **Setup.** Retriever top 5 (8 for comparisons) plus, for number questions, one structured source [D1]; GPT-OSS-120B on Groq (free tier) with Gemini and other Groq models as fallback; grounded prompt with citations; refusal when retrieval finds no matching company or year.
 
-**Final result: held-out set (29 Nov).** 60 questions written by hand from random 10-K pages (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12), run once with the final setup (prompt v3, SQL source on) and labelled by hand.
+**Held-out set, first run (29 Nov, prompt v3).** 60 questions written by hand from random 10-K pages (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12), run once with the final setup (prompt v3, SQL source on) and labelled by hand.
 
 | Held-out set: 60 questions written by hand, never used for tuning | Result |
 |---|---|
@@ -371,6 +381,16 @@ Chevron FY2019 revenue has no value (absent from both the PDF curated layer and 
 | Judge–human agreement | 48/52 = 92.3% (Cohen's κ 0.47) |
 
 Misses: H14 and H24 wrong; H05, H20 and H34 partial. H14, H20, H24 and H34 come from retrieval or chunking (A7, A8, A9); H05 from generation. Only H34 contains an unsupported claim. Labels are by one annotator (the system's author), who accepted wording differences when the meaning matched the gold answer; a second annotator on a sample is planned.
+
+**Confirmation run with prompt v5 and RAGAS (6–7 Dec).** The same 60 questions were run with the final prompt v5 and labelled by hand, then scored with RAGAS (`eval_ragas.py`, ragas 0.4.4; evaluator Gemini 2.5 Flash, a different company's model than the answer model; local bge-small embeddings for relevancy; H24 left out, no sources).
+
+| Held-out, prompt v5 | Result |
+|---|---|
+| **Correct, human labels (after the RAGAS review)** | **53/60 = 88.3%** (95% CI 77.8–94.2); partial 3 (H05, H15, H38), wrong 4 (H14, H20, H24, H59) |
+| **RAGAS faithfulness** (mean per answer) | **97.9%**; 238 of 245 statements supported; 55/59 answers fully supported |
+| **RAGAS answer relevancy** | **88.1%** (English 90.1%, Roman Urdu 82.1% after translation by the evaluator) |
+
+RAGAS flagged 4 answers and all 4 were real errors on review: H59 (FY2017 Parker Hannifin capex given as FY2018, I12), H15 (VMware's $11.5 billion total payout stated as the amount Dell received; Dell received $9.3 billion), H38 (the impairment's cause in the wrong order) and H07 ("day-to-day" added to "certain oversight responsibilities"). H15 and H38 had been labelled correct by hand and were relabelled partial, so the v5 figure fell from 55/60 to 53/60; the v3 labels were not reviewed this way. H14 and H20 get relevancy 0 because the answer is "not stated" (both labelled wrong). Relevancy is a cosine similarity between the question and questions generated from the answer, so correct answers average 0.91, not 1.0; the 95% target in the proposal is met for faithfulness and not for relevancy. Gemini's free tier returned rate-limit and 503 errors during the run; the script waits and resumes, and RAGAS's default 1,024 output tokens were raised to 8,192 after a long answer's statement list was cut off (H36).
 
 **Dev evaluation (100 questions, used for tuning; 95 run).**
 
@@ -387,7 +407,7 @@ The judge was calibrated blind (its verdicts hidden from the reviewer). It is st
 **SQL source on vs off (27 Nov).** Same model, judge and prompt (v3) on the 99 dev questions that ran in both: correct 87 → 88, faithfulness 94 → 95; of the 12 questions that receive [D1], 10 → 11 correct (T84 fixed); none got worse. The SQL source is on by default.
 
 **A1: Small unsupported additions** · Impact: Data · Status: Open
-Examples: "damage reputation" added to a security-risk answer (T81), "partners could become competitors" (T29), "supply chain disruption" (T25), "licensed stores contribute the remainder" (T87). Held-out human faithfulness is 59/60, so these are rare.
+Examples: "damage reputation" added to a security-risk answer (T81), "partners could become competitors" (T29), "supply chain disruption" (T25), "licensed stores contribute the remainder" (T87), "day-to-day" oversight (H07). Larger slips found by RAGAS: a total amount attributed to the wrong party (H15) and a cause stated in the wrong order (H38). Held-out faithfulness is 59/60 by hand (v3) and 97.9% by RAGAS (v5), so these are rare.
 
 **Prompt v4 (rejected, 27 Nov).** v4 added rules against unstated effects and scope changes. On the same 99 dev questions: correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse (T11, T23, T59 to partial, T77 to wrong), all descriptive answers that became incomplete. The rule fixed before the run (adopt v4 only if faithfulness improves and correctness does not drop) was not met, so v3 stays the default; v4 remains selectable with `PROMPT_VERSION=4`.
 
