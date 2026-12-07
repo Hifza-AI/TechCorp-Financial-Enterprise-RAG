@@ -1,0 +1,5 @@
+# Evaluation only (STAGE_1/eval_ragas.py). Not needed to run the app, and not installed in Docker.
+#   python -m pip install -r requirements-eval.txt
+# The RAGAS version is pinned because eval_ragas.py uses its prompt classes directly.
+ragas==0.4.4
+sentence-transformers
