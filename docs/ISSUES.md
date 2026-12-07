@@ -13,7 +13,6 @@ One list of what is known to be wrong or missing, so nothing found in testing is
 | I9 | **No live link yet.** Hugging Face free Spaces no longer run Docker; Azure for Students needs a university email. | Deployment | Azure for Students once the email is available; the app now fits 1 GB (779 MB with ONNX). | University email |
 | I10 | **Code comments and messages partly in Roman Urdu.** | Self-review | Translate to English before applications. | — |
 | I11 | **v5 can be too cautious on a part-answer.** Graco 2020 working capital: the amount was not retrieved and v5 replied only "not stated", although the passage gave the reason (v3 gave the reason). | Held-out H20 (v5 run) | Answer the parts the sources cover and name the missing part; a prompt change, so it needs the dev and held-out runs again. | Dev and held-out rerun |
-| I12 | **A comparison can take the wrong year from [D1].** Parker Hannifin FY2017 capital expenditure ($203.7M) was given as FY2018 ($247.7M), which reversed the comparison. | Held-out H59 (v5 run) | Check each [D1]-cited figure against the [D1] value for the year it is stated for, and correct it in code like the unit check. | Unit tests, held-out H59 |
 | I14 | **Multi-step analyst metrics are not computed** (DPO, inventory turnover, CAGR, multi-year average margins): 0 of 7 FinanceBench questions. The answer says "not stated". | FinanceBench | A calculator tool the model can call with [D1] figures (an agent step). | New feature, FinanceBench rerun |
 | I15 | **Formulas the model writes itself come out as LaTeX** (`\frac{...}{...}`), which the web app shows as raw text. Ratios computed in [D1] are plain text; ratios outside that list are not. | FinanceBench F20 | Turn `\frac{a}{b}` into `a ÷ b` in the answer clean-up. | Unit test |
 | I16 | **"Explain why" keeps [D1] out of ratio questions**, so a margin that could be computed is answered "not stated" (Adobe FY2022 operating margin). A question about a forecast "for FY2023" retrieves the FY2023 filing (actuals) instead of FY2022 (the forecast). | FinanceBench F08, F25 | Let ratio words override the descriptive check; map "forecast for year N" to the year N-1 filing. | SQL dev set, FinanceBench rerun |
@@ -24,6 +23,7 @@ One list of what is known to be wrong or missing, so nothing found in testing is
 
 | Issue | Closed by |
 |---|---|
+| I12 A comparison took the wrong year from [D1] (held-out H59: Parker Hannifin FY2017 capex given as FY2018, which reversed the comparison) | fix(answer): correct D1 figures given for the wrong fiscal year |
 | I1 Units from PDF tables lost (Ametek "$717,259"; Netflix "$45,183,036 million") | feat(answer): prompt v5 unit line; fix(answer): decide unit slips against the D1 values |
 | I2 Wrong-premise questions answered only "Not stated" | feat(answer): prompt v5; feat(sql): send D1 for loss premises (now the default prompt) |
 | I3 "Why" answers overstating a cause | feat(answer): prompt v5 rule 12 (now the default prompt) |
