@@ -902,6 +902,9 @@ COVER_ASK = re.compile(r"\b(?:do|does) (?:you|u|this system|the system) (?:have|
                        r"\b(?:do|does) (?:you|u) cover\b", re.I)
 
 
+COVER_MAX_LEN = 120
+
+
 def not_covered(name):
     """Answer for a company that is not in the index, e.g. Tesla."""
     return (f"{NOT_STATED} {name.strip().title()} is not one of the 50 companies covered, so there is no filing "
@@ -910,6 +913,11 @@ def not_covered(name):
 
 def about_data(retriever, question):
     """Coverage question -> answer from the index itself (no model); None for ordinary questions."""
+    # A coverage question is short and names no metric. Long analyst questions ("Assume that you are an analyst ...
+    # what is the year end FY2018 net PPNE", "Base your judgments on ...") matched "what ... year" plus "you/your"
+    # and got the catalogue instead of an answer (FinanceBench F02, F36, F37).
+    if len(question) > COVER_MAX_LEN or (detect_metrics and detect_metrics(question)):
+        return None
     if not ((ABOUT_DATA.search(question) and (ABOUT_YOU.search(question) or SHORT_COUNT.search(question)))
             or COVER_ASK.search(question)):
         return None
