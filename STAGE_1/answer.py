@@ -35,9 +35,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 try:
-    from financials_db import FinancialData, detect_metrics   # SQL serving layer (number wale sawal)
+    from financials_db import FinancialData, detect_metrics, METRIC_LABELS   # SQL serving layer (number wale sawal)
 except Exception:                               # noqa: BLE001  -- na ho to RAG akela chalta hai
     FinancialData = detect_metrics = None
+    METRIC_LABELS = {}
 sys.path.insert(0, str(HERE))
 
 DEFAULT_MODEL = "gemini-2.5-flash"
@@ -605,7 +606,7 @@ def clean_answer(text, sources=None):
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
-    return fix_units(text, known_values(sources or []))
+    return fix_d1_years(fix_units(text, known_values(sources or [])), sources or [])
 
 
 # Unit slips (docs/ISSUES.md I1): a table in thousands read as millions, e.g. "$45,183,036 million" for Netflix's
@@ -665,6 +666,84 @@ def fix_units(text, known):
                 return _usd(k)
         return m.group(0)
     return re.sub(_FIG, single, text, flags=re.I)
+
+
+# Year slips (docs/ISSUES.md I12): a figure stated for one fiscal year that is D1's value for another year of the same
+# company and metric. Held-out H59 gave Parker Hannifin's FY2017 capital expenditure ($203.75M) as FY2018 ($247.67M),
+# which reversed a comparison. Only a line that names one D1 company and one year is checked, and a line that speaks
+# of another period ("up from", "prior year", "compared with") is left alone, because there the older figure is right.
+_YEAR = re.compile(r"\b(?:FY\s?|fiscal(?:\s+year)?\s+)?((?:19|20)\d\d)\b", re.I)
+_OTHER_PERIOD = re.compile(r"\b(?:prior|previous|preceding|earlier|ago|last year|year before|compared|versus|vs\.?|"
+                           r"from|since|change[sd]?|grew|growth|increase[sd]?|decrease[sd]?|rose|fell|declined?|up|down)\b",
+                           re.I)
+D1_FIXED = "_Checked against [{tag}]: a figure given for the wrong fiscal year was corrected._"
+
+
+def _d1_rows(sources):
+    return [(s["tag"], r) for s in sources for r in (s.get("rows") or [])
+            if r.get("value") is not None and r.get("metric") != "eps_diluted" and r.get("company")
+            and r.get("fiscal_year")]
+
+
+def _named(company, low):
+    name = company.lower()
+    first = re.split(r"[\s\-]", name)[0]
+    return any(re.search(r"\b" + re.escape(n) + r"\b", low) for n in {name} | ({first} if len(first) >= 4 else set()))
+
+
+def year_slips(text, sources):
+    """-> [(line, figure text, company, metric, stated year, right value)] for figures that belong to another year."""
+    rows = [r for _, r in _d1_rows(sources)]
+    comps = sorted({r["company"] for r in rows})
+    out = []
+    for line in text.split("\n"):
+        low = line.lower()
+        named = [c for c in comps if _named(c, low)]
+        years = {int(y) for y in _YEAR.findall(line)}
+        if len(named) != 1 or len(years) != 1 or _OTHER_PERIOD.search(line):
+            continue
+        comp, year = named[0], years.pop()
+        own = [r for r in rows if r["company"] == comp]
+        for m in re.finditer(_FIG, line, re.I):
+            v = _num(m.group(1), m.group(2))
+            if any(r["fiscal_year"] == year and _near(v, [r["value"]]) for r in own):
+                continue
+            other = next((r for r in own if r["fiscal_year"] != year and _near(v, [r["value"]])), None)
+            right = other and next((r for r in own if r["metric"] == other["metric"] and r["fiscal_year"] == year), None)
+            if right:
+                out.append((line, m.group(0), comp, right["metric"], year, right["value"]))
+    return out
+
+
+def d1_comparison(sources, slips):
+    """The comparison rebuilt from D1 for the slipped years: each company's value and D1's computed difference."""
+    tag, _ = _d1_rows(sources)[0]
+    d1 = next(s for s in sources if s["tag"] == tag)
+    rows = [r for _, r in _d1_rows(sources)]
+    lines = []
+    for year in sorted({s[4] for s in slips}):
+        for metric in dict.fromkeys(s[3] for s in slips if s[4] == year):
+            label = METRIC_LABELS.get(metric, metric.replace("_", " ").capitalize())
+            for r in sorted((r for r in rows if r["metric"] == metric and r["fiscal_year"] == year),
+                            key=lambda r: -r["value"]):
+                lines.append(f"**{r['company']}** - FY{year} {label}: {_usd(r['value'])} [{tag}]")
+            diff = re.search(rf"^Difference FY{year} {re.escape(label)}: (.+)$", d1["text"], re.M)
+            if diff:
+                lines.append(f"{diff.group(1)} in FY{year} [{tag}].")
+    return "\n\n".join(lines + [D1_FIXED.format(tag=tag)])
+
+
+def fix_d1_years(text, sources):
+    slips = year_slips(text, sources)
+    if not slips:
+        return text
+    if len({r["company"] for _, r in _d1_rows(sources)}) >= 2:
+        # A comparison built on a wrong-year figure is wrong as a whole (H59: "lower" instead of "higher"), so the
+        # answer is rebuilt from D1, whose values and differences are computed in Python.
+        return d1_comparison(sources, slips)
+    for line, fig, *_, right in slips:
+        text = text.replace(line, line.replace(fig, _usd(right)), 1)
+    return text + "\n\n" + D1_FIXED.format(tag=_d1_rows(sources)[0][0])
 
 
 def cited_sources(answer, sources):
@@ -828,7 +907,8 @@ ACROSS = re.compile(r"\b(?:which compan(?:y|ies)|kaun ?si company|kaunsi company
 ABOUT_TEXT = ("I answer questions about the annual reports (Form 10-K) of 50 US public companies, fiscal 2016-2026. "
               "Answers come from the filings themselves: every claim cites a passage or a figure checked against the "
               "SEC's XBRL data, and the cited page opens next to the answer. On a held-out test set of questions written "
-              "before the run, 91.7% of answers were correct and 98.3% made no claim beyond their sources. Built as a "
+              "before the run, 88.3% of answers were correct, and RAGAS rated their faithfulness to the sources at "
+              "97.9%. Built as a "
               "final year project (BS IT, Emerson University Multan). Try: "
               "\"What was Apple's revenue in 2024?\" or \"Compare Nike and Costco net income in 2024.\"")
 
