@@ -8,9 +8,9 @@ A local, verifiable Retrieval-Augmented Generation (RAG) knowledge base over **5
 
 *Ask in English or Roman Urdu. Every claim carries a source tag; clicking it opens the real 10-K page with the cited figures and sentences highlighted.*
 
-| Held-out accuracy (60 unseen questions, human labels) | Faithfulness | Financial facts | PDF figures vs SEC XBRL | Tests |
+| Held-out accuracy (60 unseen questions, human labels) | Faithfulness (RAGAS, held-out) | Financial facts | PDF figures vs SEC XBRL | Tests |
 |---|---|---|---|---|
-| **91.7%** | **98.3%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 160+ offline, CI on every push |
+| **88.3%** | **97.9%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 160+ offline, CI on every push |
 
 -----
 
@@ -32,7 +32,7 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 8 | Embeddings + FAISS index | ✅ Complete | `build_embeddings.py` |
 | 9 | Hybrid retriever + evaluation suite | ✅ Complete, frozen (v2.4.1) | `retriever.py`, `eval_golden.py`, `ask.py` |
 | 10 | SQL track: PDF facts, SEC XBRL, validation, serving layer, routing | ✅ Complete | `facts_db.py`, `metrics_db.py`, `xbrl_db.py`, `validate_xbrl.py`, `financials_db.py`, `eval_sql.py`, `spotcheck.py` |
-| 11 | Answer layer: Groq / Gemini model chain, citations, "not stated" guard, SQL source | ✅ Complete | `answer.py`, `eval_answers.py`, `judge_calibration.py`, `compare_runs.py` |
+| 11 | Answer layer: Groq / Gemini model chain, citations, "not stated" guard, SQL source | ✅ Complete | `answer.py`, `eval_answers.py`, `eval_ragas.py` (RAGAS), `judge_calibration.py`, `compare_runs.py` |
 | 12 | HTTP API: `/health`, `/ask`, `/page`, `/trend`, `/coverage`, one JSON log line per request | ✅ Complete | `api.py` |
 | 13 | Automated tests (160+, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
 | 14 | Web app: answers with clickable citations, PDF page viewer with highlights, company comparison, trend charts | ✅ Complete | `web/`, `pages.py`, `sec_links.py` (Streamlit prototype: `app.py`) |
@@ -114,6 +114,8 @@ Every rule in the pipeline was added after a confirmed failure on a real filing;
 
 Everything runs locally. No API calls, no data leaves the machine.
 
+**A cross-encoder reranker was tested and is off.** A MiniLM cross-encoder (MS MARCO), run on the top 30 candidates, lowered golden-set Hit@5 from 85.4% to 70.8% (68.8% when applied to text questions only) and added about 3 seconds per question. It was trained on short web passages, and reordering the candidates undid the retriever's own ranking signals (newest filing, statement routing). The code stays in `reranker.py` behind `RERANK=all|text`, default off; the decision rule (keep it only for +3 points) was fixed before the run.
+
 ## Evaluation
 
 A 100-question test set (`STAGE_1/test_questions.csv`) was written and **frozen in git before** the retriever was run on it. Each question carries the expected answer and page; checking is automatic.
@@ -143,20 +145,35 @@ The manual audit found two fiscal-year mapping bugs that no automatic test could
 
 ### Answer layer (LLM)
 
-**Final result (held-out set).** Questions were written by hand from randomly chosen 10-K pages before the first run (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12). Every answer was labelled by hand against the gold answer. The set was run twice: once with prompt v3 (29 Nov) and once, as a confirmation, with the final prompt v5 (6 Dec). The choice of v5 was made on the dev set; the held-out run only checked that v5 does not lower accuracy.
+**Final result (held-out set).** Questions were written by hand from randomly chosen 10-K pages before the first run (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12). Every answer was labelled by hand against the gold answer. The set was run twice: once with prompt v3 (29 Nov) and once, as a confirmation, with the final prompt v5 (6 Dec). The choice of v5 was made on the dev set; the held-out run only checked that v5 does not lower accuracy. The v5 labels were then reviewed against the RAGAS results (below), which moved two answers from correct to partial.
 
 | Held-out set: 60 questions written by hand, never used for tuning | Prompt v3 | **Prompt v5 (default)** |
 |---|---|---|
-| **Correct, human labels** | 55/60 = 91.7% | **55/60 = 91.7%** (95% CI 81.9–96.4) |
-| Partial / wrong | 3 / 2 | 1 / 4 |
+| **Correct, human labels** | 55/60 = 91.7% | **53/60 = 88.3%** (95% CI 77.8–94.2) |
+| Partial / wrong | 3 / 2 | 3 / 4 |
 | Number questions | 19/21 | 19/21 |
-| Text questions | 26/29 | 27/29 |
+| Text questions | 26/29 | 25/29 |
 | Two-company comparisons | 10/10 | 9/10 |
-| Easy / medium / hard | 16/17 · 27/31 · 12/12 | 17/17 · 26/31 · 12/12 |
-| Faithfulness (no unsupported claim), human labels | **59/60 = 98.3%** | not relabelled |
+| Easy / medium / hard | 16/17 · 27/31 · 12/12 | 17/17 · 26/31 · 10/12 |
+| Faithfulness (no unsupported claim), human labels | **59/60 = 98.3%** | — |
+| **Faithfulness, RAGAS** | — | **97.9%** (238 of 245 statements supported; 55/59 answers fully) |
+| **Answer relevancy, RAGAS** | — | **88.1%** |
 | Judge–human agreement | 48/52 = 92.3% (Cohen's κ 0.47) | — |
 
-56 of the 60 v5 answers have the same outcome as v3. v5 answered one text question better (H34) and two worse: it replied "not stated" where v3 had given the reason (H20), and in one comparison it took Parker Hannifin's FY2017 capital expenditure for FY2018 (H59, a generation error; the correct figure was in [D1]). Most misses in both runs come from retrieval or chunking (the right page was not retrieved, a fiscal-year label, a table or list cut across chunks); see A7–A9 in the limitations and [`docs/ISSUES.md`](docs/ISSUES.md). Labels are by one annotator, the system's author, who accepted wording differences from the gold answer when the meaning was the same. Faithfulness was labelled for the v3 run only.
+56 of the 60 v5 answers have the same outcome as v3. v5 answered one text question better (H34) and two worse: it replied "not stated" where v3 had given the reason (H20), and in one comparison it took Parker Hannifin's FY2017 capital expenditure for FY2018 (H59, a generation error; the correct figure was in [D1]). Most misses in both runs come from retrieval or chunking (the right page was not retrieved, a fiscal-year label, a table or list cut across chunks); see A7–A9 in the limitations and [`docs/ISSUES.md`](docs/ISSUES.md). Labels are by one annotator, the system's author, who accepted wording differences from the gold answer when the meaning was the same. The v3 labels were not reviewed against RAGAS, so the two columns were labelled with different amounts of checking.
+
+**RAGAS (held-out, v5 answers).** [RAGAS](https://docs.ragas.io) was run on the saved v5 answers with the two metrics named in the project proposal (`eval_ragas.py`, ragas 0.4.4). The evaluator is Gemini 2.5 Flash, a model from a different company than the one that wrote the answers, so it does not grade its own work; Answer Relevancy uses the retriever's local bge-small embeddings. H24 is left out because the retriever returned no sources.
+
+| RAGAS, 59 answers | Score | Target in the proposal |
+|---|---|---|
+| **Faithfulness** (per answer: share of its statements supported by the sources; mean of 59) | **97.9%** | 95% |
+| **Answer relevancy** | **88.1%** (English 90.1%, Roman Urdu 82.1%) | 95% |
+
+- **Faithfulness meets the target.** RAGAS found 7 unsupported statements in 4 answers, and on review all 4 were real: H59 (a FY2017 figure given as FY2018, already labelled wrong), H15 (a $11.5 billion total paid by VMware stated as the amount Dell received), H38 (the cause of an impairment given in the wrong order) and H07 (one word, "day-to-day", added). H15 and H38 had been labelled correct by hand and are now partial: the automated check found two errors the human review had missed.
+- **Answer relevancy is below the target.** The score is the cosine similarity between the question and questions that RAGAS writes back from the answer, so a complete answer in other words still scores below 1: the 53 answers labelled correct average 0.91 (range 0.77–1.00). H14 and H20 score 0 because they answer "not stated"; both are labelled wrong by hand. Without them the mean is 91.2%. The 15 Roman Urdu questions are translated to English by the evaluator before this step (the translations are saved in the results file), because the embedding model is English-only.
+- **All four answers labelled wrong by hand are flagged by RAGAS** (H14 and H20: relevancy 0; H24: no sources; H59: faithfulness 0.25), without RAGAS seeing the labels.
+
+Results with every statement, verdict and generated question: `STAGE_1/eval/ragas_held_out_v5.json`. RAGAS's default embeddings are OpenAI's; with bge-small the relevancy numbers are not directly comparable to other published RAGAS scores.
 
 **Why v5.** Real-user testing (150 questions written as a recruiter, examiner or supervisor would ask them) showed v3 replying only "not stated" to questions with a wrong premise ("Why did Costco report a net loss in 2024?"). v5 says what the filings show instead ("Costco did not report a net loss; net income was $7.37 billion [D1]"), names a cause only when a passage states it, and marks table units. On the dev set v5 scored 90/100 correct against 88/99 for v3 (LLM judge, with hand labels for the 23 answers the judge could not grade); on the held-out set the two are level.
 
@@ -226,6 +243,11 @@ python -m uvicorn api:app --app-dir STAGE_1 --port 8000
 # 6. Run the tests (offline: no API keys, vector store or database needed)
 python -m pip install -r requirements-test.txt
 python -m pytest
+
+# 7. RAGAS on saved answers (evaluation only; resumes after rate limits)
+python -m pip install -r requirements-eval.txt
+#   PowerShell: $env:RAGAS_LLM="gemini:gemini-2.5-flash"
+RAGAS_LLM=gemini:gemini-2.5-flash python STAGE_1/eval_ragas.py --limit 20
 ```
 
 API keys go in a `.env` file at the repo root (`GROQ_API_KEY`, `GEMINI_API_KEY`), which is git-ignored.
@@ -293,6 +315,8 @@ STAGE_1/
 ├── facts_db.py … financials_db.py   SQL track (facts, SEC XBRL, validation, serving layer)
 ├── answer.py                   answer layer (model chain, prompt, citations, cache)
 ├── eval_answers.py             answer evaluation with LLM judge
+├── eval_ragas.py               RAGAS faithfulness and answer relevancy on saved answers
+├── reranker.py                 optional cross-encoder reranker (tested, off by default)
 ├── api.py                      FastAPI service (answers, page images, trends, coverage)
 ├── pages.py                    renders a 10-K page with the cited text highlighted
 ├── sec_links.py                links to the filing and its SEC statement pages
@@ -302,6 +326,7 @@ STAGE_1/
 tests/                          offline unit and API tests (pytest)
 .github/workflows/tests.yml     CI: runs the tests on every push
 requirements.txt                pinned runtime dependencies
+requirements-eval.txt           RAGAS (evaluation only, not in Docker)
 ```
 
 ## Scope note
