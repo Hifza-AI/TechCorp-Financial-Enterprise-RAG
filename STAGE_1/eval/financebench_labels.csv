@@ -1,0 +1,45 @@
+id,human_verdict,human_unsupported,note
+F01,correct,0,"capex $1,577M = gold $1577"
+F02,wrong,0,net PP&E not found (gold $8.70B); first run gave the coverage reply
+F03,wrong,0,says not stated; gold: not capital-intensive (ratios)
+F04,wrong,1,"names COVID as the driver; gold: lower gross margin, one-off charges"
+F05,wrong,0,not stated; gold: Consumer segment -0.9% organic
+F06,correct,0,+65.4% (D1)
+F07,correct,0,0.83
+F08,wrong,0,D1 not sent because of 'explain why'; margin was computable
+F09,wrong,0,not stated; FCF conversion needs a calculation
+F10,wrong,0,not stated; DPO needs a multi-step calculation
+F11,correct,0,+30.8% (D1)
+F12,correct,0,"$11,588M"
+F13,wrong,0,not stated; quick ratio needs a calculation
+F14,correct,0,Data Center (+63.6%); after the FY22 fix (first run: not stated)
+F15,correct,0,16% of net revenue; after the FY22 fix (first run gave the 18% receivables figure)
+F16,partial,0,margin 22.2% -> 5.4% correct; reason (Xilinx amortization) not given
+F17,correct,0,product families listed
+F18,wrong,1,says all segments grew (Client fell); gives receivables/inventory as the cause
+F19,correct,0,"operating activities $3,565M; after the FY22 fix (first run: not stated)"
+F20,correct,0,1.73
+F21,correct,0,+101.5% (D1)
+F22,correct,0,$381.6M = gold $382
+F23,correct,0,"$12,645M"
+F24,correct,0,"yes, airline industry is cyclical"
+F25,partial,0,787 rate increase given; 737 and 777X not
+F26,wrong,0,"not stated; gold: Commercial Airplanes, Defense, Services shares"
+F27,wrong,0,not stated; gold: 0.62% vs -14.76%
+F28,wrong,0,says no improvement shown; gold: margin 4.8% → 5.3% (needs revenue minus cost of sales)
+F29,partial,0,737 MAX matters given; Lion Air / Ethiopian crash lawsuits not named
+F30,correct,0,US government ~40% of revenue
+F31,correct,0,"$59,268M"
+F32,correct,0,1.33
+F33,correct,0,"$5,818M"
+F34,wrong,0,not stated; CAGR needs a calculation
+F35,wrong,0,"FY2023 debt not found, no comparison"
+F36,correct,0,"$5,466M; after the coverage fix (first run: coverage reply)"
+F37,wrong,0,not stated; 3-year average needs a calculation (first run: coverage reply)
+F38,correct,0,"$16,525M"
+F39,wrong,0,not stated; inventory turnover needs a calculation
+F40,correct,0,operating activities
+F41,wrong,0,not stated; gold: positive working capital $1.6B
+F42,wrong,0,not stated; DPO needs a calculation
+F43,wrong,0,not stated; margin change needs a calculation
+F44,wrong,0,not stated; 3-year EBITDA margin needs a calculation
