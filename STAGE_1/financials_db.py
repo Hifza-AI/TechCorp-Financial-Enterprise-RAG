@@ -33,12 +33,31 @@ from pathlib import Path
 
 from validate_xbrl import CONCEPTS, INSTANT, accession_map, d, fy_of, load_offsets, matches, pick_accn, xbrl_values
 
+# Lines served from SEC XBRL only (the PDF curated layer has the 12 metrics above). They are not detected in
+# questions on their own; they feed the calculations in RATIOS (liquidity, turnover, days, EBITDA), so a
+# descriptive question about inventory or payables does not get structured data.
+SEC_ONLY_CONCEPTS = {
+    "cost_of_revenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"],
+    "inventory": ["InventoryNet"],
+    "receivables": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"],
+    "payables": ["AccountsPayableCurrent", "AccountsPayableTradeCurrent"],
+    "current_assets": ["AssetsCurrent"],
+    "current_liabilities": ["LiabilitiesCurrent"],
+    "depreciation": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization",
+                     "DepreciationAmortizationAndAccretionNet", "Depreciation"],
+}
+ALL_CONCEPTS = {**CONCEPTS, **SEC_ONLY_CONCEPTS}
+ALL_INSTANT = set(INSTANT) | {"inventory", "receivables", "payables", "current_assets", "current_liabilities"}
+
 METRIC_LABELS = {
     "revenue": "Revenue", "gross_profit": "Gross profit", "operating_income": "Operating income",
     "net_income": "Net income", "eps_diluted": "Diluted EPS", "rnd": "Research and development expense",
     "total_assets": "Total assets", "total_liabilities": "Total liabilities", "equity": "Shareholders' equity",
     "cash": "Cash and cash equivalents", "operating_cash_flow": "Net cash from operating activities",
     "capex": "Capital expenditures",
+    "cost_of_revenue": "Cost of revenue", "inventory": "Inventory", "receivables": "Accounts receivable",
+    "payables": "Accounts payable", "current_assets": "Total current assets",
+    "current_liabilities": "Total current liabilities", "depreciation": "Depreciation and amortization",
 }
 ALIASES = {
     "sales": "revenue", "revenues": "revenue", "net sales": "revenue", "total revenue": "revenue",
@@ -82,7 +101,7 @@ def sec_fallback(con, comp, fy, metric, off=0):
     """Jab validation ko is saal ki filing ka number na mile: SEC ke KISI bhi 10-K mein is fiscal year ka number
     (aksar agle saal ki filing ka "pichla saal" column). -> (concept, value, accn) ya None.
     Saal ka qaida validate_xbrl.pick_accn jaisa: period ka saal = fy + off (company ka apna qaida)."""
-    cs = CONCEPTS[metric]
+    cs = ALL_CONCEPTS[metric]
     unit = "USD/shares" if metric == "eps_diluted" else "USD"
     rows = con.execute(
         f"SELECT concept, value, start, end, filed, accn FROM xbrl_facts WHERE company=? AND unit=? "
@@ -93,7 +112,7 @@ def sec_fallback(con, comp, fy, metric, off=0):
         e = d(e)
         if not e or fy_of(e) != fy + off:
             continue
-        if metric in INSTANT:
+        if metric in ALL_INSTANT:
             if start:
                 continue
         else:
@@ -118,7 +137,7 @@ def prior_in_filing(con, comp, accn, concept, metric, end=None):
         e = d(e)
         if not e:
             continue
-        if metric in INSTANT:
+        if metric in ALL_INSTANT:
             if start:
                 continue
         else:
@@ -382,14 +401,20 @@ def detect_metrics(question):
 # Saalon ki range: "2019-2022", "2019 through 2022", "from 2019 until 2022", ya "har saal / each year ... 2019 to 2022"
 # -> beech ke saal bhi.  "change from 2019 to 2022" / "2019 vs 2022" -> sirf dono kinare.
 RANGE = re.compile(r"((?:19|20)\d{2})\s*(?:-|–|—|through|thru|until|till)\s*(?:fy\s*)?((?:19|20)\d{2})", re.I)
-SPAN = re.compile(r"((?:19|20)\d{2})\s*(?:to|and)\s*(?:fy\s*)?((?:19|20)\d{2})", re.I)
+SPAN = re.compile(r"((?:19|20)\d{2})\s*(?:to|and|se)\s*(?:fy\s*)?(?:fiscal\s*)?((?:19|20)\d{2})", re.I)
 EVERY = re.compile(r"\b(?:each|every|per|any) year\b|\bin which years?\b|\bannual(?:ly)?\b|\byearly\b|\byear by year\b|\bhar saal\b|"
                    r"\bsaal ba saal\b|\blist\b|\bbreakdown\b", re.I)
 
 
+# "average revenue over 2022 to 2024" needs the middle year; "CAGR from 2019 to 2023" needs only the two ends.
+AVERAGE = re.compile(r"\b(?:average|avg|mean|ausat)\b", re.I)
+CAGR = re.compile(r"\bcagr\b|\bcompound(?:ed)? annual growth\b|\bannual(?:ized)? growth rate\b|"
+                  r"\bsaalana\b.*\bgrowth\b|\bgrowth\b.*\bsaalana\b", re.I)
+
+
 def question_years(question, years):
     years = set(years or ())
-    for rx, ok in ((RANGE, True), (SPAN, bool(EVERY.search(question)))):
+    for rx, ok in ((RANGE, True), (SPAN, bool(EVERY.search(question) or AVERAGE.search(question)))):
         if not ok:
             continue
         for a, b in rx.findall(question):
@@ -412,9 +437,10 @@ RATIOS = [
     (re.compile(r"\boperating margin\b", re.I),
      ["operating_income", "revenue"], "Operating margin (operating income / revenue)", "pct"),
     # Many 10-Ks (Microsoft, Intel, Roper) report "gross margin" as a dollar amount, so revenue is added
-    # only when the question asks for it as a percentage.
+    # only when the question asks for it as a percentage. Without a gross profit line (Caterpillar), revenue
+    # minus cost of revenue is used.
     (re.compile(r"\bgross margin\b.*(?:%|percent|ratio)|(?:%|percent|ratio).*\bgross margin\b", re.I),
-     ["gross_profit", "revenue"], "Gross margin (gross profit / revenue)", "pct"),
+     ["gross_profit", "revenue", "cost_of_revenue"], "Gross margin (gross profit / revenue)", "gross_pct"),
     (re.compile(r"\bdebt[- ]to[- ]equity|liabilities[- ]to[- ]equity|leverage ratio\b", re.I),
      ["total_liabilities", "equity"], "Total liabilities to shareholders' equity (often called debt to equity)", "x"),
     (re.compile(r"\breturn on (?:assets|roa)\b|\broa\b", re.I),
@@ -423,7 +449,40 @@ RATIOS = [
      ["net_income", "equity"], "Return on equity (net income / year-end shareholders' equity)", "pct"),
     (re.compile(r"\bfree cash flow\b", re.I),
      ["operating_cash_flow", "capex"], "Free cash flow (operating cash flow minus capital expenditures)", "minus"),
+    # Calculations over several lines (docs/ISSUES.md I14). "Average" balances are the mean of the opening and
+    # closing balance in the same 10-K.
+    (re.compile(r"\bworking capital\b", re.I),
+     ["current_assets", "current_liabilities"], "Working capital (current assets minus current liabilities)",
+     "minus"),
+    (re.compile(r"\bcurrent ratio\b|\bhow liquid\b", re.I),
+     ["current_assets", "current_liabilities"], "Current ratio (current assets / current liabilities)", "x"),
+    (re.compile(r"\bquick ratio\b|\bacid[- ]test\b", re.I),
+     ["current_assets", "inventory", "current_liabilities"],
+     "Quick ratio ((current assets minus inventory) / current liabilities)", "quick"),
+    (re.compile(r"\binventory turnover\b|\binventory turns\b", re.I),
+     ["cost_of_revenue", "inventory"], "Inventory turnover (cost of revenue / average inventory)", "turnover"),
+    (re.compile(r"\bdays? (?:of |in )?inventory\b|\bdio\b", re.I),
+     ["inventory", "cost_of_revenue"], "Days inventory outstanding (365 x average inventory / cost of revenue)",
+     "days"),
+    (re.compile(r"\bdays? payables? outstanding\b|\bdpo\b|\bpay(?:ing)? (?:its |their )?suppliers\b", re.I),
+     ["payables", "cost_of_revenue"],
+     "Days payable outstanding (365 x average accounts payable / cost of revenue)", "days"),
+    (re.compile(r"\bdays? sales outstanding\b|\bdso\b|\bcollection period\b", re.I),
+     ["receivables", "revenue"], "Days sales outstanding (365 x average accounts receivable / revenue)", "days"),
+    (re.compile(r"\bebitda margin\b", re.I),
+     ["operating_income", "depreciation", "revenue"],
+     "EBITDA margin ((operating income + depreciation and amortization) / revenue)", "plus_pct"),
+    (re.compile(r"\bebitda\b(?! margin)", re.I),
+     ["operating_income", "depreciation"], "EBITDA (operating income + depreciation and amortization)", "plus"),
+    (re.compile(r"\bconver\w*\b.*\bfree cash flow\b|\bfree cash flow conversion\b|\bfcf conversion\b", re.I),
+     ["operating_cash_flow", "capex", "net_income"],
+     "Free cash flow conversion ((operating cash flow minus capital expenditures) / net income)", "fcf_conv"),
+    (re.compile(r"\bcapital[- ]intensi\w*|\bcap(?:ital )?ex(?:penditures?)? (?:as a )?(?:share|percent\w*|%|ratio) "
+                r"(?:of|to) (?:revenue|sales)\b", re.I),
+     ["capex", "revenue"], "Capital expenditures as a share of revenue", "abs_pct"),
 ]
+PCT_KINDS = {"pct", "gross_pct", "plus_pct", "fcf_conv", "abs_pct"}
+MONEY_KINDS = {"minus", "plus"}
 
 
 def ratio_specs(question):
@@ -439,28 +498,106 @@ def ratio_metrics(question):
     return out
 
 
-def ratio_lines(comp, specs, values):
-    """Lines for the D1 text. values: {(metric, year): value} for one company."""
+def ratio_value(kind, v, opening):
+    """One year's value. v / opening: the spec's inputs for that year and their opening balances (None if
+    missing). -> number, or None when an input it needs is missing."""
+    def avg(i):
+        return (v[i] + opening[i]) / 2 if v[i] is not None and opening[i] is not None else None
+
+    if kind == "gross_pct":
+        gross = v[0] if v[0] is not None else (v[1] - abs(v[2]) if v[1] is not None and v[2] is not None else None)
+        return gross / v[1] if gross is not None and v[1] else None
+    if kind == "turnover":
+        a = avg(1)
+        return abs(v[0]) / a if v[0] is not None and a else None
+    if kind == "days":
+        a = avg(0)
+        return 365 * a / abs(v[1]) if a is not None and v[1] else None
+    if any(x is None for x in v):
+        return None
+    if kind in ("pct", "x"):
+        return v[0] / v[1] if v[1] else None
+    if kind == "abs_pct":
+        return abs(v[0]) / v[1] if v[1] else None
+    if kind == "minus":
+        return v[0] - abs(v[1])
+    if kind == "plus":
+        return v[0] + abs(v[1])
+    if kind == "plus_pct":
+        return (v[0] + abs(v[1])) / v[2] if v[2] else None
+    if kind == "quick":
+        return (v[0] - v[1]) / v[2] if v[2] else None
+    if kind == "fcf_conv":
+        return (v[0] - abs(v[1])) / v[2] if v[2] else None
+    return None
+
+
+def ratio_text(kind, r):
+    if kind in PCT_KINDS:
+        return f"{100 * r:.1f}%"
+    if kind in MONEY_KINDS:
+        return fmt(r, "revenue")
+    if kind == "days":
+        return f"{r:.1f} days"
+    if kind == "turnover":
+        return f"{r:.2f} times"
+    return f"{r:.2f}x"
+
+
+def ratio_lines(comp, specs, values, opening=None, years=None, average=False):
+    """Lines for the D1 text. values / opening: {(metric, year): value} for one company (opening = the prior
+    year-end balance in the same 10-K). years: the years the question asks for; with two or more, a percentage
+    is also given as a change in percentage points, and with average=True the mean of the yearly values."""
+    opening = opening or {}
     out = []
-    for (a, b), name, kind in specs:
-        years = sorted({y for (m, y) in values if m in (a, b)})
-        done = False
-        for y in years:
-            va, vb = values.get((a, y)), values.get((b, y))
-            if va is None or vb is None:
-                continue
-            if kind == "minus":
-                out.append(f"{comp} -- {name}, FY{y}: {fmt(va - abs(vb), 'revenue')}")
-            elif vb:
-                r = va / vb
-                out.append(f"{comp} -- {name}, FY{y}: " + (f"{100 * r:.1f}%" if kind == "pct" else f"{r:.2f}x"))
-            done = True
-        if not done:
-            missing = [METRIC_LABELS[m] for m in (a, b) if not any(k[0] == m for k in values)]
+    for ms, name, kind in specs:
+        got = {}
+        for y in sorted({y for (m, y) in values if m in ms}):
+            r = ratio_value(kind, [values.get((m, y)) for m in ms], [opening.get((m, y)) for m in ms])
+            if r is not None:
+                got[y] = r
+                out.append(f"{comp} -- {name}, FY{y}: {ratio_text(kind, r)}")
+        asked = sorted(y for y in (years or ()) if y in got)
+        if len(asked) >= 2 and kind in PCT_KINDS and not average:
+            a, b = asked[0], asked[-1]
+            out.append(f"{comp} -- {name}, change FY{a} to FY{b}: {100 * (got[b] - got[a]):+.1f} percentage points")
+        if average and len(asked) >= 2:
+            mean = sum(got[y] for y in asked) / len(asked)
+            out.append(f"{comp} -- {name}, average of FY{asked[0]} to FY{asked[-1]} ({len(asked)} years): "
+                       f"{ratio_text(kind, mean)}")
+        if not got:
+            missing = [METRIC_LABELS[m] for m in ms if not any(k[0] == m for k in values)]
+            if kind == "gross_pct" and any(k[0] == "revenue" for k in values) and \
+                    any(k[0] in ("gross_profit", "cost_of_revenue") for k in values):
+                missing = []
             if missing:
                 out.append(f"{comp} -- {name}: cannot be computed from the database because "
                            f"{' and '.join(missing)} is not reported as a single line for this company. "
                            f"Say this and give the figure that is available.")
+            elif kind in ("turnover", "days"):
+                out.append(f"{comp} -- {name}: cannot be computed because the opening balance is not in the "
+                           f"database. Say this and give the figures that are available.")
+    return out
+
+
+def series_lines(comp, m, by_year, years, question):
+    """Multi-year figures computed here: the average of every requested year, and the compound annual growth
+    rate between the first and last requested year."""
+    out = []
+    asked = sorted(y for y in (years or ()) if y in by_year and by_year[y]["value"] is not None)
+    if len(asked) < 2 or m == "eps_diluted":
+        return out
+    label = METRIC_LABELS[m].lower()
+    if AVERAGE.search(question):
+        mean = sum(by_year[y]["value"] for y in asked) / len(asked)
+        out.append(f"  Average {label}, FY{asked[0]} to FY{asked[-1]} ({len(asked)} years): {fmt(mean, m)}")
+    if CAGR.search(question):
+        a, b, n = by_year[asked[0]]["value"], by_year[asked[-1]]["value"], asked[-1] - asked[0]
+        if a > 0 and b > 0:
+            out.append(f"  Compound annual growth rate (CAGR), FY{asked[0]} to FY{asked[-1]} ({n} years): "
+                       f"{100 * ((b / a) ** (1 / n) - 1):.1f}% per year")
+        else:
+            out.append(f"  CAGR FY{asked[0]} to FY{asked[-1]}: not meaningful, one value is negative or zero")
     return out
 
 
@@ -487,7 +624,10 @@ class FinancialData:
         # "explain the trend" / "last five years and explain": still a number question
         wants_series = bool(LAST_N.search(question) or re.search(r"\btrend\b", question, re.I))
         premise = bool(PREMISE.search(question))
-        if not self.available or not companies or (DESCRIPTIVE.search(question) and not (wants_series or premise)):
+        # A ratio or calculation keeps D1 even when the question also asks why (docs/ISSUES.md I16, FinanceBench F08).
+        calc = bool(ratio_specs(question))
+        if not self.available or not companies or (DESCRIPTIVE.search(question)
+                                                   and not (wants_series or premise or calc)):
             return None
         years = question_years(question, years)
         ratio = ratio_metrics(question)
@@ -518,6 +658,7 @@ class FinancialData:
                     continue
                 lines.append(f"{comp} -- {METRIC_LABELS[m]}" + (" (USD per share)" if m == "eps_diluted" else ""))
                 ends = sorted(years) if years else []
+                lines += series_lines(comp, m, by_year, years, question)
                 if (len(ends) >= 2 and ends[-1] - ends[0] > 1 and ends[0] in by_year and ends[-1] in by_year
                         and m != "eps_diluted"):
                     a_, b_ = by_year[ends[0]]["value"], by_year[ends[-1]]["value"]
@@ -562,8 +703,10 @@ class FinancialData:
         specs = ratio_specs(question)
         if specs:
             for comp in comps:
-                vals = {(r["metric"], r["fiscal_year"]): r["value"] for r in rows_used if r["company"] == comp}
-                lines += ratio_lines(comp, specs, vals)
+                own = [r for r in rows_used if r["company"] == comp]
+                vals = {(r["metric"], r["fiscal_year"]): r["value"] for r in own}
+                opening = {(r["metric"], r["fiscal_year"]): r.get("prior_value") for r in own}
+                lines += ratio_lines(comp, specs, vals, opening, years, bool(AVERAGE.search(question)))
         if not rows_used:
             return None
         years_used = sorted({r["fiscal_year"] for r in rows_used})
