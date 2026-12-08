@@ -1,21 +1,21 @@
 id,question,company,year,answer,type,page,notes
-C01,What was Graco's working capital at the end of 2022?,Graco,2022,,number,,working capital = current assets - current liabilities; easy
-C02,How liquid was Kimberly-Clark at the end of 2023? Give its current ratio.,Kimberly-Clark,2023,,number,,current ratio = current assets / current liabilities; analyst wording; easy
-C03,What was Nordson's quick ratio at the end of fiscal 2021?,Nordson,2021,,number,,quick ratio = (current assets - inventory) / current liabilities; medium
-C04,What was Pentair's inventory turnover in 2022?,Pentair,2022,,number,,inventory turnover = cost of revenue / average of opening and closing inventory; medium
-C05,"How many days did Donaldson take to pay its suppliers in fiscal 2024 (days payable outstanding)?",Donaldson,2024,,number,,DPO = 365 x average of opening and closing accounts payable / cost of revenue; hard
-C06,What was Xylem's EBITDA margin in 2023?,Xylem,2023,,number,,EBITDA margin = (operating income + depreciation and amortization) / revenue; medium
-C07,How much EBITDA did Union Pacific generate in 2021?,Union Pacific,2021,,number,,EBITDA = operating income + depreciation and amortization; medium
-C08,What share of its net income did Intuit convert into free cash flow in fiscal 2024?,Intuit,2024,,number,,FCF conversion = (operating cash flow - capex) / net income; analyst wording; hard
-C09,How capital-intensive was Southwest Airlines in 2023? Give capital expenditure as a share of revenue.,Southwest,2023,,number,,capex / revenue; analyst wording; medium
-C10,What was Emerson's average annual revenue over fiscal 2022 to 2024?,Emerson,2022|2023|2024,,number,,mean of three fiscal years' revenue; medium
-C11,What was Starbucks' revenue CAGR from fiscal 2019 to fiscal 2023?,Starbucks,2019|2023,,number,,CAGR = (revenue 2023 / revenue 2019)^(1/4) - 1; hard
-C12,What was Parker Hannifin's average operating margin over fiscal 2022 to 2024?,Parker Hannifin,2022|2023|2024,,number,,mean of the three yearly operating margins (operating income / revenue); hard
-C13,What was Caterpillar's gross margin percentage in 2023?,Caterpillar,2023,,number,,gross margin = (revenue - cost of revenue) / revenue; no gross profit line in the filing; medium
-C14,Ametek ka 2023 ke aakhir mein working capital kitna tha?,Ametek,2023,,number,,working capital = current assets - current liabilities; Roman Urdu; easy
-C15,Woodward ka fiscal 2023 mein current ratio kya tha?,Woodward,2023,,number,,current ratio = current assets / current liabilities; Roman Urdu; easy
-C16,Compare the inventory turnover of Graco and Nordson in 2023.,Graco | Nordson,2023,,compare,,inventory turnover = cost of revenue / average inventory for each; hard
-C17,"Which generated more free cash flow in 2022, eBay or Intel?",eBay | Intel,2022,,compare,,free cash flow = operating cash flow - capex; Intel negative; medium
-C18,By how many percentage points did Northrop Grumman's operating margin change from 2022 to 2023?,Northrop Grumman,2022|2023,,number,,difference of two operating margins in percentage points; hard
-C19,What were Franklin Electric's days sales outstanding in 2023?,Franklin Electric,2023,,number,,DSO = 365 x average of opening and closing accounts receivable / revenue; hard
-C20,Chipotle ki revenue 2020 se 2024 tak saalana kitni growth (CAGR) se barhi?,Chipotle,2020|2024,,number,,CAGR = (revenue 2024 / revenue 2020)^(1/4) - 1; Roman Urdu; hard
+C01,What was Graco's working capital at the end of 2022?,Graco,2022,$805.7 million,number,,working capital = current assets - current liabilities; easy
+C02,How liquid was Kimberly-Clark at the end of 2023? Give its current ratio.,Kimberly-Clark,2023,0.82,number,,current ratio = current assets / current liabilities; analyst wording; easy
+C03,What was Nordson's quick ratio at the end of fiscal 2021?,Nordson,2021,1.88,number,,quick ratio = (current assets - inventory) / current liabilities; medium
+C04,What was Pentair's inventory turnover in 2022?,Pentair,2022,4.08,number,,inventory turnover = cost of revenue / average of opening and closing inventory; medium
+C05,How many days did Donaldson take to pay its suppliers in fiscal 2024 (days payable outstanding)?,Donaldson,2024,54.0 days,number,,DPO = 365 x average of opening and closing accounts payable / cost of revenue; hard
+C06,What was Xylem's EBITDA margin in 2023?,Xylem,2023,14.8%,number,,EBITDA margin = (operating income + depreciation and amortization) / revenue; medium
+C07,How much EBITDA did Union Pacific generate in 2021?,Union Pacific,2021,$11.55 billion,number,,EBITDA = operating income + depreciation and amortization; medium
+C08,What share of its net income did Intuit convert into free cash flow in fiscal 2024?,Intuit,2024,158.4%,number,,FCF conversion = (operating cash flow - capex) / net income; analyst wording; hard
+C09,How capital-intensive was Southwest Airlines in 2023? Give capital expenditure as a share of revenue.,Southwest,2023,13.5%,number,,capex / revenue; analyst wording; medium
+C10,What was Emerson's average annual revenue over fiscal 2022 to 2024?,Emerson,2022|2023|2024,$17.43 billion,number,,mean of three fiscal years' revenue; medium
+C11,What was Starbucks' revenue CAGR from fiscal 2019 to fiscal 2023?,Starbucks,2019|2023,7.9%,number,,CAGR = (revenue 2023 / revenue 2019)^(1/4) - 1; hard
+C12,What was Parker Hannifin's average operating margin over fiscal 2022 to 2024?,Parker Hannifin,2022|2023|2024,19.0%,number,,mean of the three yearly operating margins (operating income / revenue); hard
+C13,What was Caterpillar's gross margin percentage in 2023?,Caterpillar,2023,36.2%,number,,gross margin = (revenue - cost of revenue) / revenue; no gross profit line in the filing; medium
+C14,Ametek ka 2023 ke aakhir mein working capital kitna tha?,Ametek,2023,-$57.9 million,number,,working capital = current assets - current liabilities; Roman Urdu; easy
+C15,Woodward ka fiscal 2023 mein current ratio kya tha?,Woodward,2023,2.38,number,,current ratio = current assets / current liabilities; Roman Urdu; easy
+C16,Compare the inventory turnover of Graco and Nordson in 2023.,Graco | Nordson,2023,2.26|2.87,compare,,inventory turnover = cost of revenue / average inventory for each; hard
+C17,"Which generated more free cash flow in 2022, eBay or Intel?",eBay | Intel,2022,$1.80 billion|-$9.41 billion,compare,,free cash flow = operating cash flow - capex; Intel negative; medium
+C18,By how many percentage points did Northrop Grumman's operating margin change from 2022 to 2023?,Northrop Grumman,2022|2023,-3.4 percentage points,number,,difference of two operating margins in percentage points; hard
+C19,What were Franklin Electric's days sales outstanding in 2023?,Franklin Electric,2023,40.0 days,number,,DSO = 365 x average of opening and closing accounts receivable / revenue; hard
+C20,Chipotle ki revenue 2020 se 2024 tak saalana kitni growth (CAGR) se barhi?,Chipotle,2020|2024,17.3%,number,,CAGR = (revenue 2024 / revenue 2020)^(1/4) - 1; Roman Urdu; hard
