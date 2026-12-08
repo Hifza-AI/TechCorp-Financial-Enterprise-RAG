@@ -145,5 +145,5 @@ def test_loss_claims_keep_the_figure(question, premise):
 def test_gross_margin_is_a_dollar_amount_unless_a_percentage_is_asked():
     from financials_db import ratio_metrics
     assert ratio_metrics("Microsoft gross margin 2024") == []
-    assert ratio_metrics("Microsoft gross margin percentage 2024") == ["gross_profit", "revenue"]
-    assert ratio_metrics("What was Intel's gross margin % in 2022?") == ["gross_profit", "revenue"]
+    assert ratio_metrics("Microsoft gross margin percentage 2024") == ["gross_profit", "revenue", "cost_of_revenue"]
+    assert ratio_metrics("What was Intel's gross margin % in 2022?") == ["gross_profit", "revenue", "cost_of_revenue"]
