@@ -32,7 +32,7 @@ GOLD_CONCEPTS = {
     "current_assets": ["AssetsCurrent"],
     "current_liabilities": ["LiabilitiesCurrent"],
     "depreciation": ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization",
-                     "DepreciationAmortizationAndAccretionNet"],
+                     "DepreciationAmortizationAndAccretionNet", "Depreciation"],   # Union Pacific: Depreciation
 }
 BALANCE = {"total_assets", "total_liabilities", "equity", "cash", "inventory", "receivables", "payables",
            "current_assets", "current_liabilities"}
@@ -147,6 +147,12 @@ def gold(f):
     }
 
 
+NOTES = {
+    "C10": "FY2022 as originally reported includes Climate Technologies, later a discontinued operation; "
+           "later 10-Ks show a smaller restated FY2022",
+}
+
+
 def main():
     try:
         sys.stdout.reconfigure(errors="replace")
@@ -165,10 +171,13 @@ def main():
         except SystemExit as e:
             res = f"NOT COMPUTED: {e}"
         print(f"{qid}  {res}")
-        print("\n".join(f.log))
-        rows.append({"id": qid, "gold": res, "inputs": " ; ".join(x.strip() for x in f.log)})
+        print("\n".join(dict.fromkeys(f.log)))
+        if qid in NOTES:
+            print(f"    note: {NOTES[qid]}")
+        rows.append({"id": qid, "gold": res, "inputs": " ; ".join(x.strip() for x in dict.fromkeys(f.log)),
+                     "note": NOTES.get(qid, "")})
     with open(a.out, "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=["id", "gold", "inputs"])
+        w = csv.DictWriter(fh, fieldnames=["id", "gold", "inputs", "note"])
         w.writeheader()
         w.writerows(rows)
     print(f"\nWritten: {a.out}")
