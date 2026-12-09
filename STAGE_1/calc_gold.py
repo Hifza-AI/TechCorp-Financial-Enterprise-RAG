@@ -26,7 +26,7 @@ from validate_xbrl import CONCEPTS, accession_map, d, load_offsets, pick_accn   
 GOLD_CONCEPTS = {
     **CONCEPTS,
     "cost_of_revenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"],
-    "inventory": ["InventoryNet"],
+    "inventory": ["InventoryNet", "InventoryFinishedGoodsNetOfReserves", "InventoryFinishedGoods"],  # Nike
     "receivables": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"],
     "payables": ["AccountsPayableCurrent", "AccountsPayableTradeCurrent"],
     "current_assets": ["AssetsCurrent"],
