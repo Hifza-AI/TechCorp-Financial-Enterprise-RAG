@@ -1,7 +1,7 @@
 # Known Limitations
 
 **Project:** TechCorp Financial Enterprise RAG: 500 SEC 10-K filings (50 companies × 10 fiscal years)
-**Last updated:** 7 Dec 2026
+**Last updated:** 9 Dec 2026
 
 **How to read this file**
 - **Impact:** *Data* = a value or label is wrong or missing · *Structure* = text is intact but sits under a wrong or split heading · *Cosmetic* = display only, no effect on answers.
@@ -359,6 +359,14 @@ Each year's EPS is as originally reported. Chipotle's 50-for-1 split in 2024 mak
 **F5: "cash from <year>" read as cash from operations** · Status: Open
 "List WTS's cash from 2018 through 2021" got no structured data because "cash from" matches the operating-cash-flow phrase list (the one miss on test2).
 
+**F7: Calculations use one standard definition** · Status: Known (v1.1, 9 Dec 2026)
+Since v1.1, [D1] computes analyst metrics in Python from seven extra lines taken from SEC XBRL only (cost of revenue, inventory, receivables, payables, current assets and liabilities, depreciation; 3,178 values, none from the PDF curated layer and none hand-checked against the PDFs): working capital, current and quick ratio, inventory turnover, days inventory / payables / sales outstanding (average of the opening and closing balance in the same 10-K), EBITDA and EBITDA margin, free-cash-flow conversion, capital expenditure as a share of revenue, gross margin without a gross-profit line, and multi-year averages and CAGR. Each line names its formula. On 20 calculation questions written before the code (`eval/calc_questions.csv`) the answer states the gold figure in 2/20 before and 20/20 after. Limits:
+- One definition per metric. A question that defines its own (FinanceBench: DPO with the change in inventory added to COGS; a quick ratio of cash, investments and receivables only) gets a different figure (Amazon FY2017 DPO 97.7 vs 93.86; AMD FY2022 quick ratio 1.77 vs 1.57). See ISSUES I18.
+- EBITDA is operating income plus depreciation and amortization as tagged; company "adjusted EBITDA" figures differ (Union Pacific's own 2021 figure is higher than the 11.55 billion computed here).
+- Averages and CAGR use each year's value as originally reported, so a later restatement is not applied (Emerson FY2022 revenue includes the later-discontinued Climate Technologies business).
+- A company that tags a line with an unusual concept has no value until the concept is added: Nike's inventory is tagged `InventoryFinishedGoodsNetOfReserves` and was missing until FinanceBench F39 showed it; inventory is missing for some service companies that hold none.
+- The extra lines are used only inside calculations, so descriptive questions about inventory or payables get no structured data (SQL dev: 49/49 non-number questions without [D1]).
+
 **F6: Gaps** · Status: Known
 Chevron FY2019 revenue has no value (absent from both the PDF curated layer and SEC data for that filing). 8 PDF-only values far from the company's SEC values are flagged `pdf_suspect` and never served.
 
@@ -391,6 +399,8 @@ Misses: H14 and H24 wrong; H05, H20 and H34 partial. H14, H20, H24 and H34 come 
 | **RAGAS answer relevancy** | **88.1%** (English 90.1%, Roman Urdu 82.1% after translation by the evaluator) |
 
 RAGAS flagged 4 answers and all 4 were real errors on review: H59 (FY2017 Parker Hannifin capex given as FY2018, I12), H15 (VMware's $11.5 billion total payout stated as the amount Dell received; Dell received $9.3 billion), H38 (the impairment's cause in the wrong order) and H07 ("day-to-day" added to "certain oversight responsibilities"). H15 and H38 had been labelled correct by hand and were relabelled partial, so the v5 figure fell from 55/60 to 53/60; the v3 labels were not reviewed this way. H14 and H20 get relevancy 0 because the answer is "not stated" (both labelled wrong). Relevancy is a cosine similarity between the question and questions generated from the answer, so correct answers average 0.91, not 1.0; the 95% target in the proposal is met for faithfulness and not for relevancy. **I12 fix (7 Dec, in-sample).** H59's error is now corrected in code: a figure in a line that names one [D1] company and one year, and that equals [D1]'s value for another year of the same metric, is replaced; in a comparison the answer is rebuilt from [D1]'s values and computed difference, with a note that a figure was corrected. Lines about another period ("up from", "prior year", "compared with") are not checked. On the 86 saved answers that carry [D1] the check changes H59 only. Rerun from the cache, H59 is correct: **54/60 = 90.0%** (95% CI 79.9–95.3). The fix was designed from H59, so 53/60 stays the unbiased figure; RAGAS was not rerun for H59. Gemini's free tier returned rate-limit and 503 errors during the run; the script waits and resumes, and RAGAS's default 1,024 output tokens were raised to 8,192 after a long answer's statement list was cut off (H36).
+
+**v1.1 calculations (9 Dec).** The calculation code changes the route of one held-out question: H20 (Graco working capital and why it rose) now gets [D1] with working capital $702.41 million, and the answer quotes the reason from the filing, so it is correct: **55/60 = 91.7%** (95% CI 81.9–96.4). The code was built from FinanceBench and the separate calculation set, not from H20, but H20 was a known miss, so 53/60 stays the unbiased figure. No dev question changes route. FinanceBench with the calculations (in-sample): 24/44 correct, 8 partial, 12 wrong (from 21 / 3 / 20).
 
 **Dev evaluation (100 questions, used for tuning; 95 run).**
 
