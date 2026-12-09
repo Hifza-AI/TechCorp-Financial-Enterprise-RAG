@@ -1,0 +1,45 @@
+id,human_verdict,human_unsupported,note
+F01,correct,0,"capex $1,577M = gold $1577"
+F02,wrong,0,net PP&E not found (gold $8.70B); first run gave the coverage reply
+F03,partial,0,v1.1: capex 5.1% of revenue (matches gold) but concludes 'capital-intensive'; gold says not
+F04,partial,0,v1.1: margin 20.8% -> 19.1% and litigation charges as the driver; PFAS and Russia exit not named
+F05,wrong,0,not stated; gold: Consumer segment -0.9% organic
+F06,correct,0,+65.4% (D1)
+F07,correct,0,0.83
+F08,correct,0,"v1.1: 36.8% -> 34.6%, declining (D1 now sent with 'explain why', I16)"
+F09,wrong,0,not stated; FCF conversion needs a calculation
+F10,wrong,0,v1.1: 97.7 days with 365 x avg payables / COGS; the question's formula adds the inventory change (gold 93.86)
+F11,correct,0,+30.8% (D1)
+F12,correct,0,"$11,588M"
+F13,partial,0,"v1.1: quick ratio 1.77, healthy; the question counts cash, investments and receivables only (gold 1.57)"
+F14,correct,0,Data Center (+63.6%); after the FY22 fix (first run: not stated)
+F15,correct,0,16% of net revenue; after the FY22 fix (first run gave the 18% receivables figure)
+F16,partial,0,"v1.1: 22.2% -> 5.4%, 'All Other' loss named; Xilinx amortization not named"
+F17,correct,0,product families listed
+F18,wrong,1,says all segments grew (Client fell); gives receivables/inventory as the cause
+F19,correct,0,"operating activities $3,565M; after the FY22 fix (first run: not stated)"
+F20,correct,0,1.73 (v1.1 also)
+F21,correct,0,+101.5% (D1)
+F22,correct,0,$381.6M = gold $382
+F23,correct,0,"$12,645M"
+F24,correct,0,"yes, airline industry is cyclical"
+F25,partial,0,787 rate increase given; 737 and 777X not
+F26,wrong,0,"not stated; gold: Commercial Airplanes, Defense, Services shares"
+F27,wrong,0,not stated; gold: 0.62% vs -14.76%
+F28,wrong,0,says no improvement shown; gold: margin 4.8% → 5.3% (needs revenue minus cost of sales)
+F29,partial,0,737 MAX matters given; Lion Air / Ethiopian crash lawsuits not named
+F30,correct,0,US government ~40% of revenue
+F31,correct,0,"$59,268M"
+F32,correct,0,1.33 (v1.1 also)
+F33,correct,0,"$5,818M (v1.1 also)"
+F34,correct,0,v1.1: 0.4% CAGR
+F35,wrong,0,"FY2023 debt not found, no comparison"
+F36,correct,0,"$5,466M; after the coverage fix (first run: coverage reply)"
+F37,wrong,0,not stated; 3-year average needs a calculation (first run: coverage reply)
+F38,correct,0,"$16,525M"
+F39,correct,0,v1.1: 3.46 after Nike's finished-goods inventory concept was added
+F40,correct,0,operating activities
+F41,partial,0,v1.1: positive working capital $12.42B from SEC current assets and liabilities; gold $1.6B
+F42,partial,0,v1.1: 42.8 days; the question's formula adds the inventory change (gold 42.69)
+F43,wrong,0,not stated; margin change needs a calculation
+F44,wrong,0,not stated; 3-year EBITDA margin needs a calculation
