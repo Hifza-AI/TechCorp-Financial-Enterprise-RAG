@@ -151,17 +151,20 @@
     }
     trail.hidden = data.model === "front door";        // greeting, off-topic, advice: no sources to show
 
-    // KPI cards: latest years, newest highlighted
+    // KPI cards: one series per company and metric, so a change is only ever against the same line's previous
+    // year (a calculation brings several lines; current assets were compared with current liabilities before).
+    // One series: its last three years, newest highlighted. Several: the latest year of each, up to four.
     const kpis = turn.querySelector(".kpis");
     if (figs.length) {
-      const byCo = {};
-      figs.forEach((r) => (byCo[r.company] = byCo[r.company] || []).push(r));
-      Object.values(byCo).forEach((a) => a.sort((x, y) => x.fiscal_year - y.fiscal_year));
-      const multi = Object.keys(byCo).length > 1;
-      const shown = multi ? Object.values(byCo).map((a) => a[a.length - 1]) : Object.values(byCo)[0].slice(-3);
+      const bySeries = {};
+      figs.forEach((r) => (bySeries[`${r.company}|${r.metric}`] = bySeries[`${r.company}|${r.metric}`] || []).push(r));
+      Object.values(bySeries).forEach((a) => a.sort((x, y) => x.fiscal_year - y.fiscal_year));
+      const groups = Object.values(bySeries);
+      const multi = groups.length > 1;
+      const shown = multi ? groups.map((a) => a[a.length - 1]).slice(0, 4) : groups[0].slice(-3);
       const best = multi ? null : shown[shown.length - 1];
       kpis.innerHTML = shown.map((r) => {
-        const series = byCo[r.company], prev = series[series.indexOf(r) - 1];
+        const series = bySeries[`${r.company}|${r.metric}`], prev = series[series.indexOf(r) - 1];
         const ch = prev ? pct(r.value, prev.value) : null;
         const [lab, good] = STATUS[r.status] || [r.status, false];
         const delta = ch !== null ? `${ch >= 0 ? "+" : ""}${ch.toFixed(1)}% · ` : "";
@@ -306,7 +309,8 @@
   function showFigure(figs, figKey) {
     // the figure to open: the one asked for, else the newest year that has a page
     const fig = (figKey && figs.find((r) => keyOf(r) === figKey))
-      || [...figs].sort((a, b) => b.fiscal_year - a.fiscal_year).find((r) => r.file_name && r.pdf_page) || figs[0];
+      || [...figs].sort((a, b) => b.fiscal_year - a.fiscal_year).find((r) => r.file_name && r.pdf_page)
+      || [...figs].sort((a, b) => b.fiscal_year - a.fiscal_year)[0];      // no PDF page: the newest year, not the first row
     // one chip per figure, so every company's page in a comparison can be checked
     const chips = [...figs].sort((a, b) => name(a).localeCompare(name(b)) || b.fiscal_year - a.fiscal_year);
     if (chips.length > 1) {
@@ -331,7 +335,7 @@
     vPage.innerHTML = `<div class="fig-list">${figs.map((r) => {
       const [lab, good] = STATUS[r.status] || [r.status, false];
       return `<div class="k"><small>${esc(name(r))}, FY${r.fiscal_year} ${esc(lc(r.label))}</small><div class="v">${esc(r.display)}</div><span class="d${good ? "" : " plain"}">${good ? "✓ " : ""}${esc(lab)}</span></div>`;
-    }).join("")}<p class="note" style="color:#7c76a6;font-size:12px;margin:0">The 10-K PDF is not on this server; “See it on SEC.gov” opens the statement there.</p></div>`;
+    }).join("")}<p class="note" style="color:#7c76a6;font-size:12px;margin:0">There is no PDF page to show for these figures here (figures computed from SEC data have none); “See it on SEC.gov” opens the statement with the number highlighted.</p></div>`;
   }
 
   function showPassage(s) {
@@ -503,15 +507,16 @@
       return {
         title: "How far to trust it",
         html: `<div class="trust-grid">
-            <div><b>91.7%</b><span>correct on a held-out test set: questions written before the run, never used for tuning, and verified by hand</span></div>
-            <div><b>98.3%</b><span>of those answers made no claim beyond their sources</span></div>
+            <div><b>88.3%</b><span>correct on a held-out test set: questions written before the run, never used for tuning, and verified by hand (91.7% after later fixes, in-sample)</span></div>
+            <div><b>97.9%</b><span>faithfulness of those answers to their sources, measured with RAGAS (245 statements checked)</span></div>
             <div><b>97.9%</b><span>of 4,339 PDF figures equal the SEC's XBRL data</span></div>
             <div><b>99.3%</b><span>of 150 new number questions routed to the right figures</span></div></div>
           <h4>Where the numbers come from</h4>
           <div class="trust-grid">
             <div><b>1,004,264</b><span>facts read from the tables in the 500 PDF filings</span></div>
             <div><b>1,303,114</b><span>facts from the SEC's XBRL data for the same 50 companies</span></div>
-            <div><b>5,389</b><span>final values served as [D1] (company, year, metric), 98.9% backed by SEC XBRL</span></div></div>
+            <div><b>5,389</b><span>final values served as [D1] (company, year, metric), 98.9% backed by SEC XBRL</span></div>
+            <div><b>20/20</b><span>calculation questions (ratios, turnover, CAGR) written before the calculation code; 2/20 before it</span></div></div>
           <p>Each answer is written only from the passages retrieved for it, and every figure comes from a database checked against the SEC. If the filings do not say something, the answer says so instead of guessing.</p>
           <p class="note">Not investment advice. Answers can be wrong: open the cited page before relying on one.</p>
           <p><a href="https://github.com/Hifza-AI/TechCorp-Financial-Enterprise-RAG" target="_blank" rel="noopener">Evaluation details and source code on GitHub</a></p>`,
