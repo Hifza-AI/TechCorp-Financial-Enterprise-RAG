@@ -1562,16 +1562,25 @@
   "type": "number",
   "category": "generation",
   "gold_ranks": [
-   1
+   2
   ],
-  "answer": "Not stated in the provided filings.",
+  "answer": "Graco’s working capital was **$702.41 million** in fiscal 2020[D1].  \n\nThe increase was attributed to higher cash and cash-equivalent balances, which “drove the increases in working capital and current ratio”[S1].",
   "model": "groq:openai/gpt-oss-120b",
   "number_match": false,
   "cached": false,
-  "seconds": 16.51,
-  "structured": false,
+  "seconds": 2.75,
+  "structured": true,
   "prompt_version": "5",
   "sources": [
+   {
+    "tag": "D1",
+    "company": "Graco",
+    "year": 2020,
+    "pages": [],
+    "section": "Financial data (SEC XBRL verified)",
+    "type": "structured",
+    "text": "Structured financial data from the project database: values in US dollars as originally reported in each year's 10-K, checked against the SEC's XBRL data. Prefer these figures over numbers in the passages. If a passage shows a different value for the same year, it is usually a restatement in a later filing: say so instead of mixing the two. All changes, differences and ratios are already computed below; use them and do not do your own arithmetic or write formulas.\nGraco -- Total current assets\n  FY2019: $791.47 million (= 791,468,000 USD) -- from SEC XBRL; change vs FY2018: $68.25 million (+9.4%) on the same basis as the FY2019 10-K\n  FY2020: $1.02 billion (= 1,023,801,000 USD) -- from SEC XBRL; change vs FY2019: $232.33 million (+29.4%) on the same basis as the FY2020 10-K\nGraco -- Total current liabilities\n  FY2019: $285.32 million (= 285,322,000 USD) -- from SEC XBRL; change vs FY2018: -$14.48 million (-4.8%) on the same basis as the FY2019 10-K\n  FY2020: $321.39 million (= 321,389,000 USD) -- from SEC XBRL; change vs FY2019: $36.07 million (+12.6%) on the same basis as the FY2020 10-K\nGraco -- Working capital (current assets minus current liabilities), FY2019: $506.15 million\nGraco -- Working capital (current assets minus current liabilities), FY2020: $702.41 million"
+   },
    {
     "tag": "S1",
     "company": "Graco",
