@@ -35,9 +35,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 try:
-    from financials_db import FinancialData, detect_metrics, METRIC_LABELS   # SQL serving layer (number wale sawal)
+    from financials_db import FinancialData, detect_metrics, METRIC_LABELS, fmt   # SQL serving layer
 except Exception:                               # noqa: BLE001  -- na ho to RAG akela chalta hai
-    FinancialData = detect_metrics = None
+    FinancialData = detect_metrics = fmt = None
     METRIC_LABELS = {}
 sys.path.insert(0, str(HERE))
 
@@ -746,6 +746,46 @@ def fix_d1_years(text, sources):
     return text + "\n\n" + D1_FIXED.format(tag=_d1_rows(sources)[0][0])
 
 
+# Wrong premise (docs/ISSUES.md I19): "Why did Microsoft post a loss in 2024?" got [D1] with net income
+# $88.14 billion, yet the model answered "Not stated", following the rule for unstated causes instead of the rule
+# for wrong premises. When the question claims a loss and D1 shows a profit for that year, the answer opens with
+# that fact, in code, so it does not depend on which rule the model follows.
+_PREMISE_YEAR = re.compile(r"\b((?:19|20)\d\d)\b")
+# Only a claim that a loss happened, not every loss word: "Meta ko kya nuqsan hoga?" (what harm would it suffer,
+# dev T55) asks about a risk and must not get this note.
+LOSS_CLAIM = re.compile(r"\b(?:net loss|lost money|(?:report|reported|post|posted|make|made|incur|incurred|had|have) "
+                        r"an? (?:net )?loss|loss (?:hua|hui|huwa|tha|thi)|"
+                        r"nuq?s(?:a|aa)n (?:hua|hui|huwa|hoa|tha|thi|uthaya)|nuksaan (?:hua|hui|huwa|tha|thi))\b", re.I)
+
+
+def premise_note(question, text, sources):
+    if not LOSS_CLAIM.search(question or ""):
+        return text
+    rows = [r for s in sources or [] for r in (s.get("rows") or [])
+            if r.get("metric") == "net_income" and r.get("value") is not None and r.get("company")]
+    if not rows:
+        return text
+    asked = {int(y) for y in _PREMISE_YEAR.findall(question)}
+    years = sorted({r["fiscal_year"] for r in rows if not asked or r["fiscal_year"] in asked})
+    if not years:
+        return text
+    y = years[-1]
+    tag = next(s["tag"] for s in sources if any(r in rows for r in (s.get("rows") or [])))
+    lines = []
+    for r in rows:
+        if r["fiscal_year"] != y or r["value"] <= 0:
+            continue                                    # an actual loss: the premise is right, nothing to add
+        shown = fmt(r["value"], "net_income") if fmt else f"${r['value']:,.0f}"
+        if shown in text:
+            continue                                    # the answer already gives the figure
+        lines.append(f"{r['company']} did not report a loss in fiscal {y}: its net income was {shown} [{tag}].")
+    if not lines:
+        return text
+    if text.strip().startswith(NOT_STATED[:20]):
+        return "\n".join(lines)
+    return "\n".join(lines) + "\n\n" + text
+
+
 def cited_sources(answer, sources):
     tags = set(re.findall(r"\[([SD]\d+)\]", answer))
     return [s for s in sources if s["tag"] in tags]
@@ -846,7 +886,8 @@ def finish(prep, cache, text, used, cached, error="no_model"):
         entry.update(answer=NO_NET if error == "network" else NO_MODEL, not_stated=False, cached=False,
                      citations=[], error=error)
     else:
-        text = clean_answer(text, entry.get("sources")).strip()
+        text = premise_note(entry.get("question"), clean_answer(text, entry.get("sources")).strip(),
+                            entry.get("sources"))
         if not cached and not text.endswith(TRUNCATED):
             cache.put(prep["key"], {"text": text, "model": used})
             if used:
