@@ -8,7 +8,6 @@ One list of what is known to be wrong or missing, so nothing found in testing is
 |---|---|---|---|---|
 | I4 | **Several questions in one** retrieve once for the whole question, so one part can come back "not stated". (A10) | Roper smoke test, set A U46 | Split into sub-questions, retrieve for each, merge sources. | Retriever change, golden and held-out rerun |
 | I5 | **Palo Alto FY2025 revenue missing** from [D1] although FY2018 is there. | Set B B15 | Check the facts table for Palo Alto 2025; fill from XBRL if missing. | SQL dev set |
-| I6 | **"See it on SEC.gov" once opened an empty XBRL page.** | Demo video | Check 5 statement links; fall back to the filing index when the R page is not found. | — |
 | I7 | **Some "why" answers miss the main reason** (eBay 2022: equity investment losses). | Set B B31, FinanceBench F18 (AMD 2022: gives a cash-flow item as the cause of revenue growth) | Retrieval: the passage with the main reason is not retrieved; prompt v5 did not change this. Record in limitations. | — |
 | I9 | **No live link yet.** Hugging Face free Spaces no longer run Docker; Azure for Students needs a university email. | Deployment | Azure for Students once the email is available; the app now fits 1 GB (779 MB with ONNX). | University email |
 | I10 | **Code comments and messages partly in Roman Urdu.** | Self-review | Translate to English before applications. | — |
@@ -23,6 +22,8 @@ One list of what is known to be wrong or missing, so nothing found in testing is
 
 | Issue | Closed by |
 |---|---|
+| I6 "See it on SEC.gov" opened the wrong statement or highlighted nothing: the calculation inputs (current assets, payables) went to the income statement (Graco, Woodward), and a figure printed in millions with a decimal (Starbucks 928.3) was not matched | fix(web): link calculation inputs to their statement and highlight millions with a decimal |
+| I19 A wrong premise inside a "why" question was answered "not stated" ("Why did Microsoft post a loss in 2024?", with net income $88.14 billion in [D1]) | fix(answer): state the profit when a question claims a loss that [D1] contradicts |
 | I14 Multi-step analyst metrics were not computed (DPO, inventory turnover, CAGR, multi-year averages; 0 of 7 FinanceBench questions) | feat(sql): compute liquidity, turnover, days, EBITDA, averages and CAGR in D1 (calculation set: 2/20 to 20/20) |
 | I16 (first half) "Explain why" kept [D1] out of ratio questions (FinanceBench F08) | same commit: a ratio or calculation keeps [D1] when the question also asks why |
 | I12 A comparison took the wrong year from [D1] (held-out H59: Parker Hannifin FY2017 capex given as FY2018, which reversed the comparison) | fix(answer): correct D1 figures given for the wrong fiscal year |
