@@ -38,7 +38,7 @@ from validate_xbrl import CONCEPTS, INSTANT, accession_map, d, fy_of, load_offse
 # descriptive question about inventory or payables does not get structured data.
 SEC_ONLY_CONCEPTS = {
     "cost_of_revenue": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"],
-    "inventory": ["InventoryNet"],
+    "inventory": ["InventoryNet", "InventoryFinishedGoodsNetOfReserves", "InventoryFinishedGoods"],   # Nike: finished goods
     "receivables": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"],
     "payables": ["AccountsPayableCurrent", "AccountsPayableTradeCurrent"],
     "current_assets": ["AssetsCurrent"],
@@ -245,8 +245,10 @@ def build(db):
                 c, v, a, e = fb
                 any_accn[(comp, fy, metric)] = a
                 own_accn[(comp, fy, metric)], fb_end[(comp, fy, metric)] = a, e
+                own = pick_accn(acc.get(comp, []), fy, offs.get(comp, 0))
+                where = "this year's own 10-K" if own and own[0] == a else "a later 10-K"
                 rows[(comp, fy, metric)] = (v, "sec_only", "sec", files[(comp, fy)], None, None, None, None, c,
-                                            sec_url(cik.get(comp), a), "PDF mein row nahi thi; SEC number agli filing se")
+                                            sec_url(cik.get(comp), a), f"no PDF row; SEC value from {where}")
 
     # sanity guard: sirf-PDF number agar company ke SEC numbers (isi metric) se 5x se zyada door ho -> pdf_suspect
     # (misaal: Boeing ka "total assets" kisi segment ki chhoti balance sheet se -- apni check pass kar leta hai)
