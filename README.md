@@ -10,7 +10,7 @@ A local, verifiable Retrieval-Augmented Generation (RAG) knowledge base over **5
 
 | Held-out accuracy (60 unseen questions, human labels) | Faithfulness (RAGAS, held-out) | Financial facts | PDF figures vs SEC XBRL | Tests |
 |---|---|---|---|---|
-| **88.3%** (90.0% after one fix) | **97.9%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 160+ offline, CI on every push |
+| **88.3%** (91.7% after later fixes) | **97.9%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 230+ offline, CI on every push |
 
 -----
 
@@ -34,7 +34,7 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 10 | SQL track: PDF facts, SEC XBRL, validation, serving layer, routing | ✅ Complete | `facts_db.py`, `metrics_db.py`, `xbrl_db.py`, `validate_xbrl.py`, `financials_db.py`, `eval_sql.py`, `spotcheck.py` |
 | 11 | Answer layer: Groq / Gemini model chain, citations, "not stated" guard, SQL source | ✅ Complete | `answer.py`, `eval_answers.py`, `eval_ragas.py` (RAGAS), `judge_calibration.py`, `compare_runs.py` |
 | 12 | HTTP API: `/health`, `/ask`, `/page`, `/trend`, `/coverage`, one JSON log line per request | ✅ Complete | `api.py` |
-| 13 | Automated tests (160+, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
+| 13 | Automated tests (230+, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
 | 14 | Web app: answers with clickable citations, PDF page viewer with highlights, company comparison, trend charts | ✅ Complete | `web/`, `pages.py`, `sec_links.py` (Streamlit prototype: `app.py`) |
 | 15 | Deployment: Docker image, per-visitor rate limit, live demo | 🟡 Docker done, live demo in progress | `Dockerfile`, `docker/start.sh` |
 
@@ -85,7 +85,7 @@ A FastAPI service serves a single-page app (`STAGE_1/web/`, plain HTML, CSS and 
   - **Raw:** every PDF table cell, **1,004,264** facts
   - **External:** SEC XBRL company facts for all 50 companies, **1,303,114** facts
   - **Curated:** 12 core metrics per filing, with cross-year and balance checks
-  - **Serving:** one final value per company, fiscal year and metric, **5,389** values, **98.9%** backed by SEC XBRL, with the PDF page cited when the PDF value matches
+  - **Serving:** one final value per company, fiscal year and metric, **5,389** values for the 12 metrics, **98.9%** backed by SEC XBRL, with the PDF page cited when the PDF value matches; plus **3,178** values of seven lines taken from SEC XBRL only (cost of revenue, inventory, receivables, payables, current assets and liabilities, depreciation), which feed the calculations
 - Year labels are **fiscal** years as stated in each filing (e.g. a company whose fiscal year ends in January files FY2024 in early 2025).
 
 ## Pipeline
@@ -118,6 +118,16 @@ Everything runs locally. No API calls, no data leaves the machine.
 
 ## Evaluation
 
+| Testing at a glance | How much |
+|---|---|
+| Automated tests (offline, run on every push) | 238 |
+| Held-out questions, never used for tuning | 60 |
+| Calculation questions, written before the calculation code | 20 |
+| External benchmark (FinanceBench subset) | 44 |
+| Answer statements checked by RAGAS | 245 |
+| PDF figures checked against SEC XBRL | 4,339 |
+| SQL routing, fresh test set | 150 number + 50 other questions |
+
 A 100-question test set (`STAGE_1/test_questions.csv`) was written and **frozen in git before** the retriever was run on it. Each question carries the expected answer and page; checking is automatic.
 
 | Test set | Questions | Correct chunk in top-5 | Hit@1 | MRR |
@@ -143,6 +153,14 @@ Per-feature gains from ablation (v2.3): intent +5, typo +3, tickers +2, words +1
 
 The manual audit found two fiscal-year mapping bugs that no automatic test could see, because the test gold used the same mapping; both were fixed and the gold corrected with a logged change.
 
+**Calculations (v1.1).** FinanceBench showed that analyst metrics built from several lines were never answered (0 of 7). The structured source [D1] now computes them in Python, so the model only reports them: working capital, current and quick ratio, inventory turnover, days inventory / payables / sales outstanding (with the mean of the opening and closing balance), EBITDA and EBITDA margin, free-cash-flow conversion, capital expenditure as a share of revenue, gross margin without a gross-profit line, and multi-year averages and CAGR. Each line states its formula. To measure this on questions the change was not fitted to, 20 new questions (`STAGE_1/eval/calc_questions.csv`, no FinanceBench company, three in Roman Urdu, analyst wording such as "how liquid" and "how capital-intensive") were written and committed **before** the code, with gold values computed from SEC XBRL by a separate script (`calc_gold.py`) and each formula fixed in advance ([`CALC_SET.md`](STAGE_1/eval/CALC_SET.md)).
+
+| Calculation set, 20 questions | Before the change | After |
+|---|---|---|
+| **Answer states the gold figure** (`calc_check.py`, within the last digit's rounding) | 2/20 | **20/20** |
+
+Before the change, 16 answers were "not stated" and two were the model's own arithmetic (158.5% for 158.4%; 3.3 points for 3.4). The SQL dev set stays at 199/199, and no descriptive question gets structured data by mistake (49/49). The new lines are used only inside calculations, so a question such as "How does Graco manage its inventory?" still gets none. A calculation uses one standard definition: when a question defines its own formula (FinanceBench's DPO adds the change in inventory; its quick ratio counts only cash, investments and receivables), the figure differs from that definition.
+
 ### Answer layer (LLM)
 
 **Final result (held-out set).** Questions were written by hand from randomly chosen 10-K pages before the first run (29 text, 21 number, 10 comparisons; easy 17, medium 31, hard 12). Every answer was labelled by hand against the gold answer. The set was run twice: once with prompt v3 (29 Nov) and once, as a confirmation, with the final prompt v5 (6 Dec). The choice of v5 was made on the dev set; the held-out run only checked that v5 does not lower accuracy. The v5 labels were then reviewed against the RAGAS results (below), which moved two answers from correct to partial.
@@ -151,6 +169,7 @@ The manual audit found two fiscal-year mapping bugs that no automatic test could
 |---|---|---|
 | **Correct, human labels** | 55/60 = 91.7% | **53/60 = 88.3%** (95% CI 77.8–94.2) |
 | Correct after the I12 fix (in-sample, see below) | — | 54/60 = 90.0% (95% CI 79.9–95.3) |
+| Correct after the v1.1 calculations (H20, see below) | — | 55/60 = 91.7% (95% CI 81.9–96.4) |
 | Partial / wrong | 3 / 2 | 3 / 4 |
 | Number questions | 19/21 | 19/21 |
 | Text questions | 26/29 | 25/29 |
@@ -161,7 +180,7 @@ The manual audit found two fiscal-year mapping bugs that no automatic test could
 | **Answer relevancy, RAGAS** | — | **88.1%** |
 | Judge–human agreement | 48/52 = 92.3% (Cohen's κ 0.47) | — |
 
-56 of the 60 v5 answers have the same outcome as v3. v5 answered one text question better (H34) and two worse: it replied "not stated" where v3 had given the reason (H20), and in one comparison it took Parker Hannifin's FY2017 capital expenditure for FY2018 (H59, a generation error; the correct figure was in [D1]). That error is now caught in code (I12): a figure stated for one year that is [D1]'s value for another year is corrected, and a comparison built on it is rebuilt from [D1]. Rerun from the cache, H59 is correct, so v5 reaches 54/60 = 90.0%; because the fix was designed after seeing H59, this second figure is in-sample and 88.3% remains the unbiased one. On the 86 saved answers that carry [D1] (held-out, dev and FinanceBench runs), the check changes H59 only. Most misses in both runs come from retrieval or chunking (the right page was not retrieved, a fiscal-year label, a table or list cut across chunks); see A7–A9 in the limitations and [`docs/ISSUES.md`](docs/ISSUES.md). Labels are by one annotator, the system's author, who accepted wording differences from the gold answer when the meaning was the same. The v3 labels were not reviewed against RAGAS, so the two columns were labelled with different amounts of checking.
+56 of the 60 v5 answers have the same outcome as v3. v5 answered one text question better (H34) and two worse: it replied "not stated" where v3 had given the reason (H20), and in one comparison it took Parker Hannifin's FY2017 capital expenditure for FY2018 (H59, a generation error; the correct figure was in [D1]). That error is now caught in code (I12): a figure stated for one year that is [D1]'s value for another year is corrected, and a comparison built on it is rebuilt from [D1]. Rerun from the cache, H59 is correct, so v5 reaches 54/60 = 90.0%; because the fix was designed after seeing H59, this second figure is in-sample and 88.3% remains the unbiased one. On the 86 saved answers that carry [D1] (held-out, dev and FinanceBench runs), the check changes H59 only. The v1.1 calculation code changes the route of one held-out question, H20 (Graco's working capital and why it rose): [D1] now gives the working capital, $702.41 million, and the answer quotes the reason from the filing, so it is correct and v5 reaches 55/60 = 91.7%. The code was built from FinanceBench and the calculation set, not from H20, but H20 was a known miss, so this figure is reported next to the unbiased 88.3%, not instead of it. No dev question changes route. Most misses in both runs come from retrieval or chunking (the right page was not retrieved, a fiscal-year label, a table or list cut across chunks); see A7–A9 in the limitations and [`docs/ISSUES.md`](docs/ISSUES.md). Labels are by one annotator, the system's author, who accepted wording differences from the gold answer when the meaning was the same. The v3 labels were not reviewed against RAGAS, so the two columns were labelled with different amounts of checking.
 
 **RAGAS (held-out, v5 answers).** [RAGAS](https://docs.ragas.io) was run on the saved v5 answers with the two metrics named in the project proposal (`eval_ragas.py`, ragas 0.4.4). The evaluator is Gemini 2.5 Flash, a model from a different company than the one that wrote the answers, so it does not grade its own work; Answer Relevancy uses the retriever's local bge-small embeddings. H24 is left out because the retriever returned no sources.
 
@@ -180,20 +199,20 @@ RAGAS scored the first v5 answers; H59 was not rescored after the fix. Results w
 
 **External benchmark: FinanceBench.** FinanceBench (Islam et al., 2023) is a set of questions written by financial analysts about public-company filings. Its open sample has 150 questions; 44 of them are about 10-K filings of companies and years in this corpus (3M, Adobe, Amazon, AMD, Block, Boeing, Costco, Lockheed Martin, Microsoft, Netflix, Nike, PayPal, Walmart). They were run with the final setup and labelled by hand against the FinanceBench answers ([`STAGE_1/eval/FINANCEBENCH.md`](STAGE_1/eval/FINANCEBENCH.md)).
 
-| FinanceBench, 44 questions | First run | After two bug fixes |
-|---|---|---|
-| **Correct** | 17 (38.6%) | **21 (47.7%)** |
-| Partial | 2 | 3 |
-| Wrong or "not stated" | 25 | 20 |
+| FinanceBench, 44 questions | First run | After two bug fixes | With the v1.1 calculations (in-sample) |
+|---|---|---|---|
+| **Correct** | 17 (38.6%) | **21 (47.7%)** | 24 (54.5%) |
+| Partial | 2 | 3 | 8 |
+| Wrong or "not stated" | 25 | 20 | 12 |
 
-| By question type (after fixes) | Correct |
+| By question type (after the two bug fixes, before v1.1) | Correct |
 |---|---|
 | A figure read from a statement (capex, total assets, net income) | 8/9 |
 | A change or simple ratio (year-on-year growth, working-capital ratio, asset turnover) | 6/6 |
 | A multi-step metric (DPO, inventory turnover, CAGR, a three-year average margin) | 0/7 |
 | An analyst's judgement ("Is the margin profile improving?", "What drove the change?") | 7/22 |
 
-The run found two bugs that the project's own test sets did not contain: two-digit fiscal years ("FY22") were not read as years, and long analyst questions that mention "you" and "year" got the coverage reply. Both are fixed (the 100-question retrieval test and the golden set are unchanged); the fixes turned four answers correct. The system answers questions whose figure or statement is in the filing; it does not chain several calculations, and most of its misses are a plain "not stated" rather than an invented figure (2 of 44 answers state something the sources do not). The questions are harder than the held-out set because many ask for an analyst's calculation or opinion. The FinanceBench paper reports that GPT-4-Turbo with a shared retrieval index answered 19% of all 150 questions correctly; the setups differ (single-company filtering here, a subset of 44), so the numbers are not directly comparable.
+The run found two bugs that the project's own test sets did not contain: two-digit fiscal years ("FY22") were not read as years, and long analyst questions that mention "you" and "year" got the coverage reply. Both are fixed (the 100-question retrieval test and the golden set are unchanged); the fixes turned four answers correct. Most misses are a plain "not stated" rather than an invented figure (2 of 44 answers state something the sources do not). The questions are harder than the held-out set because many ask for an analyst's calculation or opinion. The v1.1 calculations were motivated by these failures, so the third column is in-sample; their effect is measured on the separate calculation set above. With them, 13 answers changed: three became correct (F08 operating margin, F34 revenue CAGR, F39 inventory turnover after Nike's finished-goods inventory concept was added) and five went from wrong to partial, mostly because the question defines its own formula (DPO with the inventory change, a narrower quick ratio) or asks for a judgement the figure alone does not settle ("Is 3M capital-intensive?"). Judgement questions ("What drove the change?") are unaffected: they need reasoning over passages, not arithmetic. Labels: [`financebench_v11_labels.csv`](STAGE_1/eval/financebench_v11_labels.csv).
 
 **Development history (dev set, used for tuning).**
 
@@ -317,6 +336,8 @@ STAGE_1/
 ├── answer.py                   answer layer (model chain, prompt, citations, cache)
 ├── eval_answers.py             answer evaluation with LLM judge
 ├── eval_ragas.py               RAGAS faithfulness and answer relevancy on saved answers
+├── calc_gold.py                gold values for the calculation set, from SEC XBRL
+├── calc_check.py               scores the calculation set by number
 ├── reranker.py                 optional cross-encoder reranker (tested, off by default)
 ├── api.py                      FastAPI service (answers, page images, trends, coverage)
 ├── pages.py                    renders a 10-K page with the cited text highlighted
