@@ -26,15 +26,28 @@ def test_each_metric_goes_to_its_statement():
     assert pick_report("not xml", "income") is None
 
 
+def test_calculation_inputs_go_to_their_statement():
+    # Graco and Woodward current assets opened the income statement before these lines were listed
+    for metric in ("current_assets", "current_liabilities", "inventory", "receivables", "payables"):
+        assert pick_report(SUMMARY, statement_kind(metric)) == "R4.htm", metric
+    assert pick_report(SUMMARY, statement_kind("depreciation")) == "R7.htm"
+    assert pick_report(SUMMARY, statement_kind("cost_of_revenue")) == "R2.htm"
+
+
 def test_highlight_terms():
-    assert highlight_terms(8_099_000_000, "net_income") == ["8,099,000", "8,099"]
-    assert highlight_terms(-695_400_000, "capex") == ["695,400", "695"]
+    assert highlight_terms(8_099_000_000, "net_income") == ["8,099,000", "8,099.0", "8,099"]
+    assert highlight_terms(-695_400_000, "capex") == ["695,400", "695.4", "695"]
     assert highlight_terms(6.11, "eps_diluted") == ["6.11"]
+
+
+def test_millions_with_a_decimal_are_highlighted():
+    # Starbucks prints net income as 928.3 (in millions); "928" alone is not matched inside "928.3"
+    assert "928.3" in highlight_terms(928_300_000, "net_income")
 
 
 def test_statement_url_highlights_the_number():
     url = statement_url(FOLDER, "net_income", 8_099_000_000, lambda u: SUMMARY)
-    assert url == FOLDER + "R2.htm#:~:text=8%2C099%2C000&text=8%2C099"
+    assert url == FOLDER + "R2.htm#:~:text=8%2C099%2C000&text=8%2C099.0&text=8%2C099"
 
 
 def test_statement_url_falls_back_when_sec_is_unreachable():

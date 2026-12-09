@@ -12,8 +12,12 @@ import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-BALANCE = {"total_assets", "total_liabilities", "equity", "cash"}
-CASH_FLOW = {"operating_cash_flow", "capex"}
+# Balance-sheet lines, including the SEC-only lines that feed the calculations (financials_db.SEC_ONLY_CONCEPTS).
+# Without them, current assets and payables were sent to the income statement (Graco, Woodward).
+BALANCE = {"total_assets", "total_liabilities", "equity", "cash",
+           "inventory", "receivables", "payables", "current_assets", "current_liabilities"}
+# Depreciation and amortization is printed in every cash flow statement, not in every income statement.
+CASH_FLOW = {"operating_cash_flow", "capex", "depreciation"}
 PATTERNS = {
     "income": r"income|operations|earnings",
     "balance": r"balance sheet|financial position|financial condition",
@@ -57,15 +61,17 @@ def pick_report(summary_xml, kind):
 
 
 def highlight_terms(value, metric):
-    """How the figure is likely printed: per share as 6.11, otherwise in thousands and in millions. Thousands
-    first: the browser scrolls to the first fragment that matches, and a rounded millions figure (116) is more
-    likely to match something unrelated than an exact thousands one (115,679)."""
+    """How the figure is likely printed: per share as 6.11, otherwise in thousands, in millions with one decimal
+    (Starbucks prints 928.3) and in whole millions. Thousands first: the browser scrolls to the first fragment that
+    matches, and a rounded millions figure (116) is more likely to match something unrelated than an exact
+    thousands one (115,679). A browser matches whole words, so "928" does not find "928.3"; both forms are sent."""
     if value is None:
         return []
     v = abs(value)
     if metric == "eps_diluted":
         return [f"{v:.2f}"]
-    return [f"{round(v / 1e3):,}", f"{round(v / 1e6):,}"]
+    terms = [f"{round(v / 1e3):,}", f"{v / 1e6:,.1f}", f"{round(v / 1e6):,}"]
+    return list(dict.fromkeys(t for t in terms if t not in ("0", "0.0")))
 
 
 def statement_url(sec_url, metric, value, fetch):
