@@ -1,27 +1,27 @@
 """
-build_embeddings.py  -  Tumhari wahi file, naye (500-file ke liye) tareeqe se.
+build_embeddings.py  -  builds the vector and keyword indexes over all 500 files.
 
-Chalane ka tareeqa (project root se):
-  1) Chhota test:   python STAGE_1/build_embeddings.py --only Nordson
-  2) Poora:         python STAGE_1/build_embeddings.py
-     (beech mein ruk jaye to wahi command dobara chalao -- jo files ho chuki hain wo dobara nahi banti)
+How to run (from the project root):
+  1) Small test:    python STAGE_1/build_embeddings.py --only Nordson
+  2) Full:          python STAGE_1/build_embeddings.py
+     (if it stops midway, run the same command again -- files already done are not rebuilt)
 
-Kya badla (purani file se):
-  * Model: bge-small (bge-base se ~3 guna tez; 500 files par base ~1 din leta, small ~9-10 ghante).
-    Chaho to  --model BAAI/bge-base-en-v1.5  de sakti ho.
-  * Har file ki embeddings alag save hoti hain (STAGE_1/vector_store/cache) -> crash par kuch zaya nahi.
-  * Vector index: FAISS (IndexFlatIP = exact cosine search, FYP report wala). File-by-file add hota hai, RAM kam.
-  * Keyword search (BM25) bhi yahin banta hai -- rank_bm25 ki jagah sparse matrix (rank_bm25 3 lakh chunks par
-    kai GB RAM leta). Numbers (jaise 1,285) poore rehte hain.
-  * Bekaar chunks index mein nahi jaate: sirf EXHIBIT LISTS (doosre documents ki fehrist) aur
-    "See accompanying notes." jaisi khaali lines. Signatures, power of attorney aur chhote chunks RAKHE jaate hain
-    (un mein CEO/CFO/directors ke naam aur kuch asli numbers hote hain). Sab wapas daalne ke liye --keep-junk.
-  * Embedding text = "Company | Saal 10-K | Section" + chunk text (section retrieval mein madad karta hai).
-    Headings baad mein theek hon to sirf wahi files dobara embed hongi jin ke labels badle (cache khud pehchanta hai).
-    Section ke baghair chahiye to --no-section.
-  * Lambe chunks (zyada-tar bade tables) tukdon (windows) mein embed hote hain, dum gayab nahi hoti.
+Design (compared with the first version):
+  * Model: bge-small (~3x faster than bge-base; on 500 files base would take ~1 day, small ~9-10 hours).
+    Optionally  --model BAAI/bge-base-en-v1.5 .
+  * Each file's embeddings are saved separately (STAGE_1/vector_store/cache) -> nothing is lost on a crash.
+  * Vector index: FAISS (IndexFlatIP = exact cosine search). Added file by file, low RAM.
+  * Keyword search (BM25) is built here too -- a sparse matrix instead of rank_bm25 (rank_bm25 needs several GB
+    of RAM for ~300k chunks). Numbers (e.g. 1,285) are kept whole.
+  * Junk chunks stay out of the index: only EXHIBIT LISTS (lists of other documents) and empty lines such as
+    "See accompanying notes." Signatures, power of attorney and short chunks are KEPT (they hold the names of the
+    CEO/CFO/directors and some real numbers). To include everything: --keep-junk.
+  * Embedding text = "Company | Year 10-K | Section" + chunk text (helps section retrieval).
+    If headings are fixed later, only files whose labels changed are embedded again (the cache detects it).
+    Without the section: --no-section.
+  * Long chunks (mostly large tables) are embedded in pieces (windows), so their tails are not lost.
 
-Install (ek baar):  python -m pip install sentence-transformers faiss-cpu numpy scipy
+Install (once):  python -m pip install sentence-transformers faiss-cpu numpy scipy
 """
 import argparse
 import json
@@ -51,10 +51,10 @@ def section_str(c):
 
 
 # ---------------- bekaar (junk) chunks ----------------
-# Sirf EXHIBIT LISTS (doosre documents ki fehrist: "3.1 Restated Certificate ... incorporated by reference to
-# Exhibit 3.1 of Form 10-Q ...") aur "See accompanying notes." jaisi khaali lines nikalti hain.
-# SIGNATURES aur POWER OF ATTORNEY nahi nikalte: in mein CEO / CFO / directors ke naam aur ohde hote hain.
-# Chhote chunks bhi nahi nikalte: kuch mein asli data hai ("Total long-term debt $ 15,696").
+# Only EXHIBIT LISTS (lists of other documents: "3.1 Restated Certificate ... incorporated by reference to
+# Exhibit 3.1 of Form 10-Q ...") and empty lines such as "See accompanying notes." are removed.
+# SIGNATURES and POWER OF ATTORNEY stay: they hold the names and titles of the CEO / CFO / directors.
+# Short chunks stay too: some hold real data ("Total long-term debt $ 15,696").
 EXHIBIT_LEAF = re.compile(r"^(index to )?exhibits?( index| list)?\.?$", re.I)
 EXHIBIT_TABLE = re.compile(r"Description of Document|Incorporated (?:by|herein by) Reference|Exhibit Number", re.I)
 INC_REF = re.compile(r"incorporated\s+(?:herein\s+)?by\s+reference", re.I)
@@ -68,7 +68,7 @@ BOILERPLATE = re.compile(
 
 
 def junk_reason(c):
-    """None = rakho. Warna wajah (string)."""
+    """None = keep. Otherwise the reason (string)."""
     t = (c.get("text") or "").strip()
     if not t:
         return "empty"
@@ -79,7 +79,7 @@ def junk_reason(c):
         return "exhibit list"
     if c.get("chunk_type") == "table" and EXHIBIT_TABLE.search(t[:600]):
         return "exhibit list"
-    if SIGNATURE_LIKE.search(t):          # signatures / power of attorney: naam aur ohde -> rakho
+    if SIGNATURE_LIKE.search(t):          # signatures / power of attorney: names and titles -> keep
         return None
     n_inc, n_ex, n_form = len(INC_REF.findall(t)), len(EXHIBIT_REF.findall(t)), len(FORM_REF.findall(t))
     if n_ex >= 3 or (n_ex >= 2 and n_inc >= 2):                       # "filed as Exhibit 10.4 to Form 8-K ..."
@@ -94,7 +94,7 @@ def is_junk(c):
 
 
 class _Stub:
-    """Sirf code test karne ke liye (asli search ke liye nahi)."""
+    """Only for testing the code (not for real search)."""
     dim = 384
 
     def encode(self, texts, batch_size=32):
@@ -111,11 +111,11 @@ class _Stub:
 class EmbeddingIndexBuilder:
     MODEL_NAME = "BAAI/bge-small-en-v1.5"
 
-    # BGE ka asymmetric rule: passages jaise hain, QUERY ke aage ye instruction lagti hai.
+    # BGE's asymmetric rule: passages as they are, this instruction goes before the QUERY.
     QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
 
-    # Model 512 token se zyada chupke se kaat deta hai, isliye lambe chunks tukdon mein.
-    # Tables mein numbers bohat tokens lete hain, isliye table ke tukde chhote (150 words).
+    # The model silently truncates beyond 512 tokens, so long chunks are split into pieces.
+    # Numbers in tables take many tokens, so table pieces are shorter (150 words).
     WINDOW_WORDS_TEXT = 300
     WINDOW_WORDS_TABLE = 150
     OVERLAP_WORDS = 25
@@ -142,7 +142,7 @@ class EmbeddingIndexBuilder:
         try:
             from sentence_transformers import SentenceTransformer
             try:
-                m = SentenceTransformer(name, device="cpu", local_files_only=True)   # net ki zaroorat nahi
+                m = SentenceTransformer(name, device="cpu", local_files_only=True)   # no network needed
             except Exception:
                 m = SentenceTransformer(name, device="cpu")
             m.max_seq_length = max_len
@@ -156,7 +156,7 @@ class EmbeddingIndexBuilder:
         try:
             return self._load_onnx(name)
         except ImportError:
-            raise SystemExit("Koi embedding library nahi mili. Chalao:  python -m pip install sentence-transformers")
+            raise SystemExit("No embedding library found. Run:  python -m pip install sentence-transformers")
 
     def _load_onnx(self, name):
         """The model's own ONNX export (onnx/model.onnx in the model repo, full float32 precision) run by ONNX
@@ -205,7 +205,7 @@ class EmbeddingIndexBuilder:
 
     # ---------------- chunk -> embeddable units ----------------
     def header(self, c):
-        """Embedding ke text ke upar: company | saal | section (heading). Section retrieval mein madad karta hai."""
+        """Prefix of the embedding text: company | year | section (heading). Helps section retrieval."""
         base = f"{c.get('company', '')} | {c.get('year', '')} 10-K"
         sec = section_str(c)
         return f"{base} | {sec}\n" if (self.include_section and sec) else f"{base}\n"
@@ -234,9 +234,9 @@ class EmbeddingIndexBuilder:
     # ---------------- poora build ----------------
     def build(self, chunks_dir="STAGE_1/chunks", out_dir="STAGE_1/vector_store", only="", keep_junk=False):
         try:
-            import faiss                      # shuru mein hi check (9 ghante baad error na aaye)
+            import faiss                      # check at the start (not an error after 9 hours)
         except ImportError:
-            raise SystemExit("FAISS nahi mila. Chalao:  python -m pip install faiss-cpu")
+            raise SystemExit("FAISS not found. Run:  python -m pip install faiss-cpu")
         out = Path(out_dir)
         cache = out / "cache"
         cache.mkdir(parents=True, exist_ok=True)
@@ -245,7 +245,7 @@ class EmbeddingIndexBuilder:
             keys = [k.strip().lower() for k in only.split(",") if k.strip()]
             files = [f for f in files if any(k in f.name.lower() for k in keys)]
         if not files:
-            raise SystemExit(f"Koi *_chunks.json nahi mili: {Path(chunks_dir).resolve()}")
+            raise SystemExit(f"No *_chunks.json found: {Path(chunks_dir).resolve()}")
         print(f"{len(files)} files mileen.")
 
         t0 = time.time()
@@ -264,7 +264,7 @@ class EmbeddingIndexBuilder:
             try:
                 chunks = json.load(open(f, encoding="utf-8"))
             except Exception as e:
-                print("  Parh nahi saka:", f.name, e)
+                print("  Could not read:", f.name, e)
                 continue
             if keep_junk:
                 keep = chunks
@@ -286,16 +286,16 @@ class EmbeddingIndexBuilder:
                                      file=f.name, win=wi, text=c["text"], _gid=chunk_counter))
                     texts.append(wt)
                 chunk_counter += 1
-            sig = str(zlib.crc32("\x00".join(texts).encode("utf-8")))   # text badla to cache purana maana jayega
+            sig = str(zlib.crc32("\x00".join(texts).encode("utf-8")))   # changed text makes the cache stale
             ok = False
             if cache_npy.exists() and cache_sig.exists() and cache_sig.read_text(encoding="utf-8") == sig:
                 ok = np.load(cache_npy, mmap_mode="r").shape[0] == len(meta)
             if ok:
-                how = "cache se"
+                how = "from cache"
             else:
                 np.save(cache_npy, self.embed_passages(texts))
                 cache_sig.write_text(sig, encoding="utf-8")
-                how = f"{(time.time() - t0) / 60:.1f} min guzre"
+                how = f"{(time.time() - t0) / 60:.1f} min elapsed"
             emb_files.append((cache_npy, len(meta)))
 
             cols, vals, lens = [], [], []
@@ -328,20 +328,20 @@ class EmbeddingIndexBuilder:
         meta_fh.close()
         N = len(a_off)
         if N == 0:
-            raise SystemExit("Koi chunk nahi bacha.")
+            raise SystemExit("No chunks left.")
 
         dim = next(np.load(p, mmap_mode="r").shape[1] for p, n in emb_files if n > 0)
-        print("FAISS index bana raha hoon...")
+        print("Building the FAISS index...")
         index = faiss.IndexFlatIP(dim)        # normalized vectors -> inner product = cosine (exact search)
         for p, n in emb_files:
             if n:
                 index.add(np.ascontiguousarray(np.load(p), dtype=np.float32))
         if index.ntotal != N:
-            raise SystemExit(f"Gadbad: FAISS mein {index.ntotal} vectors, meta mein {N}")
+            raise SystemExit(f"Mismatch: FAISS has {index.ntotal} vectors, meta has {N}")
         faiss.write_index(index, str(out / "index.faiss"))
         del index
 
-        print("BM25 bana raha hoon...")
+        print("Building BM25...")
         indices, data = np.concatenate(idx_parts), np.concatenate(val_parts)
         lens_all = np.concatenate(len_parts)
         del idx_parts, val_parts, len_parts
@@ -359,8 +359,8 @@ class EmbeddingIndexBuilder:
                                                          companies=comp_names, type_names=TYPE_NAMES,
                                                          section_in_embedding=self.include_section,
                                                          skipped=skipped)), encoding="utf-8")
-        print(f"\nHo gaya. {N} vectors index mein.")
-        print(f"Nahi daale (bekaar): {sum(skipped.values())}  {skipped}")
+        print(f"\nDone. {N} vectors in the index.")
+        print(f"Skipped (junk): {sum(skipped.values())}  {skipped}")
         print(f"Folder: {out.resolve()}")
         print('Ab test:  python STAGE_1/retriever.py "Woodward 2025 total assets"')
 
@@ -369,11 +369,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunks", default="STAGE_1/chunks")
     ap.add_argument("--out", default="STAGE_1/vector_store")
-    ap.add_argument("--model", default=EmbeddingIndexBuilder.MODEL_NAME, help="'stub' = sirf test ke liye")
-    ap.add_argument("--only", default="", help="comma separated: sirf in companies ki files, jaise Woodward,Nordson")
+    ap.add_argument("--model", default=EmbeddingIndexBuilder.MODEL_NAME, help="'stub' = for testing only")
+    ap.add_argument("--only", default="", help="comma-separated: only these companies' files, e.g. Woodward,Nordson")
     ap.add_argument("--batch", type=int, default=32)
-    ap.add_argument("--keep-junk", action="store_true", help="exhibit lists waghera bhi daalo")
-    ap.add_argument("--no-section", action="store_true", help="section ka naam embedding mein mat daalo")
+    ap.add_argument("--keep-junk", action="store_true", help="also include exhibit lists etc.")
+    ap.add_argument("--no-section", action="store_true", help="do not put the section name in the embedding")
     a = ap.parse_args()
     print("\n=====================================")
     print(" Embedding Index Builder Started")
