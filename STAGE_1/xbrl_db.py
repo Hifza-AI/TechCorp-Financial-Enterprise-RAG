@@ -1,18 +1,18 @@
 """
-xbrl_db.py  -  SEC ka official structured data (XBRL "companyfacts") hamari 50 companies ke liye, facts.db mein.
+xbrl_db.py  -  the SEC's official structured data (XBRL "companyfacts") for our 50 companies, in facts.db.
 
-Kyun: PDF se nikale numbers ko SEC ke official numbers se milana (validation), aur number wale sawalon ke liye
-ek doosra, pakka source. XBRL mein text nahi hota (risk factors, MD&A...) aur page number bhi nahi -- woh PDF
-pipeline se hi aata hai. Ye dono sources milte hain, ek doosre ki jagah nahi lete.
+Why: to check numbers extracted from the PDFs against the SEC's official numbers (validation), and as a second,
+reliable source for number questions. XBRL has no text (risk factors, MD&A...) and no page numbers -- those come
+from the PDF pipeline. The two sources complement each other; neither replaces the other.
 
-Pehle .env mein (SEC har request ke saath naam + email maangta hai, warna request rok deta hai):
+First, in .env (the SEC requires a name + email with every request, otherwise it blocks the request):
     SEC_USER_AGENT=Your Name your.email@example.com
 
-Download:   python STAGE_1/xbrl_db.py download         (50 files -> STAGE_1/xbrl/, jo pehle aa chuki wo dobara nahi)
+Download:   python STAGE_1/xbrl_db.py download         (50 files -> STAGE_1/xbrl/, files already present are skipped)
 Database:   python STAGE_1/xbrl_db.py load             (STAGE_1/xbrl/*.json -> facts.db table xbrl_facts)
-Dekho:      python STAGE_1/xbrl_db.py companies        (kaun si company kis ticker / CIK se mili)
+Inspect:    python STAGE_1/xbrl_db.py companies        (which company matched which ticker / CIK)
 
-SEC ki shart: 10 requests/second se kam -- yahan har request ke beech 0.3 sec.
+SEC rule: fewer than 10 requests/second -- here 0.3 sec between requests.
 """
 import argparse
 import json
@@ -29,8 +29,8 @@ HERE = Path(__file__).resolve().parent
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 
-# Hamare folder ke naam -> ticker. (Naam badle hon to bhi CIK wahi rehta hai: Square -> Block, Facebook -> Meta.)
-# Ek company ke liye kai ticker diye hain: pehla jo SEC ki list mein mile wahi.
+# Our folder names -> ticker. (The CIK stays the same after a rename: Square -> Block, Facebook -> Meta.)
+# Some companies have several tickers: the first one found in the SEC list is used.
 TICKERS = {
     "3m": ["MMM"], "adobe": ["ADBE"], "amazon": ["AMZN"], "amd": ["AMD"], "advanced micro devices": ["AMD"],
     "ametek": ["AME"], "apple": ["AAPL"], "block": ["XYZ", "SQ"], "square": ["XYZ", "SQ"], "boeing": ["BA"],
@@ -75,7 +75,7 @@ def load_env():
 def user_agent():
     ua = os.environ.get("SEC_USER_AGENT", "").strip()
     if not ua or "@" not in ua:
-        raise SystemExit("SEC naam + email maangta hai. .env mein likho:  SEC_USER_AGENT=Your Name your.email@example.com")
+        raise SystemExit("The SEC requires a name + email. Add to .env:  SEC_USER_AGENT=Your Name your.email@example.com")
     return ua
 
 
@@ -116,12 +116,12 @@ def ticker_for(name):
 
 
 def resolve(db, ua, xdir):
-    """Hamari companies -> (ticker, cik, SEC ka naam). SEC ki ticker list ek dafa download hoti hai."""
+    """Our companies -> (ticker, cik, SEC name). The SEC ticker list is downloaded once."""
     path = Path(xdir) / "company_tickers.json"
     if not path.exists():
         data = get(TICKERS_URL, ua)
         if not data:
-            raise SystemExit("SEC ki ticker list nahi mili.")
+            raise SystemExit("SEC ticker list not found.")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     sec = {v["ticker"].upper(): (int(v["cik_str"]), v["title"]) for v in json.loads(path.read_text()).values()}
@@ -139,7 +139,7 @@ def cmd_companies(db, ua, xdir):
     found, missing = resolve(db, ua, xdir)
     for name, (t, cik, title) in sorted(found.items()):
         print(f"  {name:<32} {t:<6} CIK {cik:<10} {title}")
-    print(f"\n{len(found)} mil gayi" + (f", {len(missing)} nahi mili: {', '.join(missing)}" if missing else ""))
+    print(f"\n{len(found)} found" + (f", {len(missing)} not found: {', '.join(missing)}" if missing else ""))
 
 
 def cmd_download(db, ua, xdir):
@@ -149,11 +149,11 @@ def cmd_download(db, ua, xdir):
     for i, (name, (t, cik, title)) in enumerate(sorted(found.items()), 1):
         out = Path(xdir) / f"{t}.json"
         if out.exists() and out.stat().st_size > 1000:
-            print(f"[{i:>2}/{len(found)}] {name:<30} pehle se hai")
+            print(f"[{i:>2}/{len(found)}] {name:<30} already present")
             continue
         data = get(FACTS_URL.format(cik=cik), ua)
         if not data:
-            print(f"[{i:>2}/{len(found)}] {name:<30} SEC par companyfacts nahi mila (CIK {cik})")
+            print(f"[{i:>2}/{len(found)}] {name:<30} no companyfacts on SEC (CIK {cik})")
             continue
         out.write_bytes(data)
         n_new += 1
@@ -161,7 +161,7 @@ def cmd_download(db, ua, xdir):
         time.sleep(0.3)
     print(f"\n{n_new} nayi files ({time.time() - t0:.0f} sec) -> {Path(xdir).resolve()}")
     if missing:
-        print(f"Ticker nahi mila: {', '.join(missing)}  (TICKERS mein naam daal do)")
+        print(f"Ticker not found: {', '.join(missing)}  (add the name to TICKERS)")
 
 
 def cmd_load(db, ua, xdir):
@@ -172,7 +172,7 @@ def cmd_load(db, ua, xdir):
     for name, (t, cik, title) in sorted(found.items()):
         path = Path(xdir) / f"{t}.json"
         if not path.exists():
-            print(f"  {name}: file nahi (pehle download)")
+            print(f"  {name}: no file (download first)")
             continue
         con.execute("INSERT INTO xbrl_companies VALUES (?,?,?,?)", (name, t, cik, title))
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -183,7 +183,7 @@ def cmd_load(db, ua, xdir):
                 for unit, items in (body.get("units") or {}).items():
                     for it in items:
                         v = it.get("val")
-                        try:                                  # REAL: bohat bara number bhi (SQLite INTEGER 64-bit tak)
+                        try:                                  # REAL: also very large numbers (SQLite INTEGER is only 64-bit)
                             v = float(v) if v is not None else None
                         except (TypeError, ValueError):
                             v = None
@@ -197,7 +197,7 @@ def cmd_load(db, ua, xdir):
         print(f"  {name:<30} {len(rows):>9,} facts  (10-K: {n10:,})")
     con.commit()
     con.close()
-    print(f"\nXBRL load ({time.time() - t0:.0f} sec): {total:,} facts, jin mein 10-K se {tenk:,}")
+    print(f"\nXBRL load ({time.time() - t0:.0f} sec): {total:,} facts, from 10-Ks: {tenk:,}")
 
 
 def main():
@@ -212,7 +212,7 @@ def main():
     a = ap.parse_args()
     load_env()
     if not Path(a.db).exists():
-        raise SystemExit(f"Database nahi mila: {a.db}. Pehle:  python STAGE_1/facts_db.py build")
+        raise SystemExit(f"Database not found: {a.db}. First run:  python STAGE_1/facts_db.py build")
     ua = user_agent()
     {"companies": cmd_companies, "download": cmd_download, "load": cmd_load}[a.cmd](a.db, ua, a.dir)
 
