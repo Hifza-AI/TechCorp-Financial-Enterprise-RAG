@@ -1,13 +1,13 @@
 """
-qa_check.py -- saari 500 files ka automatic QA. Kuch change/delete nahi karta.
+qa_check.py -- automatic QA of all 500 files. Changes / deletes nothing.
 
-Chalane ka tareeqa (project folder mein, jahan STAGE_1 hai):
-    pip install pymupdf        (sirf ek baar)
-    python qa_check.py                  # sab files (PDF ke saath, kuch minute lagenge)
-    python qa_check.py --no-pdf         # sirf tez wale checks (PDF ke baghair)
-    python qa_check.py --only Woodward  # sirf wo company jiske naam mein ye ho
+How to run (in the project folder, the one containing STAGE_1):
+    python -m pip install pymupdf       (once)
+    python qa_check.py                  # all files (with the PDFs, takes a few minutes)
+    python qa_check.py --no-pdf         # only the fast checks (without the PDFs)
+    python qa_check.py --only Woodward  # only companies whose name contains this
 
-Nateeja: qa_report.csv  +  qa_summary.txt   (dono mujhe bhej dena)
+Output: qa_report.csv  +  qa_summary.txt
 """
 import argparse, csv, json, re, sys
 from pathlib import Path
@@ -30,7 +30,7 @@ if not args.no_pdf:
         try:
             import fitz
         except ImportError:
-            print("pymupdf nahi mila. Pehle chalao: pip install pymupdf\n(ya --no-pdf ke saath chalao)")
+            print("pymupdf not found. First run: python -m pip install pymupdf\n(or run with --no-pdf)")
             sys.exit(1)
 
 key = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())
@@ -78,7 +78,7 @@ def check_items(chunks, hier_path):
         src = "chunks"
     missing = [i for i in REQUIRED_PRESENT if i not in found]
     if src == "hier":
-        # "Item 1A." jaisi khali heading ke baad naam alag node mein ho sakta hai
+        # after an empty heading like "Item 1A." the name can be in a separate node
         pass
     kw = {"1": "business", "1A": "risk factors", "7": "management", "8": "financial statements"}
     paths = [sp(c).lower() for c in chunks]
@@ -107,7 +107,7 @@ def to_num(s):
     return -v if neg else v
 
 def check_balance(chunks):
-    """Total assets == Total liabilities and equity (pehle common column mein)."""
+    """Total assets == Total liabilities and equity (in the first common column)."""
     for c in chunks:
         if c["chunk_type"] != "table":
             continue
@@ -224,7 +224,7 @@ def main():
     total = len(rows)
     clean = sum(1 for r in rows if r.get("score", 0) == 0)
     def cnt(prefix): return sum(1 for r in rows if prefix in r.get("flags", ""))
-    lines = [f"Files checked: {total}", f"Bilkul saaf (koi flag nahi): {clean} ({100*clean//max(total,1)}%)", "",
+    lines = [f"Files checked: {total}", f"Fully clean (no flags): {clean} ({100*clean//max(total,1)}%)", "",
              f"Items missing:        {cnt('ITEMS_MISSING')}",
              f"Items empty:          {cnt('ITEMS_EMPTY')}",
              f"Balance FAIL:         {cnt('BALANCE_FAIL')}",
@@ -238,6 +238,6 @@ def main():
         lines.append(f"  {r['score']}  {r['file']}  {r.get('flags','')}")
     Path("qa_summary.txt").write_text("\n".join(lines), encoding="utf-8")
     print("\n" + "\n".join(lines))
-    print("\nDone. qa_report.csv aur qa_summary.txt ban gayi hain.")
+    print("\nDone. qa_report.csv and qa_summary.txt written.")
 
 main()
