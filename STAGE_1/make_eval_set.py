@@ -1,33 +1,34 @@
 """
-make_eval_set.py  -  Retriever ko jaanchne ke liye ~450 sawal KHUD banata hai, har sawal ke sahi jawab ke pate ke saath.
+make_eval_set.py  -  generates ~450 retriever test questions AUTOMATICALLY, each with the location of its gold answer.
 
-Chalao:   python STAGE_1/make_eval_set.py              (default 450 sawal)
+Run:      python STAGE_1/make_eval_set.py              (default 450 questions)
           python STAGE_1/make_eval_set.py --n 500
-Banata:   STAGE_1/eval/questions.jsonl   (har line ek sawal + "gold" = sahi jawab kahan hai)
+Writes:   STAGE_1/eval/questions.jsonl   (one question per line + "gold" = where the right answer is)
 
-Har sawal tumhare apne chunks se banta hai, isliye pehle se pata hai ke sahi jawab kis company/saal/
-section/number mein hai. eval_retriever.py phir khud check karta hai ke retriever ne wo top 5 mein diya ya nahi.
+Each question is built from our own chunks, so the company/year/section/number holding the answer is known in
+advance. eval_retriever.py then checks by itself whether the retriever returned it in the top 5.
 
-Sawalon ki 5 qismein:
-  table_number   (~40%)  "What was Woodward's total assets in fiscal 2025?"  -> sahi = wo number (327,431...)
-  section_topic  (~25%)  "What does Nordson's 2020 10-K say about Competitive Conditions?" -> sahi = wo section
-  risk_factor    (~12%)  risk factors ke unwaan se
-  natural_topic  (~15%)  aam insaan jaise: "How many employees does Graco have according to its 2025 10-K?"
-  out_of_scope   (~8%)   jo data mein hai hi nahi (Tesla, Sony, 2031, mausam) -> sahi = "kuch nahi mila"
+5 question types:
+  table_number   (~40%)  "What was Woodward's total assets in fiscal 2025?"  -> correct = that number (327,431...)
+  section_topic  (~25%)  "What does Nordson's 2020 10-K say about Competitive Conditions?" -> correct = that section
+  risk_factor    (~12%)  from risk-factor titles
+  natural_topic  (~15%)  like an everyday user: "How many employees does Graco have according to its 2025 10-K?"
+  out_of_scope   (~8%)   not in the data at all (Tesla, Sony, 2031, weather) -> correct = "nothing found"
 
-Note: table/section sawalon mein chunk ke apne alfaaz aate hain, isliye ye asli users se thore aasaan hain.
-natural_topic wale asli users ke qareeb hain. Report mein dono alag dikhte hain.
+Note: table/section questions reuse the chunk's own words, so they are a bit easier than real users' questions.
+natural_topic is closer to real users. The report shows them separately.
 
-v2 (v1 ke 441 sawalon ke 66 fail haath se dekhe -- 9 sawal khud galat the; unhein paida karne wale rule theek kiye):
-  * Number sirf ASLI statement se, aur sahi statement se: balance sheet wali cheez (total assets, inventories,
-    goodwill...) sirf balance sheet se, income wali sirf income statement se, D&A / capex cash flow se.
-    (v1: "inventories" cash flow ki "inventories mein tabdeeli" se bana; Emerson ka "gross profit" ek doosri
-    company ki table se.) Toota hua header ("Columns: 2021 733,117, ...") wali table chhod di jati hai.
-  * Section sawal: heading mein saal ho ("2018 compared to 2017"), "%" ho, ya poora bada Item ho (MD&A) -> nahi.
-    Fehrist / exhibit tukde (retriever.clutter_reason) kabhi sahi jawab nahi bante.
-  * "suppliers" sawal ab "Supplemental ..." heading ko sahi nahi maanta; "environment" ki jagah "environmental".
-  * Anjaan companies mein naye naam (Sony, Tencent, Adidas, ...) jo retriever ke code mein kahin nahi likhe --
-    taake guard ka asli imtihan ho, rate kiya hua nahi.
+v2 (the 66 failures of v1's 441 questions were checked by hand -- 9 questions were themselves wrong; the rules
+that produced them were fixed):
+  * Numbers only from a REAL statement, and the right one: balance-sheet items (total assets, inventories,
+    goodwill...) only from the balance sheet, income items only from the income statement, D&A / capex from cash flow.
+    (v1: "inventories" came from the cash flow's "change in inventories"; Emerson's "gross profit" from another
+    company's table.) Tables with a broken header ("Columns: 2021 733,117, ...") are skipped.
+  * Section questions: not when the heading has a year ("2018 compared to 2017"), a "%", or is a whole large Item
+    (MD&A). Table-of-contents / exhibit pieces (retriever.clutter_reason) are never a correct answer.
+  * The "suppliers" question no longer accepts a "Supplemental ..." heading; "environmental" instead of "environment".
+  * New unknown companies (Sony, Tencent, Adidas, ...) that appear nowhere in the retriever's code -- so the guard
+    gets a real test, not a memorised one.
 """
 import argparse
 import json
@@ -46,7 +47,7 @@ TITLE = re.compile(r"^The following table shows (.+?) data for ", re.M)
 NUM = r"\(?\$?\s?-?\d[\d,]*(?:\.\d+)?\s?\)?%?"
 PAIR = re.compile(r"([^:]+?):\s*(" + NUM + r"|-|—)\s*(?:,\s*|$)")
 
-# (row ka naam, kis statement mein hona chahiye: 1 = balance sheet, 2 = income statement, 3 = cash flow)
+# (row name, which statement it must be in: 1 = balance sheet, 2 = income statement, 3 = cash flow)
 KEY_ROWS = [
     (r"total assets", {1}), (r"total liabilities", {1}), (r"total current assets", {1}),
     (r"total current liabilities", {1}), (r"cash and cash equivalents", {1}),
@@ -66,7 +67,7 @@ GENERIC_LEAF = {"overview", "general", "introduction", "background", "other", "n
                 "table of contents", "continued", "(continued)", "notes", "description", "index"}
 BAD_LEAF = re.compile(r"\bended\b|in (?:millions|thousands)|\$|^\(?[a-z0-9]\)\s*$|^(?:item|part|note)\s*[\divx]+[a-z]?\.?$|"
                       r"\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d", re.I)
-# Poora bada Item (sawal itna khula ke har chunk "sahi" ho jaye) -> sawal nahi banta
+# A whole large Item (so broad that any chunk would be "correct") -> no question
 BIG_ITEM_LEAF = re.compile(r"^(?:management.s discussion and analysis\b.*|financial statements and supplementary data\b.*|"
                            r"exhibits?\b.*schedules?\b.*|notes to (?:the )?(?:consolidated )?financial statements\b.*|"
                            r"signatures?|part\s+[iv]+\b.*|form 10-k\b.*|annual report\b.*)$", re.I)
@@ -91,8 +92,8 @@ NATURAL = [
     ("What does {co} disclose about income taxes", r"income tax"),
 ]
 
-# Pehli line retriever ki "unknown company" list mein hai. Baqi naam retriever ke code mein KAHIN nahi likhe --
-# ye asli imtihan hai ke anjaan company par "nahi mila" kehta hai ya kisi aur company ka data de deta hai.
+# The first line is in the retriever's "unknown company" list. The other names appear NOWHERE in the retriever's code --
+# a real test of whether it says "not found" for an unknown company or returns another company's data.
 OOS_COMPANIES = ["Tesla", "Netflix", "Nvidia", "Starbucks", "Walmart", "Ford", "Pfizer", "Disney", "Coca-Cola",
                  "JPMorgan", "Amazon", "Alphabet", "Meta Platforms", "Intel", "IBM", "Oracle", "Exxon",
                  "Siemens", "Toyota", "Samsung", "Unilever", "Nestle", "Alibaba",
@@ -106,7 +107,7 @@ OOS_IRRELEVANT = ["What is the weather in Lahore today?", "Give me a recipe for 
 
 
 def display_name(name):
-    if name in DISPLAY_NAMES:                      # "Northrop Grumman", "Kimberly-Clark" ... (asli users jaise)
+    if name in DISPLAY_NAMES:                      # "Northrop Grumman", "Kimberly-Clark" ... (as real users type them)
         return DISPLAY_NAMES[name].replace("Alphabet (Google)", "Google")
     n = name.replace("_", " ").strip()
     n = re.sub(r"\s+", " ", n)
@@ -130,14 +131,14 @@ def norm(t):
 
 
 def table_candidates(c, year):
-    """Sirf asli statement (balance sheet / income / cash flow) ki table, aur row usi statement ki ho."""
+    """Only a real statement table (balance sheet / income / cash flow), with the row from that statement."""
     out = []
     stype = statement_type(c)
     if stype not in (1, 2, 3):
         return out
     t = c.get("text") or ""
     m = COLS.search(t)
-    if not m or re.search(r"\d,\d{3}", m.group(1)):        # "Columns: 2021 733,117, ..." = toota hua header
+    if not m or re.search(r"\d,\d{3}", m.group(1)):        # "Columns: 2021 733,117, ..." = a broken header
         return out
     title = (TITLE.search(t).group(1) if TITLE.search(t) else "")
     for line in t.splitlines():
@@ -157,7 +158,7 @@ def table_candidates(c, year):
                 continue
             mnum = re.search(r"\d[\d,]*(?:\.\d+)?", val)
             digits = mnum.group(0).rstrip(",") if mnum else ""
-            if "," not in digits:              # sirf >= 1,000 wale numbers (pehchaan mein aasaan)
+            if "," not in digits:              # only numbers >= 1,000 (easy to identify)
                 continue
             out.append(dict(label=lab, value=digits, stmt=stype, title=title))
             break
@@ -183,8 +184,8 @@ def main():
 
     files = sorted(Path(a.chunks).rglob("*_chunks.json"))
     if not files:
-        raise SystemExit(f"Koi *_chunks.json nahi mili: {Path(a.chunks).resolve()}")
-    print(f"{len(files)} files parh raha hoon...")
+        raise SystemExit(f"No *_chunks.json found: {Path(a.chunks).resolve()}")
+    print(f"{len(files)} files, reading...")
 
     cand = defaultdict(lambda: defaultdict(list))      # category -> company -> [items]
     years_by_co = defaultdict(set)
@@ -220,7 +221,7 @@ def main():
                 risks.append(dict(topic=topic, section=sec, anchor=anchor, src=src))
             elif good_leaf(leaf, sec):
                 secs.append(dict(leaf=leaf, section=sec, anchor=anchor, src=src))
-        # per file: kuch hi rakho (yaddasht kam, saal zyada)
+        # per file: keep only a few (less memory, more years)
         for t in rnd.sample(tabs, min(4, len(tabs))):
             cand["table_number"][co_raw].append(dict(t, year=yr))
         for s in rnd.sample(secs, min(4, len(secs))):
@@ -258,7 +259,7 @@ def main():
     for co, t in round_robin("table_number", quota["table_number"]):
         d = display_name(co)
         lab = t["label"].lower() if t["label"].isupper() else " ".join(
-            w if (w.isupper() and len(w) > 1) else w.lower() for w in t["label"].split())   # "Net Income" -> "net income", "SG&A" rehta hai
+            w if (w.isupper() and len(w) > 1) else w.lower() for w in t["label"].split())   # "Net Income" -> "net income", "SG&A" stays
         q = rnd.choice([f"What was {poss(d)} {lab} in fiscal {t['year']}?", f"{d} {t['year']} {lab}"])
         add("table_number", q, co, t["year"], dict(mode="value", value=t["value"], label=t["label"]), t["src"])
     for co, s in round_robin("section_topic", quota["section_topic"]):
@@ -278,7 +279,7 @@ def main():
 
     corpus = " ".join(years_by_co).lower()
     oos_cos = [c for c in OOS_COMPANIES if c.lower() not in corpus and c.split()[0].lower() not in corpus
-               and c.lower() not in EXTRA_ALIASES]          # Alphabet = Google, Meta = META ... data mein hain
+               and c.lower() not in EXTRA_ALIASES]          # Alphabet = Google, Meta = META ... are in the data
     k_oos = quota["out_of_scope"]
     items = []
     for c in oos_cos:
@@ -301,10 +302,10 @@ def main():
     cnt = defaultdict(int)
     for q in qs:
         cnt[q["category"]] += 1
-    print(f"\n{len(qs)} sawal bane ({SET_NAME}): {dict(cnt)}")
+    print(f"\n{len(qs)} questions built ({SET_NAME}): {dict(cnt)}")
     print(f"Companies: {len({q['company'] for q in qs if q['company']})}")
     print(f"File: {out.resolve()}")
-    print("Ab chalao:  python STAGE_1/eval_retriever.py --ablation")
+    print("Now run:  python STAGE_1/eval_retriever.py --ablation")
 
 
 if __name__ == "__main__":
