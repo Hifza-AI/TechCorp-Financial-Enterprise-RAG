@@ -79,11 +79,11 @@ CREATE TABLE financials(
     value REAL,              -- USD (EPS: USD per share)
     status TEXT,             -- sec_verified | sec_only | pdf_verified | pdf_unchecked | pdf_conflict | pdf_suspect
     source TEXT,             -- pdf+sec | sec | pdf
-    file_name TEXT, page TEXT, row_label TEXT,       -- PDF citation (jab PDF ka number sahi hai)
+    file_name TEXT, page TEXT, row_label TEXT,       -- PDF citation (when the PDF number is right)
     pdf_value_text TEXT, pdf_unit TEXT,
     xbrl_concept TEXT, sec_url TEXT, note TEXT,
-    accn TEXT,               -- SEC filing (accession) jis se number liya
-    prior_value REAL,        -- pichle saal ka number ISI filing mein (restated ho to naya) -> % badlao isi se
+    accn TEXT,               -- SEC filing (accession) the number came from
+    prior_value REAL,        -- prior year's number in THIS filing (restated if so) -> % change uses it
     PRIMARY KEY(company, fiscal_year, metric));
 CREATE INDEX ix_fin ON financials(company, metric);
 """
@@ -195,7 +195,7 @@ def build(db):
             elif result == "match":
                 standard_differs += 1
                 rows[key] = (pv, "sec_only", "sec", fname, None, None, our_text, our_unit, pc, url,
-                             f"PDF ki row doosri line item thi ({xc}); standard {pc} liya")
+                             f"PDF row was another line item ({xc}); standard {pc} used")
             else:
                 rows[key] = (pv, "sec_only", "sec", fname, None, None, our_text, our_unit, pc, url,
                              "PDF parser number did not match SEC -- SEC number used")
@@ -267,7 +267,7 @@ def build(db):
         if not (med / 5 <= abs(r[0]) <= med * 5):
             suspect += 1
             rows[key] = (r[0], "pdf_suspect") + r[2:10] + (
-                f"SEC ke baqi saalon ({fmt(med, metric)} ke aas paas) se bohat door -- answer mein use nahi",)
+                f"far from the company's other SEC years (around {fmt(med, metric)}) -- not used in answers",)
 
     # the prior year's number from the same filing's comparative column (after restatement, "same basis")
     priors = 0

@@ -616,7 +616,7 @@ class Retriever:
     HEAD_POOL = 8           # "heading": vote for this many first chunks of the section (page order)
     HEAD_WEIGHT = 3         # "heading": that vote this many times (dense and keyword can both land on cross-references)
     RERANK_POOL = 30        # RERANK=all|text: the cross-encoder re-scores this many candidates (reranker.py)
-    TYPO_CUTOFF = 0.85      # "typo": kitna milta julta ho (difflib ratio)
+    TYPO_CUTOFF = 0.85      # "typo": how close a word must be (difflib ratio)
     TYPO_MIN_DF = 20        # "typo": replace only with words found in at least this many chunks
 
     WELL_KNOWN_COMPANIES = [
