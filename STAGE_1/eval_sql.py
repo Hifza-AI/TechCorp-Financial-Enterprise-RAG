@@ -1,26 +1,26 @@
 """
-eval_sql.py  -  SQL routing ka imtihan: number wale sawal se sahi company, metric, saal aur sahi number tak.
+eval_sql.py  -  evaluation of SQL routing: from a number question to the right company, metric, year and number.
 
-    python STAGE_1/eval_sql.py make                 (ek dafa: STAGE_1/eval/sql_dev.csv + sql_test.csv banao, FREEZE)
-    python STAGE_1/eval_sql.py run --set dev        (routing chalao + report; LLM nahi lagta, mufta)
-    python STAGE_1/eval_sql.py run --set test       (sirf AAKHIR mein, ek dafa -- yahi report wala number)
-    python STAGE_1/eval_sql.py show --set dev       (sirf fail sawal, tafseel ke saath)
+    python STAGE_1/eval_sql.py make                 (once: build STAGE_1/eval/sql_dev.csv + sql_test.csv, FREEZE)
+    python STAGE_1/eval_sql.py run --set dev        (run routing + report; no LLM, free)
+    python STAGE_1/eval_sql.py run --set test       (only at the END, once -- this is the reported number)
+    python STAGE_1/eval_sql.py show --set dev       (only failed questions, in detail)
 
-Kya naapte hain (answer.py ka asal raasta: structured_source):
-  trigger     number wale sawal par [D1] bana?  bayani / doosre sawal par NAHI bana?
-  company     sahi company (ya companies)
-  metric      sahi metric (revenue, net income ...)
-  years       maange gaye saal maujood, aur faltu saal nahi
-  value       har maange gaye (company, metric, saal) ka number = SEC ka number (gold)
-  pass        sab sahi (end-to-end)
+What is measured (the real answer.py path: structured_source):
+  trigger     is [D1] built for a number question?  and NOT built for descriptive / other questions?
+  company     the right company (or companies)
+  metric      the right metric (revenue, net income ...)
+  years       the requested years are present, and no extra years
+  value       every requested (company, metric, year) number = the SEC number (gold)
+  pass        everything right (end-to-end)
 
-Gold: seedha SEC XBRL se (us saal ki apni 10-K, na ho to agli 10-K ka comparative column) -- PDF ya serving
-layer se nahi. Gold CSV mein likh kar freeze hota hai: database baad mein badle to bhi imtihan wahi rehta hai.
-Concept ka chunao (jaise Chevron revenue) gold aur serving mein ek jaisa hai -- us ki jaanch insaani spot-check
-(spotcheck sheet) se hoti hai, is imtihan se nahi.
+Gold: straight from SEC XBRL (that year's own 10-K, otherwise the comparative column of the next 10-K) -- not from
+the PDF or the serving layer. Gold is written to CSV and frozen: if the database changes later, the test stays the
+same. Concept choice (e.g. Chevron revenue) is the same in gold and serving -- that is checked by the human
+spot-check (spotcheck sheet), not by this test.
 
-dev aur test: alag (company, metric, saal) aur alag jumlon ke saanche (templates). Ghaltiyan sirf dev par dekh
-kar theek karo; test aakhir mein ek dafa -- warna wahi overfitting jo 100 sawalon wale imtihan mein roka tha.
+dev and test: different (company, metric, year) cells and different sentence templates. Fix errors by looking at
+dev only; run test once at the end -- otherwise the same overfitting that the 100-question test guarded against.
 """
 import argparse
 import csv
@@ -41,7 +41,7 @@ sys.path.insert(0, str(HERE))
 from validate_xbrl import accession_map, load_offsets, pick_accn, xbrl_values, matches   # noqa: E402
 from financials_db import sec_fallback, METRIC_LABELS                       # noqa: E402
 
-# Hamari company (folder naam, norm) -> log jo naam likhte hain
+# Our company (folder name, normalised) -> names people actually type
 COMMON = {
     "3m": "3M", "amd": "AMD", "adobe": "Adobe", "amazon": "Amazon", "ametek": "Ametek", "apple": "Apple",
     "block": "Block", "boeing": "Boeing", "chevron": "Chevron", "carlisle": "Carlisle", "caterpillar": "Caterpillar",
@@ -57,7 +57,7 @@ COMMON = {
     "starbucks": "Starbucks", "union pacific": "Union Pacific", "watts water technologies": "Watts Water",
     "walmart": "Walmart", "woodward inc": "Woodward", "workday": "Workday", "xylem inc": "Xylem",
 }
-# Metric ke alfaaz jo log likhte hain (sirf hamari pasand ke nahi -- asli imtihan)
+# Metric words people actually type (not only our preferred ones -- a real test)
 PHRASES = {
     "revenue": ["revenue", "total revenue", "net sales", "sales", "revenues"],
     "gross_profit": ["gross profit", "gross margin"],
@@ -73,7 +73,7 @@ PHRASES = {
                             "net cash provided by operating activities"],
     "capex": ["capital expenditures", "capex", "capital spending", "purchases of property and equipment"],
 }
-# Saanche: (kind, template).  Har kind ke saanche dev / test mein baant diye jaate hain (alternate).
+# Templates: (kind, template).  Each kind's templates are split between dev / test (alternating).
 POS = {
     "single": ["What was {C}'s {M} in {Y}?", "What was {C}'s {M} in fiscal {Y}?", "How much {M} did {C} report for FY{Y}?",
                "{C} {M} {Y}", "Tell me {C}'s {M} for fiscal year {Y}.", "What were the {M} of {C} in {Y}?",
@@ -121,7 +121,7 @@ def norm(s):
 
 
 def wilson(k, n, z=1.96):
-    """95% confidence interval (Wilson) -- 'kitna pakka' number hai."""
+    """95% confidence interval (Wilson) -- how certain the number is."""
     if not n:
         return 0.0, 0.0
     p = k / n
@@ -134,7 +134,7 @@ def wilson(k, n, z=1.96):
 # ---------------------------------------------------------------- make
 
 class Gold:
-    """SEC XBRL se (company, fy, metric) ka number. Serving layer / PDF se nahi."""
+    """The (company, fy, metric) number from SEC XBRL. Not from the serving layer / PDF."""
 
     def __init__(self, con):
         self.con = con
@@ -160,7 +160,7 @@ class Gold:
 
 
 def surface(rng, comp, ticker):
-    """Company ka naam jaisa log likhte hain: aam naam (zyada), ticker, chhote huroof."""
+    """A company name as people type it: common name (mostly), ticker, lower case."""
     name = COMMON.get(norm(comp), comp.replace("_", " ").title())
     r = rng.random()
     if r < 0.2 and ticker:
@@ -183,9 +183,9 @@ def typo(rng, comp):
 
 
 def make(db, outdir, seed=7, fresh=None):
-    """fresh=None: dev + test (pehli dafa).  fresh="test2": ek NAYA held-out set (test ke saanche), un
-    (company, metric, saal) cells se jo dev / test mein kabhi nahi aaye -- jab purana test set dekh kar code
-    badalna para ho, imaandar number ke liye naya set."""
+    """fresh=None: dev + test (the first time).  fresh="test2": a NEW held-out set (test templates), from
+    (company, metric, year) cells never used in dev / test -- a new set for an honest number after code had
+    to change based on the old test set."""
     con = sqlite3.connect(db)
     gold = Gold(con)
     tick = dict(con.execute("SELECT company, ticker FROM xbrl_companies"))
@@ -195,7 +195,7 @@ def make(db, outdir, seed=7, fresh=None):
     comps = sorted(c for c in years if c in tick)
     rng = random.Random(seed)
 
-    # (company, metric, saal) ko dev / test mein baanto -- dono mein kabhi ek hi cell nahi
+    # split (company, metric, year) between dev / test -- never the same cell in both
     cells = [(c, m, y) for c in comps for m in PHRASES for y in years[c]]
     rng.shuffle(cells)
     if fresh:
@@ -214,7 +214,7 @@ def make(db, outdir, seed=7, fresh=None):
 
     def tmpl(kind, which, table):
         ts = table[kind]
-        own = [t for i, t in enumerate(ts) if (i % 2 == 0) == (which == "dev")] or ts   # naya set = test ke saanche
+        own = [t for i, t in enumerate(ts) if (i % 2 == 0) == (which == "dev")] or ts   # new set = test templates
         return rng.choice(own)
 
     def gold_cells(c, m, ys):
@@ -235,7 +235,7 @@ def make(db, outdir, seed=7, fresh=None):
                 c, m, y = rng.choice(mine)
                 if need_years == 1 or len(years[c]) >= need_years:
                     return c, m, y
-            raise RuntimeError("cell nahi mila")
+            raise RuntimeError("cell not found")
 
         def add(kind, expect, q, cs, ms, req, allowed, g):
             rows.append({"kind": kind, "expect": expect, "question": q, "companies": "|".join(cs),
@@ -317,13 +317,13 @@ def make(db, outdir, seed=7, fresh=None):
             r["id"] = f"{'D' if which == 'dev' else 'X' if which == 'test' else 'N'}{i:03d}"
         path = outdir / f"sql_{which}.csv"
         if path.exists():
-            raise SystemExit(f"{path} pehle se hai (freeze). Naya banana ho to pehle khud delete karo.")
+            raise SystemExit(f"{path} already exists (frozen). To rebuild it, delete it yourself first.")
         with path.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, fieldnames=FIELDS)
             w.writeheader()
             w.writerows(uniq)
         kinds = Counter(r["kind"] for r in uniq)
-        print(f"{path}: {len(uniq)} sawal  ({sum(r['expect'] for r in uniq)} number, "
+        print(f"{path}: {len(uniq)} questions  ({sum(r['expect'] for r in uniq)} number, "
               f"{sum(1 - r['expect'] for r in uniq)} negative)  " + ", ".join(f"{k} {v}" for k, v in kinds.items()))
 
 
@@ -332,24 +332,24 @@ def make(db, outdir, seed=7, fresh=None):
 def load_set(outdir, which):
     path = outdir / f"sql_{which}.csv"
     if not path.exists():
-        raise SystemExit(f"{path} nahi mila. Pehle:  python STAGE_1/eval_sql.py make")
+        raise SystemExit(f"{path} not found. First run:  python STAGE_1/eval_sql.py make")
     with path.open(encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
 def grade(row, src):
-    """Ek sawal -> dict(trigger, company, metric, years, value, pass, why)."""
+    """One question -> dict(trigger, company, metric, years, value, pass, why)."""
     expect = row["expect"] == "1"
     got = src is not None
     res = {"id": row["id"], "kind": row["kind"], "question": row["question"], "expect": expect, "triggered": got}
     if not expect:
         res["pass"] = not got
-        res["why"] = "" if not got else "[D1] bana jab nahi banna chahiye tha: " + ", ".join(
+        res["why"] = "" if not got else "[D1] built when it should not have been: " + ", ".join(
             sorted({f"{r['company']}/{r['metric']}" for r in src["rows"]}))
         return res
     if not got:
         res.update({"company": False, "metric": False, "years": False, "value": False, "pass": False,
-                    "why": "[D1] nahi bana"})
+                    "why": "[D1] not built"})
         return res
     want_c = set(row["companies"].split("|"))
     want_m = set(row["metrics"].split("|"))
@@ -363,17 +363,17 @@ def grade(row, src):
     why = []
     res["company"] = got_c == want_c
     if not res["company"]:
-        why.append(f"company {sorted(got_c)} (chahiye {sorted(want_c)})")
+        why.append(f"company {sorted(got_c)} (expected {sorted(want_c)})")
     res["metric"] = got_m == want_m
     if not res["metric"]:
-        why.append(f"metric {sorted(got_m)} (chahiye {sorted(want_m)})")
+        why.append(f"metric {sorted(got_m)} (expected {sorted(want_m)})")
     yok = True
     for c in want_c:
         for m in want_m:
             ys = {y for (cc, mm, y) in cell if cc == c and mm == m}
             if not req <= ys or not ys <= allowed:
                 yok = False
-                why.append(f"{c}/{m} saal {sorted(ys)} (chahiye {sorted(req)}, ijazat {sorted(allowed)})")
+                why.append(f"{c}/{m} years {sorted(ys)} (expected {sorted(req)}, allowed {sorted(allowed)})")
     res["years"] = yok
     vok = True
     for k, gv in gold.items():
@@ -410,7 +410,7 @@ def run(db, store, outdir, which, quiet=False):
         results.append(grade(row, src))
     out = outdir / f"sql_{which}_results.json"
     out.write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"\n{len(rows)} sawal, {time.time() - t0:.0f} sec  ->  {out}")
+    print(f"\n{len(rows)} questions, {time.time() - t0:.0f} sec  ->  {out}")
     report(results, which)
     return results
 
@@ -424,16 +424,16 @@ def report(results, which):
     pos = [r for r in results if r["expect"]]
     neg = [r for r in results if not r["expect"]]
     print(f"\nSQL ROUTING -- {which.upper()} set\n")
-    print(f"  Number sawal par [D1] bana (recall):        {pct(sum(r['triggered'] for r in pos), len(pos))}")
-    print(f"  Doosre sawal par [D1] nahi bana:            {pct(sum(not r['triggered'] for r in neg), len(neg))}")
+    print(f"  [D1] built for number questions (recall):  {pct(sum(r['triggered'] for r in pos), len(pos))}")
+    print(f"  [D1] not built for other questions:        {pct(sum(not r['triggered'] for r in neg), len(neg))}")
     trig = [r for r in pos if r["triggered"]]
-    for f, label in (("company", "Company sahi"), ("metric", "Metric sahi"), ("years", "Saal sahi"),
+    for f, label in (("company", "Company right"), ("metric", "Metric right"), ("years", "Years right"),
                      ("value", "Number = SEC")):
-        print(f"  {label + ' (jahan [D1] bana):':<44}{pct(sum(r[f] for r in trig), len(trig))}")
+        print(f"  {label + ' (where [D1] built):':<44}{pct(sum(r[f] for r in trig), len(trig))}")
     allp = sum(r["pass"] for r in results)
-    print(f"\n  END-TO-END (number sawal):                  {pct(sum(r['pass'] for r in pos), len(pos))}")
-    print(f"  END-TO-END (sab sawal):                     {pct(allp, len(results))}")
-    print("\n  Qism ke hisaab se:")
+    print(f"\n  END-TO-END (number questions):             {pct(sum(r['pass'] for r in pos), len(pos))}")
+    print(f"  END-TO-END (all questions):                {pct(allp, len(results))}")
+    print("\n  By type:")
     by = defaultdict(list)
     for r in results:
         by[r["kind"]].append(r)
@@ -442,16 +442,16 @@ def report(results, which):
         print(f"    {k:<20}{p:>4}/{len(rs):<4}{100 * p / len(rs):6.1f}%")
     fails = [r for r in results if not r["pass"]]
     if fails:
-        print(f"\n  Fail ({len(fails)}), pehle 25:")
+        print(f"\n  Fail ({len(fails)}), first 25:")
         for r in fails[:25]:
             print(f"    {r['id']} [{r['kind']}] {r['question'][:60]:<60}  {r['why'][:110]}")
     print()
 
 
 def regold(db, outdir, which):
-    """Gold ko dobara SEC se nikalo (sawal wahi, sirf sahi jawab). Sirf tab jab gold banane ki logic mein bug
-    saabit ho -- jaise insaani spot-check ne Dell FY2019 mein agle saal ka number pakra. Purani file .v1 ban kar
-    rehti hai aur har badla hua number print hota hai (changelog)."""
+    """Re-extract gold from SEC (same questions, only the gold answers). Only when the gold-building logic is proven
+    buggy -- e.g. the human spot-check caught next year's number for Dell FY2019. The old file is kept as .v1
+    and every changed number is printed (changelog)."""
     path = outdir / f"sql_{which}.csv"
     rows = load_set(outdir, which)
     con = sqlite3.connect(db)
@@ -478,13 +478,13 @@ def regold(db, outdir, which):
         w.writerows(rows)
     print(f"{path}: {len(changed)} gold numbers badle (purani file: {backup.name})")
     for i, k, old, new in changed:
-        print(f"  {i}  {k}: {old:,.2f} -> " + (f"{new:,.2f}" if new is not None else "SEC mein ab nahi (purana rakha)"))
+        print(f"  {i}  {k}: {old:,.2f} -> " + (f"{new:,.2f}" if new is not None else "no longer in SEC (old value kept)"))
 
 
 def show(outdir, which):
     path = outdir / f"sql_{which}_results.json"
     if not path.exists():
-        raise SystemExit("Pehle run chalao.")
+        raise SystemExit("Run 'run' first.")
     for r in json.loads(path.read_text(encoding="utf-8")):
         if not r["pass"]:
             print(f"{r['id']} [{r['kind']}] {r['question']}\n    -> {r['why']}")
@@ -501,13 +501,13 @@ def main():
     ap.add_argument("--dir", default="STAGE_1/eval")
     sub = ap.add_subparsers(dest="cmd", required=True)
     mk = sub.add_parser("make")
-    mk.add_argument("--fresh", help="naya held-out set ka naam, jaise test2 (dev/test se alag cells)")
+    mk.add_argument("--fresh", help="name of a new held-out set, e.g. test2 (cells separate from dev/test)")
     mk.add_argument("--seed", type=int, default=7)
     rg = sub.add_parser("regold")
     rg.add_argument("--set", required=True)
     for name in ("run", "show"):
         s = sub.add_parser(name)
-        s.add_argument("--set", default="dev", help="dev, test, ya naya set (test2 ...)")
+        s.add_argument("--set", default="dev", help="dev, test, or a new set (test2 ...)")
     a = ap.parse_args()
     outdir = Path(a.dir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -517,7 +517,7 @@ def main():
         regold(a.db, outdir, a.set)
     elif a.cmd == "run":
         if a.set != "dev":
-            print("TEST set: ye aakhri, ek dafa ka imtihan hai. Is ki ghaltiyan dekh kar code mat badlo.\n")
+            print("TEST set: this is the final, one-time test. Do not change code based on its errors.\n")
         run(a.db, a.store, outdir, a.set)
     else:
         show(outdir, a.set)
