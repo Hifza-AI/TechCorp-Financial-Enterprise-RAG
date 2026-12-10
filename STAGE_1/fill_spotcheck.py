@@ -1,6 +1,6 @@
 """
-fill_spotcheck.py  -  insaani spot-check ke faisle (PDF dekh kar, 25 Nov 2026) STAGE_1/eval/spotcheck.csv mein bharo.
-Har row Hifza ne PDF khol kar dekhi; yahan sirf wahi likha hai jo screenshot / PDF mein mila.
+fill_spotcheck.py  -  writes the human spot-check verdicts (checked against the PDFs, 25 Nov 2026) into
+STAGE_1/eval/spotcheck.csv. Hifza opened the PDF for every row; only what the screenshot / PDF showed is recorded.
 
     python STAGE_1/fill_spotcheck.py
     python STAGE_1/spotcheck.py report
@@ -78,7 +78,7 @@ DONE = {
 
 def main():
     if not PATH.exists():
-        raise SystemExit(f"{PATH} nahi mila. Pehle: python STAGE_1/spotcheck.py make")
+        raise SystemExit(f"{PATH} not found. First run: python STAGE_1/spotcheck.py make")
     with PATH.open(encoding="utf-8-sig") as f:
         rd = csv.DictReader(f)
         fields, rows = rd.fieldnames, list(rd)
@@ -94,7 +94,7 @@ def main():
         w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(rows)
-    print(f"{PATH}: {filled} rows bhari" + (f", in ka faisla nahi mila: {missing}" if missing else ""))
+    print(f"{PATH}: {filled} rows filled" + (f", no verdict found for: {missing}" if missing else ""))
 
 
 if __name__ == "__main__":
