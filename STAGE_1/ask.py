@@ -1,19 +1,19 @@
 """
-ask.py  -  retriever se sawal poochho; model sirf EK dafa load hota hai.
+ask.py  -  ask the retriever questions; the model loads only ONCE.
 
-Ek ek karke (interactive):   python STAGE_1/ask.py
-    Model load hone ke baad "Sawal>" aata hai: sawal likho, Enter dabao, results dekho, agla sawal likho.
-    Page bhi check karna ho to:   23 | What does Nike say about its competitors in fiscal 2017?
-    (23 = PDF viewer wala page number, jaise "23 / 140" -- page par chhapa hua number nahi)
-    Poora chunk dekhna ho to:     #2        (pichle sawal ka result [2] poora chhapta hai; #1, #3 ... waise hi)
-    Har result hamesha poora dikhana ho to:   python STAGE_1/ask.py --full
-    Band karne ke liye: exit  (ya khaali Enter)
+One at a time (interactive):   python STAGE_1/ask.py
+    After the model loads, a "Question>" prompt appears: type a question, press Enter, read the results, repeat.
+    To also check a page:   23 | What does Nike say about its competitors in fiscal 2017?
+    (23 = the PDF viewer's page number, e.g. "23 / 140" -- not the number printed on the page)
+    To see a whole chunk:   #2        (prints result [2] of the last question in full; #1, #3 ... likewise)
+    To always show every result in full:   python STAGE_1/ask.py --full
+    To quit: exit  (or an empty Enter)
 
-File se, sab ek saath:      python STAGE_1/ask.py STAGE_1/my_questions.txt
-    Har line ek sawal (upar wali shakal mein); "#" wali aur khaali lines chhod di jaati hain.
+From a file, all at once:   python STAGE_1/ask.py STAGE_1/my_questions.txt
+    One question per line (in the shape above); lines starting with "#" and empty lines are skipped.
 
-Dono mein har sawal ke baad nateeja my_questions_results.json mein save hota hai (review page mein khulta hai),
-aur aakhir mein marking list + "Page check" ki ginti aati hai. retriever.py ko chhedta nahi.
+In both modes the results are saved after every question to my_questions_results.json (opens in the review page),
+and at the end a marking list + the "Page check" count are printed. Does not modify retriever.py.
 """
 import argparse
 import json
@@ -29,7 +29,7 @@ STOP = {"exit", "quit", "q", "band", "bas"}
 
 
 def parse_line(line):
-    """'23 | sawal' -> (23, 'sawal');  'sawal' -> (None, 'sawal')"""
+    """'23 | question' -> (23, 'question');  'question' -> (None, 'question')"""
     m = re.match(r"^(?:p(?:age)?\s*)?(\d{1,4})\s*\|\s*(.+)$", line.strip(), re.I)
     return (int(m.group(1)), m.group(2).strip()) if m else (None, line.strip())
 
@@ -44,13 +44,13 @@ def read_questions(path):
 
 
 def show_full(resp, i):
-    """Pichle sawal ke result [i] ka POORA text (terminal mein sirf 2-3 lines ka preview aata hai)."""
+    """The FULL text of result [i] of the last question (the terminal shows only a 2-3 line preview)."""
     if not resp or not resp.get("matched"):
-        print("    Pichla sawal nahi hai ya us ka koi result nahi tha.")
+        print("    There is no previous question, or it had no results.")
         return
     rs = resp["results"]
     if not 1 <= i <= len(rs):
-        print(f"    #1 se #{len(rs)} tak hi hain.")
+        print(f"    Only #1 to #{len(rs)} exist.")
         return
     r = rs[i - 1]
     pg = r.get("page_numbers") or []
@@ -75,7 +75,7 @@ def ask_one(retriever, page, q, k, log, cat, full=False):
         ranks = ([i for i, r in enumerate(resp["results"], 1) if page in (r.get("page_numbers") or [])]
                  if resp["matched"] else [])
         entry.update(expected_page=page, page_ranks=ranks)
-        print(f"\n    Tumhara page {page}: " + (f"#{ranks[0]} mein mila  ✓" if ranks else f"top {k} mein nahi  ✗"))
+        print(f"\n    Your page {page}: " + (f"found at #{ranks[0]}  ✓" if ranks else f"not in the top {k}  ✗"))
     entry.update(resp)
     log.append(entry)
 
@@ -88,64 +88,64 @@ def save(log, out):
 def summary(log, k, out):
     if not log:
         return
-    print("\n\nMARKING LIST  (company aur saal bhi dekhna;  ✓ jawab mila | ~ adhoora | ✗ nahi mila)")
+    print("\n\nMARKING LIST  (check the company and year too;  ✓ answered | ~ partial | ✗ not found)")
     for x in log:
         if x["matched"]:
             r = x["results"][0]
             pg = r["page_numbers"]
             got = f"#1: {r['company_display']} {r['year']} p{min(pg) if pg else '?'}"
         else:
-            got = "nahi mila"
+            got = "not found"
         q_ = x["question"] if len(x["question"]) <= 60 else x["question"][:57] + "..."
         extra = ""
         if "expected_page" in x:
             extra = (f"  [page {x['expected_page']}: #{x['page_ranks'][0]}]" if x["page_ranks"]
-                     else f"  [page {x['expected_page']}: nahi]")
+                     else f"  [page {x['expected_page']}: no]")
         print(f"[ ] Q{x['n']:02d}  {q_:<60}  -> {got}{extra}")
     withp = [x for x in log if "expected_page" in x]
     if withp:
         top5 = sum(1 for x in withp if x["page_ranks"])
         top1 = sum(1 for x in withp if x["page_ranks"] and x["page_ranks"][0] == 1)
-        print(f"\nPage check: {top5}/{len(withp)} sawalon mein tumhara page top {k} mein aaya (#1 par: {top1}).")
-        print("Page na mile tab bhi jawab ho sakta hai (agla / pichla page): '>>' wali lines padh kar faisla karo.")
-    print(f"\nPoore results: {out}  (review page mein 'JSON file chuno' se kholo)")
+        print(f"\nPage check: {top5}/{len(withp)} questions had your page in the top {k} (at #1: {top1}).")
+        print("The answer can be there even without the page (next / previous page): read the '>>' lines and decide.")
+    print(f"\nFull results: {out}  (open it in the review page via the JSON file picker)")
 
 
 def main():
     try:
-        sys.stdout.reconfigure(errors="replace")    # output file mein bhejo (> out.txt) to bhi crash na ho
+        sys.stdout.reconfigure(errors="replace")    # do not crash when output goes to a file (> out.txt)
     except (AttributeError, ValueError):
         pass
-    ap = argparse.ArgumentParser(description="Retriever se sawal poochho (model ek dafa load)")
-    ap.add_argument("file", nargs="?", help="sawalon ki .txt file; na do to ek ek karke poochho")
-    ap.add_argument("-k", type=int, default=5, help="kitne results (default 5)")
+    ap = argparse.ArgumentParser(description="Ask the retriever questions (model loads once)")
+    ap.add_argument("file", nargs="?", help="a .txt file of questions; without it, ask one at a time")
+    ap.add_argument("-k", type=int, default=5, help="how many results (default 5)")
     ap.add_argument("--store", default="STAGE_1/vector_store")
     ap.add_argument("--out", default=None,
-                    help="results file (default: my_questions_<tareekh>_<waqt>.json -- har run ki alag file, purani nahi mitti)")
-    ap.add_argument("--full", action="store_true", help="har result ka poora chunk chhapo (sirf preview nahi)")
+                    help="results file (default: my_questions_<date>_<time>.json -- a new file per run, older ones are kept)")
+    ap.add_argument("--full", action="store_true", help="print every result's full chunk (not just a preview)")
     a = ap.parse_args()
     if not a.out:
         a.out = time.strftime("my_questions_%Y%m%d_%H%M.json")
 
     qs = read_questions(a.file) if a.file else None
     if a.file and not qs:
-        raise SystemExit(f"{a.file} mein koi sawal nahi mila (har line ek sawal; # wali lines chhod di jaati hain).")
+        raise SystemExit(f"{a.file}: no questions found (one question per line; lines starting with # are skipped).")
     retriever = Retriever(a.store)
     log = []
     if qs:
-        cat = f"Mere sawal ({Path(a.file).name})"
-        print(f"{a.file}: {len(qs)} sawal")
+        cat = f"My questions ({Path(a.file).name})"
+        print(f"{a.file}: {len(qs)} questions")
         for page, q in qs:
             ask_one(retriever, page, q, a.k, log, cat, a.full)
             save(log, a.out)
     else:
-        cat = "Mere sawal (ek ek karke)"
-        print("\nModel tayyar hai. Sawal likho aur Enter dabao.")
-        print("Page bhi check karna ho to:  23 | sawal      Poora chunk:  #2      Band karne ke liye: exit")
+        cat = "My questions (one at a time)"
+        print("\nModel ready. Type a question and press Enter.")
+        print("To check a page:  23 | question      Full chunk:  #2      To quit: exit")
         last = None
         while True:
             try:
-                line = input("\nSawal> ").strip()
+                line = input("\nQuestion> ").strip()
             except (EOFError, KeyboardInterrupt):
                 print()
                 break
