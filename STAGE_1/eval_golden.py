@@ -1,33 +1,33 @@
 """
-eval_golden.py  -  Asli users jaise sawalon (golden set) par retriever ka imtihan.
+eval_golden.py  -  retriever evaluation on realistic user questions (the golden set).
 
-Chalao:   python STAGE_1/eval_golden.py               (retriever.py ke FEATURES jaise hain, waise)
-          python STAGE_1/eval_golden.py --ablation    (har naya sudhaar alag naapta hai, ~1-2 min)
-          python STAGE_1/eval_golden.py --off fresh,expand   (kuch sudhaar band karke dekho)
-Sawal:    STAGE_1/golden_questions.csv   (Excel / Google Sheets mein kholo, review karo, CSV mein save karo)
-Nateeja:  terminal mein score + har fail sawal ke top 3 chunks;  STAGE_1/eval/golden_results.csv
-          --ablation par:  STAGE_1/eval/golden_ablation.txt
+Run:      python STAGE_1/eval_golden.py               (with retriever.py's FEATURES as they are)
+          python STAGE_1/eval_golden.py --ablation    (measures each feature separately, ~1-2 min)
+          python STAGE_1/eval_golden.py --off fresh,expand   (try with some features off)
+Questions: STAGE_1/golden_questions.csv   (open in Excel / Google Sheets, review, save as CSV)
+Output:   score in the terminal + top 3 chunks of every failed question;  STAGE_1/eval/golden_results.csv
+          with --ablation:  STAGE_1/eval/golden_ablation.txt
 
-golden_questions.csv ke columns:
-  id        G01, G02 ... (Claude ka draft, aap ne review kiya)   H01, H02 ... (aap ke apne haath se likhe)
-  question  sawal apne alfaaz mein (jaise analyst / investor poochega). Heading copy mat karo.
-  company   kis company ka (Nike, Walmart ...). Do companies: "Costco|Home Depot". Anjaan company: khaali.
-  year      wohi fiscal saal jo company statements ke column par likhti hai (2025). Do saal: "2024|2025".
-            Jo baat har saal same hai (headquarters ...): khaali chhod do -> koi bhi saal chalega.
-  answer    PDF se HU-BA-HU: number jaise chhapa ("51,362", bina $ aur "million" ke),
-            ya jawab wale jumle se 3-10 alfaaz ka tukda ("two reportable segments, Square and Cash App").
-            Kai jawab "|" se: number/text/latest mein "|" = KOI BHI EK kaafi;  compare/calc mein "|" = SAB chahiye.
-            Jis sawal ka jawab data mein hai hi nahi: NOT_FOUND
+Columns of golden_questions.csv:
+  id        G01, G02 ... (Claude's draft, reviewed by the author)   H01, H02 ... (written by hand)
+  question  the question in your own words (as an analyst / investor would ask). Do not copy a heading.
+  company   which company (Nike, Walmart ...). Two companies: "Costco|Home Depot". Unknown company: empty.
+  year      the fiscal year the company prints on its statement columns (2025). Two years: "2024|2025".
+            For facts that are the same every year (headquarters ...): leave empty -> any year counts.
+  answer    VERBATIM from the PDF: a number as printed ("51,362", without $ and "million"),
+            or a 3-10 word piece of the answer sentence ("two reportable segments, Square and Cash App").
+            Several answers with "|": for number/text/latest "|" = ANY ONE is enough;  for compare/calc ALL are needed.
+            A question whose answer is not in the data at all: NOT_FOUND
   type      number / text / compare / calc / latest / out_of_scope
-  page      PDF ka page (viewer wala physical page) -- baad mein Gemini ki citation check karne ke kaam aayega
-  notes     ye sawal kya parakhta hai (zaroori nahi)
+  page      the PDF page (the viewer's physical page) -- used later to check the answer's citations
+  notes     what the question tests (optional)
 
-Sahi kab:  top 5 mein koi chunk -> company sahi + saal sahi (agar likha hai) + text mein "answer" mile.
-           compare/calc: har hissa (dono saal / dono company ka number) top 5 mein mile.
-           NOT_FOUND wale sawal par retriever "nahi mila" kahe to sahi.
-"Gol jawab" (alag line mein): number 3,131 (million) ki jagah text mein "$3.1 billion" likha ho to bhi sahi.
-           Asal score sakht (exact) wala hi hai; gol wala sirf dikhata hai ke kitne fail asal mein theek the.
-Excel "442,111" ko 442111 bana de to bhi chalega -- number commas ke saath ya baghair dono tarah milta hai.
+Correct when: a top-5 chunk has the right company + right year (if given) + the "answer" text.
+           compare/calc: every part (both years / both companies' numbers) is found in the top 5.
+           For NOT_FOUND questions, the retriever saying "not found" is correct.
+"Rounded answer" (separate line): "$3.1 billion" in the text instead of the number 3,131 (million) also counts.
+           The real score is the strict (exact) one; the rounded one only shows how many failures were actually fine.
+If Excel turns "442,111" into 442111 that still works -- numbers match with or without commas.
 """
 import argparse
 import csv
@@ -40,10 +40,10 @@ from retriever import FEATURES, Retriever, ablation_variants, display_name
 
 FIELDS = ["id", "question", "company", "year", "answer", "type", "page", "notes"]
 NUMERIC = re.compile(r"^[\s$(]*-?\d[\d,]*(?:\.\d+)?\s*\)?%?$")
-ALL_PARTS = {"compare", "calc"}          # in sawalon mein "|" = sab hisse chahiye
+ALL_PARTS = {"compare", "calc"}          # for these questions "|" = all parts are needed
 TYPES = {"number", "text", "compare", "calc", "latest", "out_of_scope"}
 YEAR_OK = re.compile(r"^\s*(?:(?:19|20)\d{2}\s*(?:\|\s*(?:19|20)\d{2}\s*)*)?$")   # "", "2025", "2024|2025"
-AUTHORS = {"G": "G = Claude draft + review", "H": "H = haath se likhe"}
+AUTHORS = {"G": "G = Claude draft + review", "H": "H = written by hand"}
 
 
 def norm(t):
@@ -53,7 +53,7 @@ def norm(t):
 
 
 def num_regex(a):
-    """'442,111' ya '442111' (Excel) -> dono '442,111' aur '442111' se milta hai, '1442,111' se nahi."""
+    """'442,111' or '442111' (Excel) -> matches both '442,111' and '442111', not '1442,111'."""
     s = re.search(r"\d[\d,]*(?:\.\d+)?", a).group(0)
     whole, _, dec = s.partition(".")
     d = whole.replace(",", "")
@@ -67,7 +67,7 @@ def num_regex(a):
 
 
 def rounded_regex(a):
-    """3,131 -> '3.1 billion' / '3.13 billion';  442,111 (thousands) -> '442.1 million'.  None agar chhota number."""
+    """3,131 -> '3.1 billion' / '3.13 billion';  442,111 (thousands) -> '442.1 million'.  None for a small number."""
     s = re.search(r"\d[\d,]*(?:\.\d+)?", a).group(0)
     n = float(s.replace(",", ""))
     if n < 1000:
@@ -114,32 +114,32 @@ def read_rows(path):
     header = [h.strip().lstrip("﻿").lower() for h in next(rd, [])]
     missing = [f for f in ("id", "question", "answer") if f not in header]
     if missing:
-        raise SystemExit(f"CSV ke header mein ye columns nahi mile: {missing}. Header hona chahiye: {','.join(FIELDS)}")
+        raise SystemExit(f"These columns are missing from the CSV header: {missing}. The header should be: {','.join(FIELDS)}")
     for ln, cells in enumerate(rd, start=2):
         if not any(c.strip() for c in cells):
             continue
         if len(cells) > len(header) and any(c.strip() for c in cells[len(header):]):
-            problems.append(f"line {ln}: {len(cells)} khaane hain, {len(header)} hone chahiye "
-                            f"(jawab mein comma ho to Excel mein likho, ya poore khaane ko \"...\" mein band karo)")
+            problems.append(f"line {ln}: {len(cells)} cells, expected {len(header)} "
+                            f"(if the answer has a comma, type it in Excel, or wrap the whole cell in \"...\")")
             continue
         row = {h: (cells[i].strip() if i < len(cells) else "") for i, h in enumerate(header)}
         if not row.get("question"):
             continue
         typ = (row.get("type") or "").strip().lower()
         if typ and typ not in TYPES:
-            problems.append(f"line {ln} ({row.get('id')}): type '{row.get('type')}' samajh nahi aaya -- row ke khaane "
-                            f"khisak gaye? (koi khaali khaana ya comma ghayab). Ye sawal score mein NAHI gina.")
+            problems.append(f"line {ln} ({row.get('id')}): type '{row.get('type')}' not understood -- did the row's cells "
+                            f"shift? (an empty cell or a missing comma). This question is NOT scored.")
             continue
         if not YEAR_OK.match(row.get("year") or ""):
-            problems.append(f"line {ln} ({row.get('id')}): year '{row.get('year')}' sahi nahi (2025 ya 2024|2025 ya "
-                            f"khaali) -- row ke khaane khisak gaye? Ye sawal score mein NAHI gina.")
+            problems.append(f"line {ln} ({row.get('id')}): year '{row.get('year')}' is invalid (2025 or 2024|2025 or "
+                            f"empty) -- did the row's cells shift? This question is NOT scored.")
             continue
         rows.append(row)
     return rows, problems
 
 
 def find_rank(resp, ms, comps, years, all_parts, lenient):
-    """Sahi jawab kis rank par mila (None = top k mein nahi), aur har hisse ka pehla rank."""
+    """The rank where the gold answer was found (None = not in the top k), and the first rank of each part."""
     first = [None] * len(ms)
     for j, res in enumerate(resp["results"], 1):
         if comps and res["company"] not in comps:
@@ -166,7 +166,7 @@ def evaluate(r, rows, k, warn=None):
         for name in [x.strip() for x in (q.get("company") or "").split("|") if x.strip()]:
             found = r._detect_companies(name) or r._detect_companies(name.title())
             if not found and warn is not None:
-                warn.append(f"{q['id']}: company '{name}' index mein pehchani nahi gayi (naam check karo)")
+                warn.append(f"{q['id']}: company '{name}' not recognised in the index (check the name)")
             comps |= found
         years = {int(y) for y in re.findall(r"(?:19|20)\d{2}", q.get("year") or "")}
         resp = r.search(q["question"], top_k=k)
@@ -177,7 +177,7 @@ def evaluate(r, rows, k, warn=None):
         else:
             ms = matchers(ans)
             if not ms and warn is not None:
-                warn.append(f"{q['id']}: 'answer' khaali hai")
+                warn.append(f"{q['id']}: 'answer' is empty")
             allp = typ in ALL_PARTS
             rank, first = find_rank(resp, ms, comps, years, allp, lenient=False)
             rank_l, _ = find_rank(resp, ms, comps, years, allp, lenient=True)
@@ -212,27 +212,27 @@ def main():
     ap.add_argument("--store", default="STAGE_1/vector_store")
     ap.add_argument("--out", default="STAGE_1/eval/golden_results.csv")
     ap.add_argument("-k", type=int, default=10)
-    ap.add_argument("--off", default="", help="comma separated sudhaar band karo: " + ",".join(FEATURES))
-    ap.add_argument("--ablation", action="store_true", help="har naya sudhaar on/off kar ke alag naapo")
+    ap.add_argument("--off", default="", help="comma-separated features to switch off: " + ",".join(FEATURES))
+    ap.add_argument("--ablation", action="store_true", help="measure each feature separately by switching it on/off")
     a = ap.parse_args()
 
     rows, problems = read_rows(a.questions)
-    print(f"{len(rows)} sawal mile ({a.questions}).")
+    print(f"{len(rows)} questions found ({a.questions}).")
     for p in problems:
         print("  ⚠️ ", p)
     r = Retriever(a.store)
     feats = dict(FEATURES)
     for f in [x.strip() for x in a.off.split(",") if x.strip()]:
         if f not in feats:
-            ap.error(f"'{f}' koi sudhaar nahi. In mein se: {', '.join(feats)}")
+            ap.error(f"'{f}' is not a feature. Choose from: {', '.join(feats)}")
         feats[f] = False
 
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     if a.ablation:
-        L = [f"GOLDEN ABLATION  |  {len(rows)} sawal  |  {a.questions}",
-             "(Hit@5 = sakht/exact;  'gol bhi' = '$3.1 billion' jaisa gol jawab bhi sahi;  OOS = 'nahi mila' sahi)", "",
-             f"{'Variant':18s} {'Hit@5':>7s} {'gol bhi':>8s} {'Hit@10':>7s} {'dHit@5':>7s} | {'OOS':>6s}"]
+        L = [f"GOLDEN ABLATION  |  {len(rows)} questions  |  {a.questions}",
+             "(Hit@5 = strict/exact;  'rounded' = a rounded answer like '$3.1 billion' also counts;  OOS = correct 'not found')", "",
+             f"{'Variant':18s} {'Hit@5':>7s} {'rounded':>8s} {'Hit@10':>7s} {'dHit@5':>7s} | {'OOS':>6s}"]
         base = None
         for name, fv in ablation_variants():
             r.features = dict(fv)
@@ -240,9 +240,9 @@ def main():
             base = s["h5"] if base is None else base
             L.append(f"{name:18s} {s['h5']:7.1%} {s['h5l']:8.1%} {s['h10']:7.1%} {100 * (s['h5'] - base):+6.1f}  | "
                      f"{s['oos'][0]:>2d}/{s['oos'][1]:<3d}")
-            print(f"  {name} ho gaya")
-        L += ["", "dHit@5 = pehli line (base) ke muqable kitne points (+ acha, - bura). Jo sudhaar dono test sets mein - de,",
-              "use retriever.py ke FEATURES mein False kar dena."]
+            print(f"  {name} done")
+        L += ["", "dHit@5 = points versus the first line (base) (+ better, - worse). A feature that is - on both test sets",
+              "should be set to False in retriever.py FEATURES."]
         text = "\n".join(L)
         print("\n" + text)
         (out.parent / "golden_ablation.txt").write_text(text, encoding="utf-8")
@@ -255,22 +255,22 @@ def main():
 
     # ---------------- score ----------------
     off = [f for f, v in feats.items() if not v]
-    print(f"\nGOLDEN SET  |  {len(results)} sawal  |  {secs:.0f} sec  |  band sudhaar: {', '.join(off) or 'koi nahi'}\n")
+    print(f"\nGOLDEN SET  |  {len(results)} questions  |  {secs:.0f} sec  |  features off: {', '.join(off) or 'none'}\n")
     bytype = defaultdict(list)
     for x in results:
         bytype[x["typ"]].append(x)
     inscope = [x for x in results if x["typ"] != "out_of_scope"]
-    table("Qism", [(n, R) for n, R in sorted(bytype.items()) if n != "out_of_scope"] + [("SAB (in-scope)", inscope)])
+    table("Type", [(n, R) for n, R in sorted(bytype.items()) if n != "out_of_scope"] + [("ALL (in-scope)", inscope)])
     s = summary_line(results)
-    print(f"\nGol (rounded) jawab bhi sahi maan kar: Hit@5 {s['h5l']:.1%}  (sakht: {s['h5']:.1%})")
+    print(f"\nCounting rounded answers as correct too: Hit@5 {s['h5l']:.1%}  (strict: {s['h5']:.1%})")
     O = bytype.get("out_of_scope", [])
     if O:
-        print(f"out_of_scope: {sum(x['ok'] for x in O)}/{len(O)} sahi 'nahi mila' kaha")
+        print(f"out_of_scope: {sum(x['ok'] for x in O)}/{len(O)} correctly said 'not found'")
 
     groups = sorted({x["author"] for x in results})
     if len(groups) > 1:
         print()
-        table("Kis ne likha (in-scope)", [(AUTHORS.get(g, g), [x for x in inscope if x["author"] == g]) for g in groups])
+        table("Written by (in-scope)", [(AUTHORS.get(g, g), [x for x in inscope if x["author"] == g]) for g in groups])
         for g in groups:
             Og = [x for x in O if x["author"] == g]
             if Og:
@@ -278,26 +278,26 @@ def main():
     for w in warn:
         print("  ⚠️ ", w)
 
-    # ---------------- fail sawal ----------------
+    # ---------------- failed questions ----------------
     fails = [x for x in results if not x["ok"]]
-    print(f"\nFAIL ({len(fails)}):" if fails else "\nKoi fail nahi.")
+    print(f"\nFAIL ({len(fails)}):" if fails else "\nNo failures.")
     for x in fails:
         q, resp = x["q"], x["resp"]
         exp = "NOT_FOUND" if x["typ"] == "out_of_scope" else f"{q.get('company', '')} {q.get('year', '')} -> {q.get('answer', '')}"
         if x["ok_l"]:
-            where = f"gol jawab #{x['rank_l']} par mila (asal mein theek)"
+            where = f"rounded answer found at #{x['rank_l']} (actually fine)"
         elif x["rank"]:
-            where = f"#{x['rank']} par mila (top 5 se bahar)"
+            where = f"found at #{x['rank']} (outside the top 5)"
         elif not resp["matched"]:
-            where = "kuch nahi mila: " + (resp["reason"] or "")
+            where = "nothing found: " + (resp["reason"] or "")
         elif x["typ"] == "out_of_scope":
-            where = "jawab de diya (asal mein 'nahi mila' kehna tha)"
+            where = "answered (should have said 'not found')"
         elif any(x["first"]):
-            where = "adhoora -- " + ", ".join(f"{m[0]} {'#' + str(f) if f else 'NAHI mila'}" for m, f in zip(x["ms"], x["first"]))
+            where = "partial -- " + ", ".join(f"{m[0]} {'#' + str(f) if f else 'NOT found'}" for m, f in zip(x["ms"], x["first"]))
         else:
-            where = "top 10 mein nahi"
+            where = "not in the top 10"
         print(f"\n[{q['id']}] ({x['typ']}) {q['question']}")
-        print(f"   sahi jawab: {exp}   |   retriever: {where}")
+        print(f"   gold answer: {exp}   |   retriever: {where}")
         for j, res in enumerate(resp["results"][:3], 1):
             pg = res["page_numbers"]
             pg = f"{min(pg)}" if pg else "?"
