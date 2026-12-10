@@ -1,22 +1,22 @@
 """
-spotcheck.py  -  Serving layer (financials) ki INSAANI jaanch: random numbers ko asal PDF khol kar dekho.
+spotcheck.py  -  HUMAN check of the serving layer (financials): open the real PDF for random numbers.
 
-    python STAGE_1/spotcheck.py make       (ek dafa: STAGE_1/eval/spotcheck.csv -- 60 random rows, FREEZE)
-    python STAGE_1/spotcheck.py report     (tum CSV bhar do, phir: kitne sahi, 95% CI ke saath)
+    python STAGE_1/spotcheck.py make       (once: STAGE_1/eval/spotcheck.csv -- 60 random rows, FREEZE)
+    python STAGE_1/spotcheck.py report     (after filling the CSV: how many are right, with 95% CI)
 
-Kyun: eval_sql.py routing naapta hai (sawal -> sahi row). Magar gold aur serving dono SEC ka WAHI concept use
-karte hain, is liye "kya ye concept asal mein wahi number hai jo 10-K ke statement mein likha hai?" sirf insaan
-PDF dekh kar bata sakta hai. Companies ise "manual QA sample" kehti hain.
+Why: eval_sql.py measures routing (question -> right row). But gold and serving both use the SAME SEC concept, so
+only a human looking at the PDF can tell whether that concept really is the number printed in the 10-K statement.
+Companies call this a "manual QA sample".
 
-CSV mein har row: company, saal, metric, hamara number, aur kahan dekhna hai (file, page agar maloom, statement).
-Tum 3 khaane bharo (Excel mein kholo):
-    pdf_value   PDF mein jo number dikha (jaisa likha, misaal "51,217")
-    verdict     Y = hamara number sahi (rounding ka farq chalega)
-                N = ghalat (ya ghalat line item, jaise net sales ki jagah total revenues)
-                ? = PDF mein dhoondh nahi saki / samajh nahi aaya
-    comment     kuch bhi (zaroori nahi)
+Each CSV row: company, year, metric, our number, and where to look (file, page if known, statement).
+Fill 3 cells (open in Excel):
+    pdf_value   the number shown in the PDF (as printed, e.g. "51,217")
+    verdict     Y = our number is right (rounding differences are fine)
+                N = wrong (or the wrong line item, e.g. total revenues instead of net sales)
+                ? = could not find it in the PDF / unclear
+    comment     anything (optional)
 
-Har saal ki 10-K ke statement mein wahi saal ka number dekhna hai (as originally reported) -- restated nahi.
+Look at that year's number in that year's own 10-K statement (as originally reported) -- not restated.
 """
 import argparse
 import csv
@@ -40,12 +40,12 @@ WHERE = {
     "rnd": "Income statement -- research and development",
     "total_assets": "Balance sheet -- total assets",
     "total_liabilities": "Balance sheet -- total liabilities",
-    "equity": "Balance sheet -- total shareholders' equity (company ka, noncontrolling ke baghair)",
+    "equity": "Balance sheet -- total shareholders' equity (the company's, excluding noncontrolling)",
     "cash": "Balance sheet -- cash and cash equivalents",
     "operating_cash_flow": "Cash flow statement -- net cash provided by operating activities",
     "capex": "Cash flow statement -- capital expenditures / purchases of property, plant and equipment",
 }
-# Kis status se kitne (zyada khatre wale hisson se zyada): total 60
+# How many per status (more from the riskier groups): total 60
 PLAN = [("sec_verified", None, 20), ("sec_only", "standard", 10), ("sec_only", "mismatch", 10),
         ("sec_only", "fallback", 8), ("sec_only", "missed", 6), ("pdf", None, 6)]
 FIELDS = ["id", "company", "fiscal_year", "metric", "our_value", "our_exact", "status", "group", "file_name", "page",
@@ -60,16 +60,16 @@ def group_of(status, note):
         return "pdf"
     if "standard" in note:
         return "standard"
-    if "agli filing" in note:
+    if "later filing" in note:
         return "fallback"
-    if "row nahi thi" in note:
+    if "no row in the PDF" in note:
         return "missed"
     return "mismatch"
 
 
 def make(db, out, seed=13):
     if out.exists():
-        raise SystemExit(f"{out} pehle se hai (freeze). Naya banana ho to pehle khud delete karo.")
+        raise SystemExit(f"{out} already exists (frozen). To rebuild it, delete it yourself first.")
     con = sqlite3.connect(db)
     rows = con.execute("SELECT company, fiscal_year, metric, value, status, file_name, page, xbrl_concept, note "
                        "FROM financials WHERE value IS NOT NULL AND status != 'pdf_suspect'").fetchall()
@@ -92,8 +92,8 @@ def make(db, out, seed=13):
                         "our_value": fmt(v, m), "our_exact": exact, "status": st, "group": g,
                         "file_name": fn or "", "page": pg or "(statement dhoondo)", "where_to_look": WHERE[m],
                         "sec_concept": xc or "", "note": note or "", "pdf_value": "", "verdict": "", "comment": ""})
-    print(f"{out}: {len(picked)} rows  ->  Excel mein kholo, pdf_value / verdict (Y/N/?) / comment bharo, CSV hi "
-          f"save karo.")
+    print(f"{out}: {len(picked)} rows  ->  open in Excel, fill pdf_value / verdict (Y/N/?) / comment, and save "
+          f"as CSV.")
     for status, sub, n in PLAN:
         key = status if sub is None else sub
         print(f"  {key:<14}{sum(1 for g, _ in picked if g == key):>4}")
@@ -111,7 +111,7 @@ def wilson(k, n, z=1.96):
 
 def report(out):
     if not out.exists():
-        raise SystemExit("Pehle:  python STAGE_1/spotcheck.py make")
+        raise SystemExit("First run:  python STAGE_1/spotcheck.py make")
     with out.open(encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     done = [r for r in rows if r["verdict"].strip().upper() in ("Y", "N")]
@@ -127,8 +127,8 @@ def report(out):
     if done:
         lo, hi = wilson(k, len(done))
         print(f"\n  KUL: {k}/{len(done)} = {100 * k / len(done):.1f}%   (95% CI {100 * lo:.1f}-{100 * hi:.1f})")
-        print("  Note: groups barabar nahi (khatre wale hisse zyada liye) -- asal serving accuracy is se behtar hogi;")
-        print("        sec_verified group (zyada-tar rows) ka number alag dekho.")
+        print("  Note: groups are not proportional (riskier groups oversampled) -- real serving accuracy is higher than this;")
+        print("        see the sec_verified group (most rows) separately.")
     bad = [r for r in done if r["verdict"].strip().upper() == "N"] + unsure
     if bad:
         print("\n  N / ? rows:")
@@ -139,7 +139,7 @@ def report(out):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Serving layer ka insaani spot-check")
+    ap = argparse.ArgumentParser(description="Human spot-check of the serving layer")
     ap.add_argument("--db", default="STAGE_1/facts.db")
     ap.add_argument("--out", default="STAGE_1/eval/spotcheck.csv")
     sub = ap.add_subparsers(dest="cmd", required=True)
