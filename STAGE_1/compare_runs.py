@@ -1,10 +1,10 @@
 """
-compare_runs.py  -  do eval runs ka muqabla, sawal-ba-sawal (ablation: SQL [D1] ke baghair vs saath).
+compare_runs.py  -  compare two evaluation runs question by question (ablation: without vs with SQL [D1]).
 
     python STAGE_1/compare_runs.py STAGE_1/eval/cmp_gptoss120b_v3.json STAGE_1/eval/cmp_gptoss120b_sql.json
 
-Dikhata hai: dono mein judge kitna sahi, number sawal kitne sahi, faithfulness -- aur sirf woh sawal jin ka
-judge badla (behtar / bura). Sawal dono runs mein mile tabhi gine jaate hain (barabar muqabla).
+Shows, for both runs: judge accuracy, number questions answered correctly, faithfulness -- and only the questions
+whose judge verdict changed (better / worse). A question counts only if it is in both runs (a fair comparison).
 """
 import json
 import math
@@ -31,7 +31,7 @@ def wilson(k, n, z=1.96):
 
 
 def number_mark(d):
-    from eval_answers import number_in_answer          # wahi qaida jo eval_answers ki report mein
+    from eval_answers import number_in_answer          # the same rule as in the eval_answers report
     return number_in_answer({"type": d.get("type"), "answer": d.get("gold"), "question": d.get("question")},
                             d.get("answer") or "")
 
@@ -44,8 +44,8 @@ def stats(rows):
     j = [d for d in rows if verdict(d) in RANK]
     ok = sum(verdict(d) == "correct" for d in j)
     faith = sum(not (d.get("judge") or {}).get("unsupported") for d in j)
-    # Number check dobara jawab se nikaalo (eval_answers ki report jaisa): purani files mein number_match field
-    # sirf kuch sawalon par likha hua hai, us par chalne se dono runs ka hisaab barabar nahi rehta.
+    # Recompute the number check from the answer (as in the eval_answers report): older files store number_match
+    # for only some questions, so relying on it would not count both runs the same way.
     marks = [(d, number_mark(d)) for d in rows]
     num = [d for d, m in marks if m is not None]
     nok = sum(bool(m) for _, m in marks if m is not None)
@@ -68,28 +68,28 @@ def main():
     ids = sorted(set(a) & set(b), key=lambda i: int(i[1:]))
     ids = [i for i in ids if verdict(a[i]) in RANK and verdict(b[i]) in RANK]
     if not ids:
-        raise SystemExit("Dono runs mein judge kiye hue mushtarka sawal nahi mile.")
+        raise SystemExit("No judged questions are common to both runs.")
     A, B = [a[i] for i in ids], [b[i] for i in ids]
-    print(f"\nMUQABLA ({len(ids)} mushtarka sawal, dono ka judge hua)\n  A = {sys.argv[1]}\n  B = {sys.argv[2]}\n")
+    print(f"\nCOMPARISON ({len(ids)} common questions, judged in both)\n  A = {sys.argv[1]}\n  B = {sys.argv[2]}\n")
     for name, rows in (("A", A), ("B", B)):
         n, ok, faith, nn, nok = stats(rows)
         print(f"{name}:")
         print(line("judge: correct", ok, n))
-        print(line("faithfulness (koi unsupported nahi)", faith, n))
+        print(line("faithfulness (nothing unsupported)", faith, n))
         if nn:
-            print(line("number sawal: sahi number jawab mein", nok, nn))
+            print(line("number questions: right number in answer", nok, nn))
     sd = [i for i in ids if b[i].get("structured")]
-    print(f"\nB mein [D1] (SQL) wale sawal: {len(sd)}" + (f"  ({', '.join(sd)})" if sd else ""))
+    print(f"\nQuestions with [D1] (SQL) in B: {len(sd)}" + (f"  ({', '.join(sd)})" if sd else ""))
     if sd:
         sa = sum(verdict(a[i]) == "correct" for i in sd)
         sb = sum(verdict(b[i]) == "correct" for i in sd)
-        print(f"  in sawalon par judge correct:  A {sa}/{len(sd)}  ->  B {sb}/{len(sd)}")
+        print(f"  judge correct on these:  A {sa}/{len(sd)}  ->  B {sb}/{len(sd)}")
     better = [i for i in ids if RANK[verdict(b[i])] > RANK[verdict(a[i])]]
     worse = [i for i in ids if RANK[verdict(b[i])] < RANK[verdict(a[i])]]
-    print(f"\nBehtar hue ({len(better)}):")
+    print(f"\nBetter ({len(better)}):")
     for i in better:
         print(f"  {i:<5} {verdict(a[i])} -> {verdict(b[i])}  {'[D1] ' if b[i].get('structured') else ''}{a[i]['question'][:70]}")
-    print(f"Bure hue ({len(worse)}):")
+    print(f"Worse ({len(worse)}):")
     for i in worse:
         print(f"  {i:<5} {verdict(a[i])} -> {verdict(b[i])}  {'[D1] ' if b[i].get('structured') else ''}{a[i]['question'][:70]}")
     print()
