@@ -1,29 +1,29 @@
 """
-financials_db.py  -  SQL track ki SERVING (gold) layer: har company + fiscal year + metric ka EK final number,
-jo answer layer seedha use karegi.
+financials_db.py  -  the SERVING (gold) layer of the SQL track: ONE final number per company, fiscal year and
+metric, used directly by the answer layer.
 
 Layers (medallion):
-    raw       facts.db -> tables / facts       PDF ka har cell (~1M rows)
-    curated   facts.db -> metrics / checks     PDF se 12 metrics + apni checks          (metrics_db.py)
-    external  facts.db -> xbrl_facts           SEC ka official XBRL (~1.3M facts)        (xbrl_db.py)
-    check     facts.db -> validation           PDF vs SEC milan                          (validate_xbrl.py)
-    serving   facts.db -> financials           YEH FILE: reconcile kar ke ek final number
+    raw       facts.db -> tables / facts       every PDF table cell (~1M rows)
+    curated   facts.db -> metrics / checks     12 metrics from the PDFs + own checks     (metrics_db.py)
+    external  facts.db -> xbrl_facts           the SEC's official XBRL (~1.3M facts)     (xbrl_db.py)
+    check     facts.db -> validation           PDF vs SEC comparison                    (validate_xbrl.py)
+    serving   facts.db -> financials           THIS FILE: reconciled to one final number
 
-Banao:   python STAGE_1/financials_db.py build
-Dekho:   python STAGE_1/financials_db.py show Nike revenue
+Build:   python STAGE_1/financials_db.py build
+Show:    python STAGE_1/financials_db.py show Nike revenue
          python STAGE_1/financials_db.py show Apple net_income 2023
-Hisaab:  python STAGE_1/financials_db.py report
+Report:  python STAGE_1/financials_db.py report
 
-Reconcile ka qaida (industry mein "source of truth" chunna):
-    PDF = SEC (match)      -> SEC ka number, PDF ka page citation ke saath        status sec_verified
-    PDF != SEC (mismatch)  -> SEC ka number (PDF parser ne ghalat row chuni)       status sec_only
-    sirf SEC (PDF ne miss) -> SEC ka number                                        status sec_only
-    us filing ke XBRL mein nahi -> SEC ki doosri 10-K (agle saal ka comparative column) se, upar wala qaida
-    sirf PDF (SEC mein kahin nahi)-> PDF ka number, curated status ke saath         status pdf_verified /
+Reconciliation rule (choosing the "source of truth"):
+    PDF = SEC (match)      -> the SEC number, with the PDF page as citation       status sec_verified
+    PDF != SEC (mismatch)  -> the SEC number (the PDF parser picked a wrong row)   status sec_only
+    SEC only (PDF missed)  -> the SEC number                                       status sec_only
+    not in that filing's XBRL -> the SEC's other 10-K (next year's comparative column), same rule as above
+    PDF only (not in SEC)  -> the PDF number, with its curated status             status pdf_verified /
                                                                                     pdf_unchecked / pdf_conflict
-    sirf PDF, magar company ke SEC numbers se 5x door -> pdf_suspect (answer mein use nahi hota)
-Har number "as originally reported" hai -- us saal ke 10-K mein jo chhapa tha (restated nahi).
-value: USD mein (EPS: USD per share).
+    PDF only, but 5x away from the company's SEC numbers -> pdf_suspect (never used in answers)
+Every number is "as originally reported": what that year's 10-K printed (not restated).
+value: in USD (EPS: USD per share).
 """
 import argparse
 import re
@@ -98,9 +98,9 @@ def sec_url(cik, accn):
 
 
 def sec_fallback(con, comp, fy, metric, off=0):
-    """Jab validation ko is saal ki filing ka number na mile: SEC ke KISI bhi 10-K mein is fiscal year ka number
-    (aksar agle saal ki filing ka "pichla saal" column). -> (concept, value, accn) ya None.
-    Saal ka qaida validate_xbrl.pick_accn jaisa: period ka saal = fy + off (company ka apna qaida)."""
+    """When validation finds no number in this year's filing: this fiscal year's number from ANY SEC 10-K
+    (usually the "prior year" column of the next filing). -> (concept, value, accn) or None.
+    Year rule as in validate_xbrl.pick_accn: period year = fy + off (each company's own rule)."""
     cs = ALL_CONCEPTS[metric]
     unit = "USD/shares" if metric == "eps_diluted" else "USD"
     rows = con.execute(
@@ -121,15 +121,15 @@ def sec_fallback(con, comp, fy, metric, off=0):
                 continue
         good.append((concept, value, e, filed or "", accn))
     if good:
-        # concept-preference, phir saal ka aakhri din (period end), phir sab se pehle file hua (as reported)
+        # concept preference, then the year end (period end), then the earliest filed (as reported)
         good.sort(key=lambda g: (cs.index(g[0]), -g[2].toordinal(), g[3]))
         return good[0][0], good[0][1], good[0][4], good[0][2]
     return None
 
 
 def prior_in_filing(con, comp, accn, concept, metric, end=None):
-    """Isi filing (accn) mein pichle saal ka number: wahi concept, period ~1 saal pehle khatam. Company ne
-    accounting badli ho (jaise ASC 606) to ye restated number hota hai -- saal-ba-saal badlao isi se sahi hai."""
+    """The prior year's number in this same filing (accn): same concept, period ending ~1 year earlier. If the
+    company changed its accounting (e.g. ASC 606) this is the restated number, so year-on-year change is right."""
     unit = "USD/shares" if metric == "eps_diluted" else "USD"
     by_end = {}
     for value, start, e in con.execute("SELECT value, start, end FROM xbrl_facts WHERE company=? AND concept=? "
@@ -146,7 +146,7 @@ def prior_in_filing(con, comp, accn, concept, metric, end=None):
                 continue
         by_end.setdefault(e, value)
     ends = sorted(by_end, reverse=True)
-    ref = end or (ends[0] if ends else None)       # end: fallback number ka apna period (agli filing se aaya ho)
+    ref = end or (ends[0] if ends else None)       # end: the fallback number's own period
     for e in ends:
         if ref and 330 <= (ref - e).days <= 400:
             return by_end[e]
@@ -159,17 +159,17 @@ def build(db):
     need = [t for t in ("metrics", "validation", "validation_missed", "xbrl_companies", "xbrl_facts")
             if not con.execute("SELECT name FROM sqlite_master WHERE name=?", (t,)).fetchone()]
     if need:
-        raise SystemExit(f"Table nahi mili: {need}. Pehle metrics_db.py build, xbrl_db.py load, validate_xbrl.py run.")
+        raise SystemExit(f"Table not found: {need}. Run metrics_db.py build, xbrl_db.py load, validate_xbrl.py run.")
     con.executescript(SCHEMA)
     cik = dict(con.execute("SELECT company, cik FROM xbrl_companies"))
-    # sec rows ke liye: us saal ki PDF file (document citation)
+    # for SEC rows: that year's PDF file (document citation)
     files = {(c, fy): f for c, fy, f in con.execute(
         "SELECT company, fiscal_year, MIN(file_name) FROM metrics GROUP BY company, fiscal_year")}
 
     rows = {}
-    own_accn = {}          # key -> accn jis se number liya (prior_value isi filing se)
+    own_accn = {}          # key -> the accn the number came from (prior_value comes from the same filing)
     any_accn = {}
-    fb_end = {}            # fallback rows: number ka period end (agli filing mein ye "current" period nahi hota)
+    fb_end = {}            # fallback rows: the number's period end (in the next filing it is not the "current" period)
     fallback_n = 0
     standard_differs = 0
     acc = accession_map(con)
@@ -183,9 +183,10 @@ def build(db):
         url = sec_url(cik.get(comp), accn)
         if result in ("match", "mismatch") and accn:
             own_accn[key] = any_accn[key] = accn
-            # Ek metric = ek tareef: hamesha pehla (standard) concept -- jaise net income = NetIncomeLoss (company
-            # ke shareholders ka), revenue = Revenues (total). PDF ne doosri line pakri ho (net sales, ya
-            # noncontrolling ke saath net income) to bhi number standard wala; PDF page tabhi jab woh isi se mile.
+            # One metric = one definition: always the first (standard) concept, e.g. net income = NetIncomeLoss
+            # (attributable to the company's shareholders), revenue = Revenues (total). If the PDF picked another
+            # line (net sales, or net income incl. noncontrolling interest) the standard number is still served;
+            # the PDF page is cited only when it matches that number.
             a = pick_accn(acc.get(comp, []), fy, offs.get(comp, 0))
             vals = xbrl_values(con, comp, a[0], a[3], metric) if a and a[0] == accn else []
             pc, pv = vals[0] if vals else (xc, xv)
@@ -197,9 +198,9 @@ def build(db):
                              f"PDF ki row doosri line item thi ({xc}); standard {pc} liya")
             else:
                 rows[key] = (pv, "sec_only", "sec", fname, None, None, our_text, our_unit, pc, url,
-                             "PDF parser ka number SEC se nahi mila -- SEC ka number liya")
+                             "PDF parser number did not match SEC -- SEC number used")
             continue
-        # no_xbrl: pehle SEC ki doosri filings mein dhoondo
+        # no_xbrl: first look in the SEC's other filings
         fb = sec_fallback(con, comp, fy, metric, offs.get(comp, 0))
         if fb:
             fallback_n += 1
@@ -208,10 +209,10 @@ def build(db):
             own_accn[key], fb_end[key] = a, e
             if matches(our_val, v, metric):
                 rows[key] = (v, "sec_verified", "pdf+sec", fname, page, label, our_text, our_unit, c,
-                             sec_url(cik.get(comp), a), "SEC number agli filing se")
+                             sec_url(cik.get(comp), a), "SEC number from a later filing")
             else:
                 rows[key] = (v, "sec_only", "sec", fname, None, None, our_text, our_unit, c, sec_url(cik.get(comp), a),
-                             "SEC number agli filing se; PDF parser ka number nahi mila")
+                             "SEC number from a later filing; no PDF parser number")
             continue
         if metric == "eps_diluted":
             v = our_val
@@ -221,9 +222,9 @@ def build(db):
             v = None
         st = {"verified": "pdf_verified", "conflict": "pdf_conflict"}.get(status, "pdf_unchecked")
         rows[key] = (v, st, "pdf", fname, page, label, our_text, our_unit, None, None,
-                     None if v is not None else "unit maloom nahi -- number dollars mein nahi badla")
+                     None if v is not None else "unit unknown -- number not converted to dollars")
 
-    # SEC mein hai, PDF curated ne miss kiya
+    # in the SEC data, missed by the PDF curated layer
     accn_of = {(c, fy): a for c, fy, a in con.execute(
         "SELECT company, fiscal_year, MIN(xbrl_accn) FROM validation WHERE xbrl_accn IS NOT NULL "
         "GROUP BY company, fiscal_year")}
@@ -233,8 +234,8 @@ def build(db):
             own_accn[(comp, fy, metric)] = any_accn[(comp, fy, metric)] = accn_of[(comp, fy)]
         rows.setdefault((comp, fy, metric), (xv, "sec_only", "sec", files.get((comp, fy)), None, None, None, None,
                                              xc, sec_url(cik.get(comp), accn_of.get((comp, fy))),
-                                             "PDF curated layer mein row nahi thi"))
-    # hamare har filing-saal ke liye: jo metric abhi bhi khaali hai, SEC ki doosri filings se
+                                             "no row in the PDF curated layer"))
+    # for each of our filing years: any metric still empty comes from the SEC's other filings
     for comp, fy in files:
         for metric in METRIC_LABELS:
             if (comp, fy, metric) in rows:
@@ -250,8 +251,8 @@ def build(db):
                 rows[(comp, fy, metric)] = (v, "sec_only", "sec", files[(comp, fy)], None, None, None, None, c,
                                             sec_url(cik.get(comp), a), f"no PDF row; SEC value from {where}")
 
-    # sanity guard: sirf-PDF number agar company ke SEC numbers (isi metric) se 5x se zyada door ho -> pdf_suspect
-    # (misaal: Boeing ka "total assets" kisi segment ki chhoti balance sheet se -- apni check pass kar leta hai)
+    # sanity guard: a PDF-only number more than 5x away from the company's SEC numbers (same metric) -> pdf_suspect
+    # (e.g. Boeing "total assets" taken from a small segment balance sheet, which passes its own checks)
     suspect = 0
     sec_vals = {}
     for (comp, fy, metric), r in rows.items():
@@ -268,7 +269,7 @@ def build(db):
             rows[key] = (r[0], "pdf_suspect") + r[2:10] + (
                 f"SEC ke baqi saalon ({fmt(med, metric)} ke aas paas) se bohat door -- answer mein use nahi",)
 
-    # pichle saal ka number usi filing ke comparative column se (restatement ke baad wala, "same basis")
+    # the prior year's number from the same filing's comparative column (after restatement, "same basis")
     priors = 0
     out = []
     for k, v in rows.items():
@@ -279,13 +280,13 @@ def build(db):
     con.executemany("INSERT INTO financials VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", out)
     con.commit()
     con.close()
-    print(f"Serving layer ban gayi ({time.time() - t0:.0f} sec): {len(rows):,} rows "
-          f"(SEC fallback {fallback_n}, pdf_suspect {suspect}, pichle saal ka comparative {priors}, "
-          f"PDF ki row standard concept se alag {standard_differs})")
+    print(f"Serving layer built ({time.time() - t0:.0f} sec): {len(rows):,} rows "
+          f"(SEC fallback {fallback_n}, pdf_suspect {suspect}, prior-year comparatives {priors}, "
+          f"PDF row differs from the standard concept {standard_differs})")
     report(db)
 
 
-# ---------------------------------------------------------------- answer layer ke liye (import karo)
+# ---------------------------------------------------------------- for the answer layer (import these)
 
 def resolve_company(con, name):
     comps = [r[0] for r in con.execute("SELECT DISTINCT company FROM financials")]
@@ -302,8 +303,8 @@ def resolve_metric(name):
 
 
 def lookup(con, company, metric, years=None):
-    """[{company, fiscal_year, metric, label, value, status, source, file_name, page, sec_url, ...}] saal ki tarteeb
-    mein. company/metric pehle resolve_company / resolve_metric se pakke karo."""
+    """[{company, fiscal_year, metric, label, value, status, source, file_name, page, sec_url, ...}] in year
+    order. Resolve company / metric first with resolve_company / resolve_metric."""
     q = "SELECT * FROM financials WHERE company=? AND metric=?"
     args = [company, metric]
     if years:
@@ -321,8 +322,8 @@ def lookup(con, company, metric, years=None):
 
 
 def pct_text(new, base):
-    """' (+7.6%)' -- sirf jab dono positive hon. Loss se profit (ya ulta) par percent gumraah karta hai
-    (Watts 2016: -90.1 -> 145.0 ko "+260.9%" likhna), is liye wahan percent nahi, sirf saaf bayan."""
+    """' (+7.6%)', only when both values are positive. From a loss to a profit (or back) a percent misleads
+    (Watts 2016: -90.1 -> 145.0 as "+260.9%"), so there it gives a plain statement instead."""
     if base is None or base <= 0 or new < 0:
         return " (percent not meaningful: one value is negative)"
     return f" ({100 * (new - base) / base:+.1f}%)"
@@ -341,14 +342,14 @@ def fmt(v, metric):
     return f"{sign}${a:,.0f}"
 
 
-# ---------------------------------------------------------------- answer layer: sawal -> structured source
+# ---------------------------------------------------------------- answer layer: question -> structured source
 
-# Sawal mein metric ke alfaaz (pehle khaas, phir aam).  Sirf "kitna / kya tha" jaise number sawalon ke liye.
+# Metric words in a question (specific first, then general). Only for number questions ("how much", "kitna").
 METRIC_PATTERNS = [
     ("eps_diluted", r"\b(?:diluted )?(?:eps|earnings per (?:diluted )?share)\b"),
     ("gross_profit", r"\bgross (?:profit|margin)\b"),
     ("operating_income", r"\b(?:operating (?:income|profit|loss)|income from operations)\b"),
-    # "profit" akela = net income ("gross profit" / "operating profit" nahi)
+    # "profit" alone = net income (not "gross profit" / "operating profit")
     # Roman Urdu (munafa / nuqsan, "loss hua") and a bare "income" that is not another income line also count.
     ("net_income", r"\b(?:net (?:income|earnings|profit|loss)|(?<!gross )(?<!operating )prof(?:its?|ir|et|ts?)|"
                    r"(?<!gross )(?<!operating )profitab\w*|bottom line|lost money|"
@@ -358,7 +359,7 @@ METRIC_PATTERNS = [
                    r"(?<!operating )(?<!other )(?<!interest )(?<!investment )(?<!comprehensive )(?<!before )"
                    r"(?<!pretax )(?<!pre-tax )(?<!taxable )\bincome\b(?! tax| before| from| statements?| taxes)"),
     ("rnd", r"\b(?:r ?& ?d|r and d|research and development)\b"),
-    # "assets" / "liabilities" akele = total (current / intangible / lease wagaira nahi)
+    # "assets" / "liabilities" alone = total (not current, intangible, lease ...)
     ("total_assets", r"\b(?:total assets|(?<!current )(?<!intangible )(?<!net )(?<!other )(?<!tax )assets)\b"),
     ("total_liabilities", r"\b(?:total liabilities|(?<!current )(?<!contingent )(?<!lease )(?<!other )(?<!tax )"
                           r"liabilities)\b"),
@@ -366,7 +367,7 @@ METRIC_PATTERNS = [
     ("operating_cash_flow", r"\b(?:operating cash flows?|cash flows? (?:from|provided by) operati\w*|"
                             r"cash (?:provided|generated|from|flow from) (?:by |from )?operati\w*|"
                             r"net cash from operati\w*)\b"),
-    # "cash" akela = cash and cash equivalents (cash flow / free cash / cash dividends nahi)
+    # "cash" alone = cash and cash equivalents (not cash flow, free cash or cash dividends)
     ("cash", r"\b(?:cash and cash equivalents|cash on hand|cash balance|"
              r"(?<!free )(?<!net )cash(?! (?:flows?|from|provided|generated|used|dividends?|paid|taxes|"
              r"conversion|returned|and equivalents)))\b|\bcash and equivalents\b"),
@@ -374,10 +375,10 @@ METRIC_PATTERNS = [
     ("revenue", r"\b(?:revenues?|revnues?|revenu|reveune|net sales|total sales|sales|top ?line|"
                 r"(?<!inventory )(?<!asset )turnover)\b"),
 ]
-# Bayani sawal (policy / kyun / kaise) -> structured number ki zaroorat nahi
+# Descriptive questions (policy / why / how) need no structured number
 DESCRIPTIVE = re.compile(r"\b(?:recogni[sz]\w*|polic\w*|why|strategy|risks?|describe|explain|segment\w*|"
                          r"drivers?|factors?|guidance|outlook)\b", re.I)
-# "which year was it highest", "10 saal", "sabse zyada" -> every year on record, not just the last three
+# "which year was it highest", "10 saal" (10 years), "sabse zyada" (the most) -> every year on record
 TREND = re.compile(r"\b(?:trend|over the (?:years|past|last)|history|historical|since|each year|every year|"
                    r"saalon|har saal|\d+ (?:saal|years)|ten years|highest|lowest|best year|worst year|"
                    r"which year|what year|kis saal|kon(?:se|si)? saal|sabse (?:zyada|ziada|kam)|record|"
@@ -400,8 +401,8 @@ def detect_metrics(question):
     return [m for m, rx in METRIC_PATTERNS if re.search(rx, q)][:3]
 
 
-# Saalon ki range: "2019-2022", "2019 through 2022", "from 2019 until 2022", ya "har saal / each year ... 2019 to 2022"
-# -> beech ke saal bhi.  "change from 2019 to 2022" / "2019 vs 2022" -> sirf dono kinare.
+# Year ranges: "2019-2022", "2019 through 2022", "from 2019 until 2022", or "har saal / each year ... 2019 to 2022"
+# -> the years in between too. "change from 2019 to 2022" / "2019 vs 2022" -> only the two ends.
 RANGE = re.compile(r"((?:19|20)\d{2})\s*(?:-|–|—|through|thru|until|till)\s*(?:fy\s*)?((?:19|20)\d{2})", re.I)
 SPAN = re.compile(r"((?:19|20)\d{2})\s*(?:to|and|se)\s*(?:fy\s*)?(?:fiscal\s*)?((?:19|20)\d{2})", re.I)
 EVERY = re.compile(r"\b(?:each|every|per|any) year\b|\bin which years?\b|\bannual(?:ly)?\b|\byearly\b|\byear by year\b|\bhar saal\b|"
@@ -604,8 +605,8 @@ def series_lines(comp, m, by_year, years, question):
 
 
 class FinancialData:
-    """Answer layer ke liye: sawal -> serving layer ke numbers ek 'source' ki shakal mein ([D1]).
-    Database na ho to available=False aur sab kuch pehle jaisa chalta hai."""
+    """For the answer layer: question -> serving-layer numbers as one 'source' ([D1]).
+    Without the database, available=False and everything runs as before."""
 
     def __init__(self, path):
         self.path = Path(path)
@@ -622,7 +623,7 @@ class FinancialData:
         return resolve_company(self.con, name) if self.available else None
 
     def source(self, question, companies, years, tag="D1"):
-        """-> source dict (build_sources jaisa) ya None."""
+        """-> a source dict (like build_sources) or None."""
         # "explain the trend" / "last five years and explain": still a number question
         wants_series = bool(LAST_N.search(question) or re.search(r"\btrend\b", question, re.I))
         premise = bool(PREMISE.search(question))
@@ -647,7 +648,7 @@ class FinancialData:
                     continue
                 by_year = {r["fiscal_year"]: r for r in rows}
                 if years:
-                    want = set(years) | {y - 1 for y in years if len(years) == 1}   # ek saal -> pichla bhi (badlao)
+                    want = set(years) | {y - 1 for y in years if len(years) == 1}   # one year -> the prior year too
                     pick = [r for r in rows if r["fiscal_year"] in want]
                 elif LAST_N.search(question):
                     n = LAST_N.search(question).group(1).lower()
@@ -655,7 +656,7 @@ class FinancialData:
                 elif TREND.search(question):
                     pick = rows
                 else:
-                    pick = rows[-3:]                                               # saal nahi diya -> aakhri 3
+                    pick = rows[-3:]                                               # no year given -> the last 3
                 if not pick:
                     continue
                 lines.append(f"{comp} -- {METRIC_LABELS[m]}" + (" (USD per share)" if m == "eps_diluted" else ""))
@@ -689,7 +690,7 @@ class FinancialData:
                                  f"{cite}{chg}")
                     rows_used.append(r)
                     first = first or r
-        if len(comps) >= 2:                      # companies ka farq bhi Python mein
+        if len(comps) >= 2:                      # the difference between companies, also in Python
             for m in metrics:
                 got = {}
                 for r in rows_used:
@@ -734,11 +735,11 @@ def show(db, company, metric, year=None):
     con = sqlite3.connect(db)
     comp, m = resolve_company(con, company), resolve_metric(metric)
     if not comp or not m:
-        print(f"Nahi mila: company={company!r} ({comp}) metric={metric!r} ({m}). Metrics: {', '.join(METRIC_LABELS)}")
+        print(f"Not found: company={company!r} ({comp}) metric={metric!r} ({m}). Metrics: {', '.join(METRIC_LABELS)}")
         return
     rows = lookup(con, comp, m, [year] if year else None)
     if not rows:
-        print(f"{comp} {METRIC_LABELS[m]}: koi row nahi")
+        print(f"{comp} {METRIC_LABELS[m]}: no rows")
         return
     print(f"{comp} -- {METRIC_LABELS[m]}")
     for r in rows:
@@ -760,15 +761,15 @@ def report(db):
         print(f"  {m:<22}{r[0]:>6}{r[1] or 0:>14}{r[2] or 0:>10}{r[3] or 0:>14}{r[4] or 0:>11}")
     st = dict(con.execute("SELECT status, COUNT(*) FROM financials GROUP BY status"))
     sec = sum(st.get(s, 0) for s in SEC_STATUSES)
-    print(f"\n  SEC se tasdeeq-shuda (sec_verified + sec_only): {sec:,}/{total:,} = {100 * sec / total:.1f}%")
-    print(f"  PDF page citation ke saath:                   {st.get('sec_verified', 0) + st.get('pdf_verified', 0):,}")
-    print(f"  Kamzor (pdf_unchecked / pdf_conflict):        "
-          f"{st.get('pdf_unchecked', 0)} / {st.get('pdf_conflict', 0)}  (answer mein ehtiyat ka note)")
-    print(f"  pdf_suspect (answer mein use nahi):           {st.get('pdf_suspect', 0)}\n")
+    print(f"\n  Backed by SEC (sec_verified + sec_only):       {sec:,}/{total:,} = {100 * sec / total:.1f}%")
+    print(f"  With a PDF page citation:                     {st.get('sec_verified', 0) + st.get('pdf_verified', 0):,}")
+    print(f"  Weak (pdf_unchecked / pdf_conflict):          "
+          f"{st.get('pdf_unchecked', 0)} / {st.get('pdf_conflict', 0)}  (answers add a caution note)")
+    print(f"  pdf_suspect (never used in answers):          {st.get('pdf_suspect', 0)}\n")
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Serving layer: PDF + SEC reconcile -> ek final number")
+    ap = argparse.ArgumentParser(description="Serving layer: reconcile PDF and SEC into one final number")
     ap.add_argument("--db", default="STAGE_1/facts.db")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build")
@@ -779,7 +780,7 @@ def main():
     s.add_argument("year", nargs="?", type=int)
     a = ap.parse_args()
     if not Path(a.db).exists():
-        raise SystemExit(f"Database nahi mila: {a.db}")
+        raise SystemExit(f"Database not found: {a.db}")
     {"build": lambda: build(a.db), "report": lambda: report(a.db),
      "show": lambda: show(a.db, a.company, a.metric, a.year)}[a.cmd]()
 
