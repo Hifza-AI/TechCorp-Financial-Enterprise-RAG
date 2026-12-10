@@ -1,73 +1,77 @@
 """
-retriever.py  -  Tumhari wahi Retriever class (wahi search() aur wahi jawab ka format), naye index ke saath.
+retriever.py  -  the Retriever class (same search() and the same result format), over the new index.
 
-Chalane ka tareeqa:
+How to run:
     python STAGE_1/retriever.py "Woodward 2025 total assets"
     python STAGE_1/retriever.py "net income" --company Nordson --year 2016
-    python STAGE_1/retriever.py "Rockwell Automation 2016 goodwill" --off strip      (ek sudhaar band kar ke dekho)
-    python STAGE_1/retriever.py --test          (neeche wale test sawal; VS Code ka ▷ Run bhi yahi chalata hai.
-                                                 Sahi jawab STAGE_1/test_questions.csv se; nateeja retriever_test_results.json)
+    python STAGE_1/retriever.py "Rockwell Automation 2016 goodwill" --off strip      (try with one feature off)
+    python STAGE_1/retriever.py --test          (the test questions below; VS Code's Run button does the same.
+                                                 Gold answers from STAGE_1/test_questions.csv; results in
+                                                 retriever_test_results.json)
 
-Doosre code se (Gemini wale step mein):
+From other code (the answer step):
     from retriever import Retriever
     r = Retriever()
     resp = r.search("What was Woodward's total assets in 2025?", top_k=5)
     # resp = {"matched": True/False, "reason": ..., "results": [ {score, rrf_score, company, company_display, year,
     #          section_path, page_numbers, chunk_type, text}, ... ]}
 
-v2: eval (441 sawal) ke 66 fail ek ek kar ke dekhe, un se 4 sudhaar. Har sudhaar FEATURES mein on/off hai taake
-eval_retriever.py --ablation har ek ka asar alag naap sake:
-  guard    Anjaan company ("What risks does Samsung face?") par "nahi mila". Pehle sirf list wale naam pakadta
-           tha; ab sawal ka subject (does X face / X's revenue / "X 2024 ...") dekhta hai.
-  clutter  Fehrist (table of contents, index, sirf page numbers) aur exhibit list ke bache tukde search mein
-           nahi aate. Asli numbers wala (5+ bade numbers) ya signature wala chunk kabhi nahi chhuta.
-  strip    Company ka naam (filter ban chuka) search ke alfaaz se nikal do. Warna "Northrop Grumman Corporation
-           is a leading..." jaise chunk sirf naam ki wajah se upar aate the. Saal bhi nikalta hai, magar number
-           wale sawal mein nahi (wahan saal sahi table / column dhoondne mein madad karta hai).
-  stmt     "total assets / revenue / D&A" jaise number wale sawal par asli financial statement (balance sheet,
-           income statement, cash flow) ko teesri list (RRF) se vote milta hai. Pehle notes / MD&A jeet jate the.
-v2.1 (v2 eval ke baqi 20 fail dekh kar):
-  strip    ab "according to its 2024 10-K", "annual report" jaise alfaaz bhi nikalta hai. Har chunk 10-K hi se hai,
-           in alfaaz se sirf "This Annual Report on Form 10-K ..." jaise boilerplate chunk upar aate the.
-  clutter  XBRL / Exhibit 101 ki fehrist ("(i) Consolidated Statements of ..., (ii) ...", "101.SCH ...") bhi.
-  dedup    Bina saal ke sawal par ek hi paragraph 5 saalon se 5 dafa aa jata tha. Ab hu-ba-hu wahi text ek
-           dafa aata hai (naye saal wala), baqi jagah doosri cheezein aati hain.
-v2.2 (golden set ke 56 asli-user jaise sawalon ke 23 fail dekh kar; zor paragraphs par):
-  recency  "currently", "now", "today", "nowadays" bhi = sab se naya saal (pehle sirf "current/latest").
-  fresh    Sawal mein saal na ho to sab se naye 10-K ke behtareen chunks ko ek extra vote (jaise stmt), kyun ke
-           "How many employees does Dell have?" mein user aaj ka number chahta hai. Purane saal bhi aate hain.
-  synonyms User ke alfaaz -> PDF ke alfaaz, sirf keyword (BM25) search mein: headcount -> employees,
+v2: the 66 failures of the evaluation (441 questions) were studied one by one, giving 4 features. Each can be
+switched off in FEATURES, so eval_retriever.py --ablation measures each one alone:
+  guard    An unknown company ("What risks does Samsung face?") gets "not found". It used to catch only listed
+           names; it now reads the subject of the question (does X face / X's revenue / "X 2024 ...").
+  clutter  Tables of contents, indexes, page-number lists and exhibit-list leftovers stay out of the search. A
+           chunk with real figures (5+ large numbers) or a signature is never dropped.
+  strip    The company name (already a filter) is removed from the search words; otherwise chunks such as
+           "Northrop Grumman Corporation is a leading..." ranked high on the name alone. The year is removed
+           too, except in number questions (there it helps find the right table and column).
+  stmt     For number questions ("total assets / revenue / D&A") the actual financial statement (balance sheet,
+           income statement, cash flow) gets a vote from a third list (RRF). Notes and MD&A used to win.
+v2.1 (from the remaining 20 failures of the v2 evaluation):
+  strip    also removes "according to its 2024 10-K", "annual report" and similar words. Every chunk comes from
+           a 10-K, so these words only lifted boilerplate such as "This Annual Report on Form 10-K ...".
+  clutter  also XBRL / Exhibit 101 lists ("(i) Consolidated Statements of ..., (ii) ...", "101.SCH ...").
+  dedup    Without a year, the same paragraph used to appear 5 times from 5 years. Identical text now appears
+           once (the newest year), leaving room for other content.
+v2.2 (from 23 failures on the golden set of 56 realistic user questions; focus on paragraphs):
+  recency  "currently", "now", "today", "nowadays" also mean the newest year (before: only "current/latest").
+  fresh    Without a year in the question, the best chunks of the newest 10-K get an extra vote (like stmt),
+           because "How many employees does Dell have?" asks for today's number. Older years still appear.
+  synonyms User words -> filing words, in keyword (BM25) search only: headcount -> employees,
            bottom line -> net income, audit firm -> auditor / Ernst & Young / Deloitte ...
-  stem     Keyword search lafz ke roop bhi pakadta hai: employ = employed = employees = employment.
-  names    Company ke naam mein spelling ki ghalti (Wallmart, Micorsoft) bhi pehchanta hai, aur poora
-           naam ("Dell Technologies") search ke alfaaz se nikalta hai.
-  oos2     Bahar ki mashhoor companies chhote huroof mein bhi pakadta hai (samsung, uber), aur company na
-           mile to "kitna milta julta" (confidence) check saal wale sawal par bhi lagta hai (FIFA 2022).
-           Ab ye check tab hi lagta hai jab index ki koi company sawal mein na ho ("Apple vs Samsung" theek).
-  diverse  Do companies ya do saal ka sawal: dono ke chunks baari baari (pehle sirf ek hi company aati thi).
-  expand   Har result ke saath usi section ka pichla aur agla chunk bhi (jawab aksar chunk ki had par toot'ta
-           hai, Gemini ko poori baat milni chahiye).
-v2.3 (22 Oct 2026) -- 100 sawal wale pehle test (pehla score 80/100) ki ghaltiyan dekh kar:
-  intent   "What does X make / sell", "growth plan / strategy", "auditor kaun tha" jaise sawal: Item 1 Business ka
-           overview, MD&A ka overview, ya auditor ke signature ("/s/ ... LLP") wala chunk ek extra vote leta hai.
-  typo     Sawal ka jo lafz data mein kabhi nahi aata aur kisi aam lafz se bohat milta hai, wo theek: proft -> profit.
-  roman    Roman Urdu ke aam alfaaz ka English matlab bhi search mein: banati -> make, bechti -> sell, kab bani -> founded.
-  tickers  Chhote / aam-lafz tickers sirf BARE huroof mein (PH, NOW, HD, COST, CRM ...), aur "nike's" / "apple's"
-           (possessive) chhote huroof mein bhi company.
-  words    Aam user ke kuch aur alfaaz -> 10-K ke alfaaz (sirf keyword search): layoffs -> restructuring workforce
+  stem     Keyword search matches word forms: employ = employed = employees = employment.
+  names    Recognises misspelt company names (Wallmart, Micorsoft) and removes the full name
+           ("Dell Technologies") from the search words.
+  oos2     Catches well-known outside companies in lower case too (samsung, uber), and when no company is found
+           the confidence check also applies to questions with a year (FIFA 2022). It applies only when no
+           indexed company is in the question ("Apple vs Samsung" is fine).
+  diverse  A question about two companies or two years: the two sides' chunks alternate (before, one side only).
+  expand   Each result carries the previous and next chunk of the same section (an answer often breaks at a
+           chunk boundary; the answer step needs the whole passage).
+v2.3 (22 Oct 2026) -- from the errors of the first 100-question test (first score 80/100):
+  intent   "What does X make / sell", "growth plan / strategy", "auditor kaun tha" (who was the auditor): the
+           Item 1 Business overview, the MD&A overview, or the auditor's signature chunk ("/s/ ... LLP") gets an
+           extra vote.
+  typo     A question word that never occurs in the data and is very close to a common word is corrected:
+           proft -> profit.
+  roman    Common Roman Urdu words also search with their English meaning: banati -> make, bechti -> sell,
+           kab bani -> founded.
+  tickers  Short / common-word tickers only in CAPITALS (PH, NOW, HD, COST, CRM ...), and "nike's" / "apple's"
+           (possessive) count as companies in lower case too.
+  words    More everyday words -> 10-K words (keyword search only): layoffs -> restructuring workforce
            reduction, profit -> net income, payout -> dividends, climate / carbon -> sustainability ...
-v2.4 (13 Nov 2026) -- supervisor demo (Amazon 2022, page 26) ki ghalti dekh kar:
-  heading  Sawal mein kisi SECTION ka title ho ("Management's Discussion and Analysis ...", "Risk Factors",
-           "Human Capital Resources") ya "Item 7" / "MD&A" -- to us section ke chunks ko extra vote, section ka
-           PEHLA chunk (jahan heading hai) sab se upar. Pehle sirf chunk ka text dekha jata tha, is liye wo chunks
-           aate the jin mein title cross-reference mein likha tha ("see Item 7 ...") aur section ka asli page nahi.
-           Number wale sawal (net income, revenue ...) par ye band rehta hai. Section titles ka index pehli baar
-           headings.json mein banta hai.
-Har sudhaar FEATURES mein on/off; eval_retriever.py --ablation aur eval_golden.py --ablation har ek ka asar
-alag naapte hain.
+v2.4 (13 Nov 2026) -- from the error in the supervisor's demo (Amazon 2022, page 26):
+  heading  When the question holds a SECTION title ("Management's Discussion and Analysis ...", "Risk Factors",
+           "Human Capital Resources") or "Item 7" / "MD&A", that section's chunks get an extra vote and its
+           FIRST chunk (where the heading is) ranks top. Before, only chunk text was searched, so chunks that
+           mention the title in a cross-reference ("see Item 7 ...") came up instead of the section's own page.
+           Off for number questions (net income, revenue ...). The section-title index is built once, in
+           headings.json.
+Every feature can be switched off in FEATURES; eval_retriever.py --ablation and eval_golden.py --ablation measure
+each one alone.
 
-Index dobara banane ki zaroorat NAHI. Pehli baar chalne par chunks ke flags (fehrist? statement?) ek dafa
-bante hain aur vector_store/flags.npz mein save ho jate hain (agli baar seedha load).
+The index does NOT need rebuilding. On the first run the chunk flags (table of contents? statement?) are built
+once and saved in vector_store/flags.npz (loaded directly afterwards).
 """
 import argparse
 import csv
@@ -87,7 +91,7 @@ import scipy.sparse as sp
 
 from build_embeddings import EmbeddingIndexBuilder, tok, section_str, INC_REF, EXHIBIT_REF, FORM_REF
 
-# Har sudhaar on/off. eval_retriever.py --ablation / eval_golden.py --ablation inhein badal badal kar naapte hain.
+# Each feature on/off. eval_retriever.py --ablation / eval_golden.py --ablation toggle them to measure each one.
 OLD_FEATURES = ["guard", "clutter", "strip", "stmt", "dedup"]                          # v2 / v2.1
 NEW_FEATURES = ["recency", "fresh", "synonyms", "stem", "names", "oos2", "diverse", "expand"]   # v2.2
 V23_FEATURES = ["intent", "typo", "roman", "tickers", "words"]                                        # v2.3
@@ -96,7 +100,7 @@ FEATURES = {f: True for f in OLD_FEATURES + NEW_FEATURES + V23_FEATURES + V24_FE
 
 
 def ablation_variants():
-    """v2.2 -> har v2.3 sudhaar akela -> v2.3 -> har v2.4 sudhaar akela -> sab on. Dono eval files yahi list use karti hain."""
+    """v2.2 -> each v2.3 feature alone -> v2.3 -> each v2.4 feature alone -> all on. Both evaluation files use this list."""
     base = {f: f not in V23_FEATURES + V24_FEATURES for f in FEATURES}
     v23 = {f: f not in V24_FEATURES for f in FEATURES}
     return ([("v2.2 (naye off)", base)] + [(f"+ {f}", dict(base, **{f: True})) for f in V23_FEATURES]
@@ -105,8 +109,8 @@ def ablation_variants():
 
 
 # ---------------------------------------------------------------------------------------------
-# Company ke doosre naam / ticker -> index wala naam. Sirf tab lagta hai jab wo company index mein ho.
-# (Google = Alphabet, META = Facebook, Block = Square, waghera.)  Naya naam chahiye to yahan likh do.
+# Other company names / tickers -> the indexed name. Applies only when that company is in the index.
+# (Google = Alphabet, META = Facebook, Block = Square, etc.)  Add new names here.
 # ---------------------------------------------------------------------------------------------
 EXTRA_ALIASES = {
     "alphabet": "Google", "googl": "Google", "goog": "Google",
@@ -127,7 +131,7 @@ EXTRA_ALIASES = {
     "csl": "Carlisle", "xyl": "Xylem Inc", "pnr": "Pentair plc", "wwd": "Woodward Inc", "cvx": "CHEVRON",
     "intu": "Intuit", "salesforce": "SalesForce", "cat": "Caterpillar",
 }
-# Jawab / citation mein dikhane wala saaf naam (index ka naam waisa hi rehta hai).
+# Clean name shown in answers / citations (the index name stays as it is).
 DISPLAY_NAMES = {
     "CHEVRON": "Chevron", "NORDSON": "Nordson", "NORTHROP": "Northrop Grumman", "KENNAMETAL": "Kennametal",
     "WATTS WATER TECHNOLOGIES": "Watts Water Technologies", "Colgate_Palmolive": "Colgate-Palmolive",
@@ -135,9 +139,9 @@ DISPLAY_NAMES = {
     "SalesForce": "Salesforce", "Ebay": "eBay", "Paypal": "PayPal", "Google": "Alphabet (Google)",
     "Woodward Inc": "Woodward", "Xylem Inc": "Xylem", "Pentair plc": "Pentair",
 }
-# Ye naam aam English lafz bhi hain -- sirf tab company maano jab sawal mein Capital se likhe hon (Block, Workday...)
+# These names are also common English words -- count them as companies only when capitalised (Block, Workday...)
 AMBIGUOUS = {"block", "workday", "southwest", "apple", "amazon", "meta", "graco", "intel", "nike", "cat"}
-# Pehla lafz alias na banao (bohat aam lafz): "union" (labor union), "home", "palo"...
+# Do not make the first word an alias (too common): "union" (labor union), "home", "palo"...
 NO_FIRST_WORD = {"union", "home", "general", "united", "american", "first", "national"}
 
 
@@ -146,13 +150,13 @@ def display_name(company):
 
 
 # ---------------------------------------------------------------------------------------------
-# Chunk flags (flags.npz mein ek dafa bante hain)
+# Chunk flags (built once into flags.npz)
 # ---------------------------------------------------------------------------------------------
-FLAGS_VERSION = 2          # (neeche ke rules badlein to flags.npz khud dobara banti hai -- _rules_sig dekho)
+FLAGS_VERSION = 2          # (if the rules below change, flags.npz is rebuilt automatically -- see _rules_sig)
 
 TABLE_TITLE = re.compile(r"^The following table shows (.+?) data for ", re.M)
-# Asli financial statement ka unwaan: 1 = balance sheet, 2 = income statement, 3 = cash flow,
-# 4 = comprehensive income (is ko vote nahi milta, bas pehchan ke liye)
+# Title of an actual financial statement: 1 = balance sheet, 2 = income statement, 3 = cash flow,
+# 4 = comprehensive income (gets no vote, recognised only)
 STMT_TITLE = re.compile(
     r"\b(?:(?P<bs>(?:consolidated\s+|combined\s+)?balance\s+sheets?|(?:consolidated\s+)?statements?\s+of\s+"
     r"(?:consolidated\s+)?financial\s+(?:position|condition)|consolidated\s+financial\s+position)"
@@ -162,7 +166,7 @@ STMT_TITLE = re.compile(
     r"|consolidated\s+results\s+of\s+operations)"
     r"|(?P<cf>statements?\s+of\s+(?:consolidated\s+)?cash\s+flows?|cash\s+flows?\s+statements?))\b", re.I)
 STMT_CODE = {"bs": 1, "is": 2, "cf": 3, "ci": 4}
-# Statement ke neeche chhoti sub-heading ("EMERSON ELECTRIC CO. & SUBSIDIARIES", "(In thousands)") -> parent dekho
+# Small sub-heading under a statement ("EMERSON ELECTRIC CO. & SUBSIDIARIES", "(In thousands)") -> look at the parent
 SUBTITLE = re.compile(r"subsidiar|\(?\s*(?:in |dollars in |amounts in )?(?:millions|thousands)\b|^years? ended|"
                       r"^for the (?:fiscal )?(?:years?|periods?) ended|^as of\b|^(?:at|as at)\s|corporation|\binc\b|"
                       r"\bco\b|&|^\(?unaudited|^(?:january|february|march|april|may|june|july|august|september|"
@@ -170,7 +174,7 @@ SUBTITLE = re.compile(r"subsidiar|\(?\s*(?:in |dollars in |amounts in )?(?:milli
 NOT_STMT = re.compile(r"supplement|condensed|consolidating|guarant|parent|summar|selected|unaudited|pro forma|"
                       r"segment|discussion|quarterly|reconcil|non-gaap|other|additional|details?|classification|"
                       r"included|off-|arrangement|fair value|derivative|\bnote\s*\d|\bin the\b", re.I)
-# Statement ke naam ke BAAD ye aaye to wo note / doosri cheez hai ("... Balance Sheet Classification")
+# If this comes AFTER the statement name, it is a note / something else ("... Balance Sheet Classification")
 BAD_SUFFIX = re.compile(r"^\W*(?:information|info\b|classification|data\b|liabilit|arrangement|risk|the effect|"
                         r"effect|fair value|derivative|as\b|details?|items?\b|captions?|line)", re.I)
 
@@ -179,12 +183,12 @@ def _stmt_code(s):
     s = (s or "").strip()
     m = STMT_TITLE.search(s) if 0 < len(s) <= 100 else None
     if not m or m.start() > 45 or NOT_STMT.search(s[:m.start()]) or BAD_SUFFIX.search(s[m.end():]):
-        return 0                                       # "NIKE, Inc. Consolidated Balance Sheets" theek hai
+        return 0                                       # "NIKE, Inc. Consolidated Balance Sheets" is fine
     return STMT_CODE[m.lastgroup]
 
 
 def statement_type(c):
-    """0 = statement nahi. Sirf table chunk jis ka unwaan / heading asli statement ka naam ho."""
+    """0 = not a statement. Only a table chunk whose title / heading is the name of an actual statement."""
     if c.get("chunk_type") != "table":
         return 0
     parts = section_str(c).split(" > ")
@@ -216,12 +220,12 @@ CONS_STMT = re.compile(r"consolidated (?:statements?|balance sheets?)", re.I)
 
 
 def clutter_reason(c):
-    """None = asli content.  'toc' = fehrist (table of contents / index),  'exhibit' = exhibit list ka bacha tukda.
-    75 files par parkha: 0.7% chunks pakde, koi asli number wala ya eval ka sahi-jawab wala chunk nahi."""
+    """None = real content.  'toc' = table of contents / index,  'exhibit' = an exhibit-list leftover.
+    Checked on 75 files: 0.7% of chunks flagged, none with real figures or an evaluation gold answer."""
     t = c.get("text") or ""
     if re.search(r"/s/|attorney-in-fact", t, re.I):          # signatures (naam) -> rakho
         return None
-    if len(BIG_NUM.findall(t)) >= 5:                         # asli numbers wala chunk -> rakho
+    if len(BIG_NUM.findall(t)) >= 5:                         # chunk with real figures -> keep
         return None
     sec = section_str(c)
     leaf = sec.split(" > ")[-1].strip()
@@ -235,7 +239,7 @@ def clutter_reason(c):
             return "toc"
         body = t.split("\n")[1:]
         nums = [int(m.group(1)) for m in (PAGE_LINE.match(x) for x in body) if m]
-        if len(nums) >= 5 and len(nums) >= 0.5 * len(body):  # sirf page numbers: 65 / 68 / 69 / 70 ...
+        if len(nums) >= 5 and len(nums) >= 0.5 * len(body):  # page numbers only: 65 / 68 / 69 / 70 ...
             if sum(1 for a, b in zip(nums, nums[1:]) if b >= a) >= 0.8 * (len(nums) - 1):
                 return "toc"
     elif early and len(t) <= 400 and len(titles) >= 3 and len(ITEM_TOKEN.findall(sec)) >= 3:
@@ -254,7 +258,7 @@ def clutter_reason(c):
 
 
 # ---------------------------------------------------------------------------------------------
-# "stmt": kaun sa sawal kis statement ka hai
+# "stmt": which statement a question is about
 # ---------------------------------------------------------------------------------------------
 LINE_ITEMS = [
     (1, re.compile(r"\b(?:total (?:current )?assets|total (?:current )?liabilities|current assets|current liabilities|"
@@ -275,7 +279,7 @@ CONCEPT_CUE = re.compile(r"\b(?:how (?:does|do)|why|recogni(?:[sz]\w*|tion)|poli
 
 
 def line_item_types(query):
-    """Number wala financial sawal hai to statement types {1,2,3}, warna khaali set."""
+    """Statement types {1,2,3} for a financial number question, otherwise an empty set."""
     types = {t for t, rx in LINE_ITEMS if rx.search(query)}
     if not types or CONCEPT_CUE.search(query):
         return set()
@@ -285,9 +289,9 @@ def line_item_types(query):
 
 
 # ---------------------------------------------------------------------------------------------
-# "guard": sawal ka subject koi anjaan company to nahi?
+# "guard": is the subject of the question an unknown company?
 # ---------------------------------------------------------------------------------------------
-# "according to its 2024 10-K", "in the annual report" -- har chunk 10-K hi se hai, ye alfaaz koi maani nahi dete
+# "according to its 2024 10-K", "in the annual report" -- every chunk is from a 10-K, so these words carry no meaning
 FILING_WORDS = re.compile(
     r"\b(?:(?:according to|as (?:per|stated in|reported in|disclosed in)|in|from|per)\s+(?:its|their|the|this|his|her)\s+)?"
     r"(?:(?:most recent|latest|recent)\s+)?(?:annual\s+report(?:\s+on\s+form\s*10-?k)?|form\s*10-?k|10-?k)"
@@ -322,9 +326,9 @@ STOP_ENTITY = {
 
 
 # ---------------------------------------------------------------------------------------------
-# v2.2 "oos2": mashhoor companies jo index mein NAHI (chhote huroof mein bhi pakadni hain).
-# Sirf wahi naam jo aam English / Roman Urdu lafz nahi ("kia", "shell", "target", "gap", "visa" jaan boojh kar nahi).
-# Agar inmein se koi kabhi index mein aa jaye to khud chhoot jata hai (_mentions_unknown_company check karta hai).
+# v2.2 "oos2": well-known companies NOT in the index (caught in lower case too).
+# Only names that are not common English / Roman Urdu words ("kia", "shell", "target", "gap", "visa" left out on purpose).
+# If one of these is ever added to the index, it is skipped automatically (_mentions_unknown_company checks).
 # ---------------------------------------------------------------------------------------------
 MORE_UNKNOWN_COMPANIES = [
     "samsung", "toyota", "honda", "nissan", "hyundai", "volkswagen", "bmw", "mercedes-benz", "mercedes", "stellantis",
@@ -343,7 +347,7 @@ MORE_UNKNOWN_COMPANIES = [
     "burger king", "yum brands", "dominos", "domino's", "zara", "h&m",
 ]
 
-# v2.2 "synonyms": user ke alfaaz -> 10-K ke alfaaz. Sirf keyword (BM25) query mein jodte hain, dense waisa hi rehta hai.
+# v2.2 "synonyms": user words -> 10-K words. Added to the keyword (BM25) query only; the dense query is unchanged.
 SYNONYMS = [
     (r"\bhead ?counts?\b|\bworkforce\b|\bstaff(?:ing)?\b|\bpersonnel\b|\bhow many (?:people|workers)\b|"
      r"\bemploy(?:s|ed|ees?)?\b", "employees employed workforce human capital"),
@@ -379,11 +383,11 @@ SYNONYMS = [(re.compile(p, re.I), add) for p, add in SYNONYMS]
 
 
 def synonym_terms(query):
-    """Sawal ke alfaaz se milte 10-K ke alfaaz (khaali string agar kuch na mile)."""
+    """10-K words matching the question's words (empty string if none)."""
     return " ".join(add for rx, add in SYNONYMS if rx.search(query))
 
 
-# v2.3 "roman": Roman Urdu ke aam alfaaz -> 10-K ke English alfaaz (dense aur keyword dono query mein jurte hain)
+# v2.3 "roman": common Roman Urdu words -> English 10-K words (added to both the dense and the keyword query)
 ROMAN = [
     (r"\bbana(?:ti|ta|te)\b|\bbnati\b", "make manufacture products"),
     (r"\bbech(?:ti|ta|te|na)\b|\bfarokht\b", "sell sales customers"),
@@ -401,7 +405,7 @@ ROMAN = [
     (r"\bgaa?hak\b|\bkhareedar\w*", "customers"),
 ]
 ROMAN = [(re.compile(p, re.I), add) for p, add in ROMAN]
-# "typo" in lafzon ko English ki ghalti samajh kar nahi badalta
+# "typo" does not "correct" these words as English misspellings
 ROMAN_WORD = re.compile(r"^(?:kitn[aie]|kahan|kaise|kyun|banati|banata|banate|bechti|bechta|bechte|karti|karta|karte|"
                         r"karein|karen|nuqsan|nuksan|munafa|munafe|aamdani|amdani|kharch\w*|mulazim\w*|mulazmeen|"
                         r"daftar|hisse|shobay|muqabla|mukabla|khatra|khatre|qarza|thein|thiin|wapas|zyada|kitne)$", re.I)
@@ -411,7 +415,7 @@ def roman_terms(query):
     return " ".join(add for rx, add in ROMAN if rx.search(query))
 
 
-# v2.3 "words": synonyms jaisa (sirf keyword query), aam user ke mazeed alfaaz
+# v2.3 "words": like synonyms (keyword query only), more everyday user words
 WORDS = [
     (r"\blay ?offs?\b|\blaid off\b|\bjob cuts?\b|\bcut(?:ting)? jobs\b|\bdownsiz\w*|\bfir(?:e|ed|ing) (?:staff|employees|workers)\b",
      "restructuring reduction workforce severance"),
@@ -429,8 +433,8 @@ def words_terms(query):
     return " ".join(add for rx, add in WORDS if rx.search(query))
 
 
-# v2.3 "intent": sawal kis hisse ka hai -> wahan ke chunks ko ek extra vote (stmt jaisa). Bits: 1 = Item 1 Business
-# ka overview / products / strategy, 2 = MD&A ka overview, 4 = auditor ki report ka signature ("/s/ ... LLP").
+# v2.3 "intent": which part of the filing a question is about -> its chunks get an extra vote (like stmt). Bits: 1 = Item 1 Business
+# overview / products / strategy, 2 = MD&A overview, 4 = signature of the auditor's report ("/s/ ... LLP").
 INTENT_BUSINESS = re.compile(
     r"\bwhat (?:does|do|did)\b[^?]{0,50}\b(?:make|makes|sell|sells|produce|produces|offer|offers|manufactur\w*)\b|"
     r"\bwhat (?:kinds?|types?|sorts?) of (?:products?|business(?:es)?|services?|company)\b|\bwhat (?:products?|services?)\b|"
@@ -474,7 +478,7 @@ AUDIT_SIG = re.compile(r"/s/\s*[A-Z][A-Za-z&.,'’\- ]{1,60}?\bL\.?L\.?P\b")
 
 
 def section_bits(m):
-    """v2.3 "intent" ke liye chunk ki qism (flags.npz mein ek dafa banti hai)."""
+    """Chunk kind for v2.3 "intent" (built once into flags.npz)."""
     parts = [p.strip() for p in section_str(m).split(" > ") if p.strip()]
     path = " > ".join(parts)
     pages = m.get("page_numbers") or []
@@ -491,12 +495,12 @@ def section_bits(m):
     return bits
 
 
-# v2.3 "tickers": ye tickers aam lafz bhi hain -> sirf BARE huroof mein company (PH, NOW, HD ...). ticker -> naam
+# v2.3 "tickers": these tickers are also common words -> a company only in CAPITALS (PH, NOW, HD ...). ticker -> name
 TICKER_NAMES = {"ph": "parker hannifin", "now": "servicenow", "crm": "salesforce", "hd": "home depot", "cost": "costco",
                 "cl": "colgate palmolive", "ba": "boeing", "ame": "ametek", "sq": "block", "xyz": "block"}
 
 
-# v2.2 "stem": lafz ki jarh (employees -> employ). Sirf keyword search ke liye, query ki taraf; index wahi rehta hai.
+# v2.2 "stem": word stem (employees -> employ). Keyword search only, on the query side; the index is unchanged.
 _SUFFIXES = ("ations", "ation", "ments", "ment", "ings", "ing", "ers", "ees", "ed", "es", "er", "ee", "s", "ly")
 
 
@@ -511,7 +515,7 @@ def stem(w):
         for s in _SUFFIXES:
             if w.endswith(s) and len(w) - len(s) >= 5:
                 if s == "es" and not re.search(r"(?:s|x|z|ch|sh)es$", w):
-                    continue                                   # stores -> store (stor nahi), taxes -> tax
+                    continue                                   # stores -> store (not stor), taxes -> tax
                 if s == "s" and w.endswith("ss"):
                     continue                                   # business, loss, process -> waise hi
                 w = w[:-len(s)]
@@ -519,22 +523,22 @@ def stem(w):
         else:
             break
     if len(w) > 5 and w.endswith("e"):
-        w = w[:-1]                                             # acquire -> acquir (acquired ke barabar)
+        w = w[:-1]                                             # acquire -> acquir (same as acquired)
     return w
 
 
-# v2.2 "names": "Dell Technologies", "Lockheed Martin Corporation" -> search alfaaz se poora naam niklega
+# v2.2 "names": "Dell Technologies", "Lockheed Martin Corporation" -> the full name is removed from the search words
 LEGAL_SUFFIX = (r"(?:,?\s+(?:inc|corp|corporation|co|company|plc|ltd|technologies|technology|holdings|group|"
                 r"incorporated|international|industries)\b\.?)?")
 OLD_LEGAL_SUFFIX = r"(?:,?\s+(?:inc|corp|corporation|co|company|plc|ltd)\b\.?)?"
 
 
 # ----------------------------------------------------------------------
-# v2.4 "heading": sawal mein section ka TITLE ho ("Management's Discussion and Analysis...", "Risk Factors",
-# "Human Capital Resources") ya "Item 7" -- to us section ke chunks ko extra vote, section ka PEHLA chunk sab se
-# upar. Pehle retriever sirf chunk ke text mein dhoondta tha, is liye heading wale sawal par wo chunks aate the
-# jin ke text mein ye title cross-reference ke taur par likha tha ("see Item 7, Management's Discussion..."),
-# aur section ka asli pehla page (jahan heading hai) aata hi nahi tha (Amazon 2022 page 26 par confirm hua).
+# v2.4 "heading": when the question holds a section TITLE ("Management's Discussion and Analysis...", "Risk Factors",
+# "Human Capital Resources") or "Item 7" -- that section's chunks get an extra vote and its FIRST chunk ranks
+# top. Before, the retriever searched chunk text only, so heading questions brought up chunks
+# whose text mentions the title as a cross-reference ("see Item 7, Management's Discussion..."),
+# and the section's real first page (where the heading is) never came up (confirmed on Amazon 2022 page 26).
 # ----------------------------------------------------------------------
 HEAD_VERSION = 1
 HEAD_FILLER = {
@@ -548,8 +552,8 @@ HEAD_FILLER = {
 }
 HEAD_ITEM = re.compile(r"\bitem\s*(\d{1,2})\s*([a-c])?\b", re.I)
 HEAD_MDA = re.compile(r"\bmd\s*&\s*a\b|\bmda\b", re.I)
-# 10-K ke standard Item titles: kai filings mein hierarchy ka top element sirf "Item 7." hota hai (title alag line
-# par tha), is liye sawal mein title ho to Item number se section milta hai. Sirf 2+ alfaaz wale titles.
+# Standard 10-K Item titles: in many filings the top element of the hierarchy is just "Item 7." (the title is on
+# a separate line), so a title in the question finds the section by its Item number. Titles of 2+ words only.
 CANON_ITEMS = [
     ("1a", "Risk Factors"), ("1b", "Unresolved Staff Comments"), ("3", "Legal Proceedings"),
     ("4", "Mine Safety Disclosures"), ("5", "Market for Registrant's Common Equity"),
@@ -569,18 +573,18 @@ CANON_ITEMS = [
 
 
 def head_tokens(text):
-    """Heading match ke liye alfaaz: chhote harf, apostrophe hata kar (management's -> managements)."""
+    """Words for heading matching: lower case, apostrophes removed (management's -> managements)."""
     return re.findall(r"[a-z0-9]+", (text or "").lower().replace("'", "").replace("\u2019", ""))
 
 
 def head_key(title):
-    """Section ke ek element ka 'matlab' (filler alfaaz nikaal kar): frozenset ya None agar 2 se kam alfaaz bachein."""
+    """The 'meaning' of a section element (filler words removed): a frozenset, or None if fewer than 2 words remain."""
     toks = frozenset(t for t in head_tokens(title) if t not in HEAD_FILLER)
     return toks if 2 <= len(toks) <= 10 else None
 
 
 def head_item_id(top_element):
-    """'Item 7.' / 'Item 7A - ...' -> '7' / '7a'; warna None."""
+    """'Item 7.' / 'Item 7A - ...' -> '7' / '7a'; otherwise None."""
     m = HEAD_ITEM.match((top_element or "").strip())
     return (m.group(1) + (m.group(2) or "")).lower() if m else None
 
@@ -592,28 +596,28 @@ class Retriever:
     RECENCY_V2 = re.compile(                                                    # v2.2 "recency"
         r"\b(most recent|latest|current(?:ly)?|this year|last fiscal year|newest|up[- ]to[- ]date|now|today|"
         r"nowadays|these days|at present|presently|recent(?:ly)?)\b", re.IGNORECASE)
-    # "2024", "FY2024", "in 2020, Kennametal" (saal ke baad comma) -- magar "2,020,000" / "$2,019" nahi
+    # "2024", "FY2024", "in 2020, Kennametal" (comma after the year) -- but not "2,020,000" / "$2,019"
     YEAR_PATTERN = re.compile(r"(?<![\d,.$])(?:19|20)\d{2}(?!\d|,\d)")
     # "FY22", "FY 22", "FY'22" -> 2022. Analysts write years this way (FinanceBench AMD questions); without it the
     # year filter was skipped and filings from other years were retrieved.
     FY_SHORT = re.compile(r"\bFY\s*['’]?(\d{2})(?!\d)", re.I)
-    FRESH_POOL = 3          # "fresh": sab se naye 10-K ke sirf itne behtareen chunks ko extra vote
-    EXPAND_MAX = 3200       # "expand": pichla + asal + agla chunk, zyada se zyada itne huroof
-    FUZZY_CUTOFF = 0.85     # "names": spelling ki ghalti kitni milti julti ho (1.0 = bilkul wahi)
-    FUZZY_MAX_DF = 30       # is se zyada chunks mein aane wala lafz asli English lafz hai, naam ki ghalti nahi
+    FRESH_POOL = 3          # "fresh": extra vote for this many best chunks of the newest 10-K
+    EXPAND_MAX = 3200       # "expand": previous + main + next chunk, at most this many characters
+    FUZZY_CUTOFF = 0.85     # "names": how close a misspelling must be (1.0 = identical)
+    FUZZY_MAX_DF = 30       # a word in more chunks than this is a real English word, not a misspelt name
 
-    # Dense cosine par check (RRF score par nahi). Model badla hai (bge-small), isliye eval mein dobara
-    # parakhna: agar sahi sawal bhi "nahi mila" aaye to ise 0.50 ke qareeb kar dena.
+    # Check on the dense cosine (not the RRF score). The model changed (bge-small), so re-check it in the evaluation:
+    # if valid questions also get "not found", lower this towards 0.50.
     MIN_CONFIDENCE_SCORE = 0.58
     RRF_K = 60
     POOL = 50
     STMT_POOL = 10
-    INTENT_POOL = 5         # "intent": sahi hisse ke itne behtareen chunks ko extra vote
-    HEAD_POOL = 8           # "heading": section ke pehle itne chunks (page ki tarteeb mein) ko vote
-    HEAD_WEIGHT = 3         # "heading": wo vote itni dafa (dense + keyword dono cross-reference par ja sakte hain)
+    INTENT_POOL = 5         # "intent": extra vote for this many best chunks of the right part
+    HEAD_POOL = 8           # "heading": vote for this many first chunks of the section (page order)
+    HEAD_WEIGHT = 3         # "heading": that vote this many times (dense and keyword can both land on cross-references)
     RERANK_POOL = 30        # RERANK=all|text: the cross-encoder re-scores this many candidates (reranker.py)
     TYPO_CUTOFF = 0.85      # "typo": kitna milta julta ho (difflib ratio)
-    TYPO_MIN_DF = 20        # "typo": sirf un alfaaz se badlo jo kam az kam itne chunks mein hain
+    TYPO_MIN_DF = 20        # "typo": replace only with words found in at least this many chunks
 
     WELL_KNOWN_COMPANIES = [
         "tesla", "microsoft", "jpmorgan", "citigroup", "pfizer", "coca-cola", "costco", "cvs", "disney",
@@ -624,7 +628,7 @@ class Retriever:
     def __init__(self, store_dir="STAGE_1/vector_store"):
         d = Path(store_dir)
         if not (d / "index.faiss").exists():
-            raise SystemExit(f"Index nahi mila: {d.resolve()}  (pehle build_embeddings.py chalao)")
+            raise SystemExit(f"Index not found: {d.resolve()}  (run build_embeddings.py first)")
         print("Loading FAISS index and metadata...")
         cfg = json.loads((d / "config.json").read_text(encoding="utf-8"))
         # INDEX_MMAP=1: read the vectors from disk on demand instead of loading ~350 MB into memory (same results)
@@ -637,7 +641,7 @@ class Retriever:
         self.gid, self.offset = L["gid"], L["offset"]
         self.N = len(self.offset)
         if self.index.ntotal != self.N:
-            raise SystemExit("Index aur metadata ka size match nahi karta -- build_embeddings.py dobara chalao.")
+            raise SystemExit("Index and metadata sizes do not match -- run build_embeddings.py again.")
         self._mf = open(d / "meta.jsonl", "rb")
         print("Loading keyword (BM25) index...")
         self.X = sp.load_npz(d / "bm25.npz").tocsc()
@@ -662,9 +666,9 @@ class Retriever:
         self._years_by_company = {n: sorted({int(y) for y in set(self.year[self.ccode == ci].tolist()) if y > 0})
                                   for ci, n in enumerate(self.names)}
         self._latest_arr = np.array([self.latest_year_by_company.get(n, 0) for n in self.names], dtype=np.int16)
-        self._stem_ids = None                    # "stem": pehli zaroorat par banta hai (stem -> vocab ids)
-        self._typo_idx = None                    # "typo": pehli zaroorat par (pehla harf -> aam alfaaz)
-        self._head = None                        # "heading": pehli zaroorat par (section titles ka index)
+        self._stem_ids = None                    # "stem": built on first use (stem -> vocab ids)
+        self._typo_idx = None                    # "typo": built on first use (first letter -> common words)
+        self._head = None                        # "heading": built on first use (section-title index)
         self._store_dir = d
         self._build_aliases()
 
@@ -673,7 +677,7 @@ class Retriever:
         return json.loads(self._mf.readline())
 
     def _chunk_meta(self, g):
-        """Chunk number g (gid) ka meta, ya None."""
+        """Metadata of chunk number g (gid), or None."""
         if g < 0:
             return None
         i = int(np.searchsorted(self.gid, g))
@@ -683,7 +687,7 @@ class Retriever:
 
     @staticmethod
     def _join(a, b):
-        """Do chunk jodo; agla chunk pichle ke aakhri hisse se shuru hota hai (overlap) to wo dobara nahi."""
+        """Join two chunks; when the next starts with the end of the previous one (overlap), it is not repeated."""
         probe = b[:60]
         if len(probe) >= 20:
             p = a.rfind(probe, max(0, len(a) - 1500))
@@ -692,9 +696,9 @@ class Retriever:
         return a + "\n" + b
 
     def _expanded_text(self, doc, m, covered=()):
-        """"expand": usi file + usi section ka pichla aur agla chunk saath (zyada se zyada EXPAND_MAX huroof).
-        Jo padosi chunk pehle hi kisi upar wale result mein aa chuka (covered) wo dobara nahi.
-        Wapas: (text, istemal hue chunk numbers, saare page numbers)."""
+        """"expand": the previous and next chunk of the same file and section (at most EXPAND_MAX characters).
+        A neighbour already shown with a higher result (covered) is not repeated.
+        Returns (text, chunk numbers used, all page numbers)."""
         g, text = int(self.gid[doc]), m["text"] or ""
         used, pages = {g}, list(m.get("page_numbers") or [])
         prev, nxt = self._chunk_meta(g - 1), self._chunk_meta(g + 1)
@@ -727,7 +731,7 @@ class Retriever:
 
     @staticmethod
     def _rules_sig():
-        """Flags ke rules ka fingerprint: rule (regex / function) badla to purani flags.npz khud bekaar."""
+        """Fingerprint of the flag rules: when a rule (regex / function) changes, the old flags.npz becomes invalid."""
         parts = [p.pattern for p in (STMT_TITLE, SUBTITLE, NOT_STMT, BAD_SUFFIX, TABLE_TITLE, ITEM_TITLES, EXH_LEAF,
                                      BIG_NUM, PAGE_LINE, ITEM_TOKEN, XBRL_DOC, ROMAN_ITEM, CONS_STMT,
                                      INC_REF, EXHIBIT_REF, FORM_REF, BIZ_ITEM, BUSINESS_HEAD, MDA, MDA_OVERVIEW,
@@ -739,17 +743,17 @@ class Retriever:
         return zlib.crc32("\x00".join(parts).encode("utf-8"))
 
     def _load_flags(self, d):
-        """Har chunk: statement type (0-4) aur clutter (True/False). Ek dafa ban kar flags.npz mein."""
+        """Per chunk: statement type (0-4) and clutter (True/False). Built once into flags.npz."""
         mp, fp = d / "meta.jsonl", d / "flags.npz"
         key = f"{FLAGS_VERSION}|{self._rules_sig()}|{mp.stat().st_size}|{self.N}"
         if fp.exists():
             try:
-                with np.load(fp) as z:                # 'with' -> Windows par file band ho jati hai
+                with np.load(fp) as z:                # 'with' -> the file is closed on Windows
                     if str(z["key"]) == key and "sect" in z.files:
                         return z["stmt"].copy(), z["clutter"].copy(), z["sect"].copy()
             except Exception:
                 pass
-        print("Pehli baar: chunks ke flags bana raha hoon (fehrist? financial statement?) -- sirf ek dafa...")
+        print("First run: building chunk flags (table of contents? financial statement?) -- once only...")
         t0 = time.time()
         stmt = np.zeros(self.N, dtype=np.int8)
         clut = np.zeros(self.N, dtype=bool)
@@ -758,7 +762,7 @@ class Retriever:
         with open(mp, "rb") as fh:
             for i, line in enumerate(fh):
                 g = int(self.gid[i])
-                if g != last_g:                       # ek chunk ke saare tukde (windows) ek jaise
+                if g != last_g:                       # all pieces (windows) of a chunk share the same flags
                     m = json.loads(line)
                     last = (statement_type(m), clutter_reason(m) is not None, section_bits(m))
                     last_g = g
@@ -770,7 +774,7 @@ class Retriever:
         return stmt, clut, sect
 
     # ------------------------------------------------------------------
-    # v2.4 "heading": section titles ka index (ek dafa ban kar headings.json mein)
+    # v2.4 "heading": section-title index (built once into headings.json)
     # ------------------------------------------------------------------
     def _load_headings(self):
         if self._head is not None:
@@ -787,7 +791,7 @@ class Retriever:
             except Exception:
                 data = None
         if data is None:
-            print("Pehli baar: section titles ka index bana raha hoon -- sirf ek dafa...")
+            print("First run: building the section-title index -- once only...")
             t0 = time.time()
             paths, pid, page0 = {}, np.zeros(self.N, dtype=np.int32), np.zeros(self.N, dtype=np.int32)
             last_g, last = None, (0, 0)
@@ -809,9 +813,9 @@ class Retriever:
         paths = data["paths"]
         pid = np.asarray(data["pid"], dtype=np.int32)
         page0 = np.asarray(data["page0"], dtype=np.int32)
-        # har path: elements ki keys, aur top element ka Item id
+        # per path: element keys and the Item id of the top element
         elem_paths = {}                      # frozenset(tokens) -> set(path ids)
-        elem_label = {}                      # frozenset(tokens) -> title jaisa likha tha (dikhane ke liye)
+        elem_label = {}                      # frozenset(tokens) -> the title as written (for display)
         item_paths = {}                      # '7' -> set(path ids)
         for j, sp in enumerate(paths):
             elems = [e.strip() for e in sp.split(" > ") if e.strip()]
@@ -825,25 +829,25 @@ class Retriever:
                 if k:
                     elem_paths.setdefault(k, set()).add(j)
                     elem_label.setdefault(k, e)
-        for iid, title in CANON_ITEMS:       # standard title -> us Item ke saare paths
+        for iid, title in CANON_ITEMS:       # standard title -> all paths of that Item
             k = head_key(title)
             if k and iid in item_paths:
                 elem_paths.setdefault(k, set()).update(item_paths[iid])
                 elem_label[k] = f"Item {iid.upper()} ({title})"
-        first = np.ones(self.N, dtype=bool)  # ek chunk ke kai tukde -> sirf pehla
+        first = np.ones(self.N, dtype=bool)  # several pieces of one chunk -> only the first
         first[1:] = self.gid[1:] != self.gid[:-1]
         self._head = {"paths": paths, "pid": pid, "page0": page0, "elem": elem_paths, "label": elem_label,
                       "item": item_paths, "first": first}
         return self._head
 
     def _heading_match(self, query, comps, typos=()):
-        """Sawal mein section title / Item N hai? -> (label, set(path ids)) ya None. Conservative: title ke SAARE
-        matlab-wale alfaaz sawal mein hon, aur ya to title 3+ alfaaz ka ho, ya sawal mein title ke ilawa kuch na ho."""
+        """Does the question hold a section title / Item N? -> (label, set(path ids)) or None. Conservative: ALL
+        meaningful title words are in the question, and the title has 3+ words or the question holds nothing else."""
         H = self._load_headings()
         q = set(head_tokens(query))
         for c in list(comps) + list(typos):
             q -= set(head_tokens(c)) | set(head_tokens(display_name(c))) | set(head_tokens(re.sub(r"\(.*?\)", "", c)))
-        q -= {t for t in q if t.isdigit() and len(t) == 4}          # saal
+        q -= {t for t in q if t.isdigit() and len(t) == 4}          # years
         qc = {t for t in q if t not in HEAD_FILLER}
         best, best_label = None, None
         for k, pids in H["elem"].items():
@@ -859,7 +863,7 @@ class Retriever:
         return None
 
     # ------------------------------------------------------------------
-    # company / saal pehchan
+    # company / year detection
     # ------------------------------------------------------------------
     def _build_aliases(self):
         first = {}
@@ -888,9 +892,9 @@ class Retriever:
                 if dclean:
                     self.aliases[dclean] = self.aliases.get(dclean, set()) | {n}
         self._compact = {re.sub(r"[^a-z0-9]", "", a) for a in self.aliases}
-        # "names": spelling ki ghalti se milane ke liye sirf 5+ huroof wale naam (dell, nike jaise chhote nahi)
+        # "names": only names of 5+ letters are matched for misspellings (not short ones like dell, nike)
         self._fuzzy_keys = sorted(a for a in self.aliases if len(a) >= 5 and not re.search(r"\d", a))
-        # v2.3 "tickers": aam-lafz tickers sirf BARE huroof mein (fuzzy / compact list mein nahi)
+        # v2.3 "tickers": common-word tickers in CAPITALS only (not in the fuzzy / compact list)
         self._upper_only = set()
         for t, nm in TICKER_NAMES.items():
             ns = self.aliases.get(nm)
@@ -904,16 +908,16 @@ class Retriever:
         found = set()
         for a, ns in self.aliases.items():
             if a and re.search(r"\b" + re.escape(a) + r"\b", q):
-                if a in getattr(self, "_upper_only", ()):           # "PH" haan, "ph" / "Ph" nahi
+                if a in getattr(self, "_upper_only", ()):           # "PH" yes, "ph" / "Ph" no
                     if not tick or not re.search(r"(?<![A-Za-z0-9])" + re.escape(a.upper()) + r"(?![A-Za-z0-9])", query):
                         continue
                 elif a in AMBIGUOUS and not re.search(r"\b(?:" + re.escape(a.capitalize()) + "|" + re.escape(a.upper()) + r")\b", query):
                     if not (tick and re.search(r"\b" + re.escape(a) + r"['’]s\b", query, re.I)):
-                        continue                     # "block of shares" -> Block company nahi;  "nike's" -> Nike
+                        continue                     # "block of shares" -> not the Block company;  "nike's" -> Nike
                 found |= ns
         return found
 
-    def _detect_company(self, query):          # purane naam ke liye (ek company ya None)
+    def _detect_company(self, query):          # legacy name (one company or None)
         f = self._detect_companies(query)
         return sorted(f)[0] if len(f) == 1 else None
 
@@ -922,24 +926,24 @@ class Retriever:
         if not extended:                                          # v2.1 jaisa
             for name in self.WELL_KNOWN_COMPANIES:
                 if re.search(r"\b" + re.escape(name) + r"\b", q):
-                    if self._detect_companies(name.title()):      # index mein kisi naam se hai (Alphabet = Google)
+                    if self._detect_companies(name.title()):      # in the index under some name (Alphabet = Google)
                         continue
                     return name
             return None
         for name in self.WELL_KNOWN_COMPANIES + MORE_UNKNOWN_COMPANIES:
             if re.search(r"(?<![\w&])" + re.escape(name) + r"(?![\w&])", q):
-                if self._detect_companies(name.title()) or self._detect_companies(name):   # index mein hai
+                if self._detect_companies(name.title()) or self._detect_companies(name):   # in the index
                     continue
                 return name
         return None
 
     def _fuzzy_companies(self, query):
-        """"names": spelling ki ghalti wala company naam -> index ki company.  ("Wallmart's" -> Walmart)
-        Sirf wo lafz jo data mein (almost) kabhi nahi aate -- asli English lafz kabhi company nahi banta."""
+        """"names": a misspelt company name -> an indexed company.  ("Wallmart's" -> Walmart)
+        Only words that (almost) never occur in the data -- a real English word never becomes a company."""
         found, hits = set(), []
         words = re.findall(r"[A-Za-z][A-Za-z&'’.\-]+", query)
         cands = [(w, w) for w in words]
-        cands += [(f"{a} {b}", f"{a} {b}") for a, b in zip(words, words[1:])]      # do lafz wale naam
+        cands += [(f"{a} {b}", f"{a} {b}") for a, b in zip(words, words[1:])]      # two-word names
         for raw, w in cands:
             c = re.sub(r"(?:['’]s|['’])$", "", w).lower().strip(".-")
             if len(c) < 5 or c in STOP_ENTITY or c in self.aliases:
@@ -971,7 +975,7 @@ class Retriever:
         return any(ce == a or (len(a) >= 4 and ce.startswith(a)) for a in self._compact)
 
     def _unknown_subject(self, query):
-        """Sawal ka subject Capital naam ho jo index mein nahi -> wo naam. (Sirf tab jab koi index company na mili.)"""
+        """A capitalised subject name that is not in the index -> that name. (Only when no indexed company was found.)"""
         for rx in SUBJECT_RES:
             for m in rx.finditer(query):
                 words = re.sub(r"(?:['’]s|['’])$", "", m.group("e")).strip(" .,;:").split()
@@ -986,9 +990,9 @@ class Retriever:
         return None
 
     def _fix_typos(self, query, skip=()):
-        """"typo": 5+ huroof ka jo lafz data mein kabhi nahi aata, aur kisi aam lafz (TYPO_MIN_DF+ chunks) se bohat
-        milta hai, us ki jagah wo lafz: proft -> profit, reserch -> research. Company naam, BARE huroof wale lafz
-        (tickers) aur Roman Urdu nahi chhedte. Wapas: (naya sawal, {purana: naya})."""
+        """"typo": a word of 5+ letters that never occurs in the data and is very close to a common word (TYPO_MIN_DF+
+        chunks) is replaced by it: proft -> profit, reserch -> research. Company names, CAPITALISED words
+        (tickers) and Roman Urdu are left alone. Returns (new question, {old: new})."""
         if self._typo_idx is None:
             ti = {}
             for v, j in self.vocab.items():
@@ -1002,19 +1006,19 @@ class Retriever:
             if w.isupper() or lw in self.vocab or lw in self.aliases or lw in skip or ROMAN_WORD.match(lw):
                 continue
             cands = [v for v in self._typo_idx.get(lw[0], ()) if abs(len(v) - len(lw)) <= 2]
-            cut = self.TYPO_CUTOFF if len(lw) > 5 else 0.9           # chhota lafz: zyada yaqeen chahiye (thier != tier)
+            cut = self.TYPO_CUTOFF if len(lw) > 5 else 0.9           # short word: needs a closer match (thier != tier)
             best = difflib.get_close_matches(lw, cands, n=3, cutoff=cut)
             if best:
                 sc = [difflib.SequenceMatcher(None, lw, b).ratio() for b in best]
-                keep = [b for b, x in zip(best, sc) if x >= sc[0] - 0.05][:2]   # barabar ke do: distributes distributors
+                keep = [b for b, x in zip(best, sc) if x >= sc[0] - 0.05][:2]   # two near-equal ones: distributes distributors
                 fixes[w] = " ".join(keep)
         if not fixes:
             return query, {}
         return re.sub(r"[A-Za-z]{5,}", lambda mm: fixes.get(mm.group(0), mm.group(0)), query), fixes
 
     def _search_text(self, query, comps, years, extra=(), legal=OLD_LEGAL_SUFFIX):
-        """'strip': filter ban chuke company naam, diye gaye saal aur "10-K / annual report" jaise alfaaz nikal do.
-        extra = spelling ki ghalti wale naam ("Wallmart") jo 'names' ne pehchane -- wo bhi nikalte hain."""
+        """'strip': remove company names already used as filters, the given years and words like "10-K / annual report".
+        extra = misspelt names ("Wallmart") recognised by 'names' -- removed as well."""
         s = " " + query + " "
         for raw in extra:
             s = re.sub(r"(?<![A-Za-z0-9&])" + re.escape(raw) + r"(?:['’]s\b|['’])?(?![A-Za-z0-9&])", " ", s)
@@ -1031,7 +1035,7 @@ class Retriever:
                        flags=re.I)
         s = FILING_WORDS.sub(" ", s)
         s = re.sub(r"\s+", " ", s).strip()
-        return s if re.search(r"[A-Za-z]{3,}", s) else query          # kuch bacha hi nahi -> asal sawal
+        return s if re.search(r"[A-Za-z]{3,}", s) else query          # nothing left -> the original question
 
     # ------------------------------------------------------------------
     # dense / bm25
@@ -1054,14 +1058,14 @@ class Retriever:
         return self.index.search(q, k, params=params)
 
     def _term(self, j, k1, b):
-        """Ek vocab lafz ka BM25 hissa: (kin chunks mein, kitna score)."""
+        """BM25 part of one vocabulary word: (which chunks, what score)."""
         s, e = self.X.indptr[j], self.X.indptr[j + 1]
         rows, tf = self.X.indices[s:e], self.X.data[s:e]
         idf = np.log(1 + (self.N - self.df[j] + 0.5) / (self.df[j] + 0.5))
         return rows, idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * self.dl[rows] / self.avgdl))
 
     def _variants(self, w):
-        """"stem": vocab mein is lafz ke saare roop (employ -> employ, employed, employees, employment ...)."""
+        """"stem": all forms of this word in the vocabulary (employ -> employ, employed, employees, employment ...)."""
         if self._stem_ids is None:
             m = {}
             for v, j in self.vocab.items():
@@ -1080,14 +1084,14 @@ class Retriever:
         for w in set(tok(query)):
             ids = self._variants(w) if use_stem else ([self.vocab[w]] if w in self.vocab else [])
             key = tuple(sorted(ids))
-            if not ids or key in done:                # "employ" aur "employees" dono sawal mein -> ek hi baar
+            if not ids or key in done:                # "employ" and "employees" both in the question -> once only
                 continue
             done.add(key)
             if len(ids) == 1:
                 rows, c = self._term(ids[0], k1, b)
                 score[rows] += c
                 continue
-            g = np.zeros(self.N, dtype=np.float32)    # ek lafz ke kai roop: har chunk mein sab se acha roop
+            g = np.zeros(self.N, dtype=np.float32)    # several forms of one word: the best form per chunk
             for j in ids:
                 rows, c = self._term(j, k1, b)
                 g[rows] = np.maximum(g[rows], c)
@@ -1101,7 +1105,7 @@ class Retriever:
         F = self.features
         NONE = lambda why: {"matched": False, "reason": why, "results": []}
 
-        if not F["oos2"]:                                   # v2.1: anjaan naam ki list sab se pehle
+        if not F["oos2"]:                                   # v2.1: the unknown-name list comes first
             unknown = self._mentions_unknown_company(query)
             if unknown:
                 return NONE(f"No indexed data for '{unknown}'.")
@@ -1110,7 +1114,7 @@ class Retriever:
         if company:
             comps = {n for n in self.known_companies if company.lower() in n.lower()}
         typos = []
-        if F["oos2"] and not comps:                         # v2.2: list tab hi jab index ki koi company na ho
+        if F["oos2"] and not comps:                         # v2.2: the list only when no indexed company is present
             unknown = self._mentions_unknown_company(query, extended=True)
             if unknown:
                 return NONE(f"No indexed data for '{unknown}'.")
@@ -1154,34 +1158,34 @@ class Retriever:
             return NONE("No sufficiently relevant data found for this query.")
 
         query_t = query
-        if F["typo"]:                                  # v2.3: "proft" -> "profit" (company naam nahi chhedte)
+        if F["typo"]:                                  # v2.3: "proft" -> "profit" (company names are left alone)
             query_t, _ = self._fix_typos(query, skip=typos)
-        item_types = line_item_types(query_t)          # number wala sawal? (total assets, revenue, D&A ...)
+        item_types = line_item_types(query_t)          # number question? (total assets, revenue, D&A ...)
         if F["strip"]:
             sq = self._search_text(query_t, comps, set() if item_types else years,
                                    extra=typos, legal=LEGAL_SUFFIX if F["names"] else OLD_LEGAL_SUFFIX)
         else:
             sq = query_t
-        if F["roman"]:                                 # v2.3: Roman Urdu -> English alfaaz (dense + keyword)
+        if F["roman"]:                                 # v2.3: Roman Urdu -> English words (dense + keyword)
             rt = roman_terms(query_t)
             if rt:
                 sq = f"{sq} {rt}"
         q = self._embed(sq)
 
-        # ---- dense (FAISS) : filter ke andar top POOL ----
+        # ---- dense (FAISS) : top POOL within the filter ----
         D, I = self._dense(q, int(min(self.POOL, idx.size)), idx)
         dense_hits = [(int(i), float(s)) for i, s in zip(I[0], D[0]) if i >= 0]
         rd = {doc: r for r, (doc, _) in enumerate(dense_hits)}
         dscore = dict(dense_hits)
         best_dense = dense_hits[0][1] if dense_hits else 0.0
 
-        # ---- keyword (BM25) : filter ke andar top POOL ----
+        # ---- keyword (BM25) : top POOL within the filter ----
         bq = sq
         if F["synonyms"]:
             more = synonym_terms(query_t)
             if more:
                 bq = f"{sq} {more}"
-        if F["words"]:                                 # v2.3: layoffs -> restructuring ... (sirf keyword)
+        if F["words"]:                                 # v2.3: layoffs -> restructuring ... (keyword only)
             more2 = words_terms(query_t)
             if more2:
                 bq = f"{bq} {more2}"
@@ -1190,7 +1194,7 @@ class Retriever:
         rb = {int(idx[i]): r for r, i in enumerate(np.argsort(-bm)[:self.POOL]) if bm[i] > 0}
         lists = [rd, rb]
 
-        # ---- stmt: number wale sawal par asli statement ki teesri list ----
+        # ---- stmt: for number questions, a third list of actual statements ----
         types = item_types if F["stmt"] else set()
         if types:
             sel = idx[np.isin(self.stmt[idx], list(types))]
@@ -1198,7 +1202,7 @@ class Retriever:
                 D3, I3 = self._dense(q, int(min(self.STMT_POOL, sel.size)), sel)
                 lists.append({int(i): r for r, i in enumerate(I3[0]) if i >= 0})
 
-        # ---- intent (v2.3): overview / strategy / auditor sawal -> us hisse ke behtareen chunks ko ek extra vote ----
+        # ---- intent (v2.3): overview / strategy / auditor questions -> extra vote for the best chunks of that part ----
         bits = intent_bits(query_t) if (F["intent"] and not item_types) else 0
         if bits:
             sel = idx[(self.sect[idx] & bits) != 0]
@@ -1215,7 +1219,7 @@ class Retriever:
                         ri[d] = ri.get(d, 0.0) + 1.0 / (self.RRF_K + r + 1)
                 lists.append({doc: r for r, doc in enumerate(sorted(ri, key=lambda x: -ri[x])[:self.INTENT_POOL])})
 
-        # ---- heading (v2.4): sawal = section ka title / Item N -> us section ke chunks ko vote, pehla chunk upar ----
+        # ---- heading (v2.4): question = a section title / Item N -> vote for that section's chunks, first chunk on top ----
         heading_label = None
         hm = self._heading_match(query_t, comps, typos) if (F["heading"] and not item_types) else None
         if hm:
@@ -1224,11 +1228,11 @@ class Retriever:
             sel = idx[np.isin(H["pid"][idx], list(pids)) & H["first"][idx]]
             if sel.size:
                 heading_label = label
-                # list A: section ki tarteeb mein (naya saal pehle, phir page) -> pehla chunk sab se upar; HEAD_WEIGHT dafa
+                # list A: in section order (newest year first, then page) -> the first chunk on top; HEAD_WEIGHT times
                 order = np.lexsort((sel, H["page0"][sel], -self.year[sel].astype(np.int32)))
                 la = {int(sel[i]): r for r, i in enumerate(order[:self.HEAD_POOL])}
                 lists += [la] * self.HEAD_WEIGHT
-                # list B: usi section ke andar behtareen content (dense + keyword), intent ki tarah
+                # list B: best content within the same section (dense + keyword), like intent
                 Dh, Ih = self._dense(q, int(min(self.INTENT_POOL, sel.size)), sel)
                 bh = bm_all[sel]
                 rh = {}
@@ -1241,7 +1245,7 @@ class Retriever:
                         rh[dd] = rh.get(dd, 0.0) + 1.0 / (self.RRF_K + r + 1)
                 lists.append({doc: r for r, doc in enumerate(sorted(rh, key=lambda x: -rh[x])[:self.INTENT_POOL])})
 
-        # ---- fresh: saal na diya ho to sab se naye 10-K ke behtareen chunks ko ek extra vote ----
+        # ---- fresh: with no year given, an extra vote for the best chunks of the newest 10-K ----
         if F["fresh"] and not years and not wants_recent:
             new_idx = idx[self.year[idx] == self._latest_arr[self.ccode[idx]]]
             if 0 < new_idx.size < idx.size:
@@ -1262,7 +1266,7 @@ class Retriever:
             for doc, r in L.items():
                 rrf[doc] = rrf.get(doc, 0.0) + 1.0 / (self.RRF_K + r + 1)
 
-        # ---- diverse: do companies / do saal -> dono ke chunks baari baari ----
+        # ---- diverse: two companies / two years -> their chunks alternate ----
         group_by = None
         if F["diverse"]:
             if len(comps) >= 2:
@@ -1278,7 +1282,7 @@ class Retriever:
         cands, seen, same_text = [], set(), {}
         for doc in sorted(rrf, key=lambda x: -rrf[x]):
             g = int(self.gid[doc])
-            if g in seen:                    # lambe table ke kai tukde -> ek hi baar
+            if g in seen:                    # several pieces of a long table -> once only
                 continue
             seen.add(g)
             m = self._meta(doc)
@@ -1295,7 +1299,7 @@ class Retriever:
                 "_doc": doc,
                 "_m": m,
             }
-            if F["dedup"]:                   # hu-ba-hu wahi paragraph doosre saal ka -> ek hi (naye saal wala)
+            if F["dedup"]:                   # identical paragraph from another year -> once (the newest year)
                 sig = re.sub(r"\s+", " ", (m["text"] or "")[:250].lower()).strip()
                 j = same_text.get(sig)
                 if j is not None:
@@ -1316,7 +1320,7 @@ class Retriever:
 
         if group_by:
             buckets = {}
-            for it in cands:                                    # pehle wala group = jis ka sab se acha chunk
+            for it in cands:                                    # first group = the one with the best chunk
                 buckets.setdefault(it[group_by], []).append(it)
             order, ordered = list(buckets), []
             while any(buckets[k] for k in order):
@@ -1332,7 +1336,7 @@ class Retriever:
                 break
             if F["expand"]:
                 g = int(self.gid[it["_doc"]])
-                if g in covered:                 # ye chunk upar wale result ke saath pehle hi aa chuka
+                if g in covered:                 # this chunk already came with a higher result
                     continue
                 it["text"], used, it["page_numbers"] = self._expanded_text(it["_doc"], it["_m"], covered)
                 covered |= used
@@ -1349,13 +1353,13 @@ class Retriever:
         return {"matched": True, "reason": None, "results": results, "heading": heading_label}
 
 
-# Test sawal (21 Oct 2026): 50 companies x 2 = 100 sawal, aam user ke andaz mein (casual, Roman Urdu, halki typo,
-# ticker, bina saal ...). Files Hifza ne chuni; sawal aur sahi jawab Claude ne PDF padh kar ek pehle se likhe qaide
-# ke mutabiq banaye (topic aur andaz PDF padhne se PEHLE tay), aur har jawab PDF mein check kiya. Ye v2.2 ki tuning
-# ke BAAD likhe gaye; pehli run se pehle inhein commit (freeze) karna hai, taake result dekh kar sawal na badlein.
-# Q01..Q100 = STAGE_1/test_questions.csv ke T01..T100 (wahan sahi jawab + PDF page). Aakhir mein 3 bahar ke sawal.
-# "--test" (ya VS Code ka ▷ Run, bina kuch likhe) inhein chalata hai. Sir ya koi bhi apne sawal yahan jod sakta hai
-# (category -> list); jis sawal ka jawab CSV mein nahi, us ke results sirf dikhte hain, auto-check nahi hota.
+# Test questions (21 Oct 2026): 50 companies x 2 = 100 questions in an everyday user's style (casual, Roman Urdu,
+# light typos, tickers, no year ...). Hifza chose the files; Claude wrote the questions and gold answers from the PDFs
+# by a rule fixed in advance (topic and style decided BEFORE reading the PDF), and checked every answer in the PDF.
+# They were written AFTER the v2.2 tuning and committed (frozen) before the first run, so they could not be changed
+# after seeing results. Q01..Q100 = T01..T100 of STAGE_1/test_questions.csv (gold answer + PDF page there), plus 3
+# outside questions at the end. "--test" (or VS Code's ▷ Run with no arguments) runs them. Anyone can add questions
+# here (category -> list); a question without a gold answer in the CSV only shows its results, with no auto-check.
 TEST_QUESTIONS = {
     'T01-T20: 3M se Caterpillar tak': [
         'Who does 3M compete with, according to its 2016 annual report?',   # T01
@@ -1467,7 +1471,7 @@ TEST_QUESTIONS = {
         'what is xylem doing about cybersecurity 2025',   # T99
         'where is xylem headquartered',   # T100
     ],
-    "Bahar ke sawal (jawab 'nahi mila' hona chahiye)": [
+    "Outside questions (expected: 'not found')": [
         "What was Tesla's revenue in 2023?",
         "what does spotify say about podcasts",
         "Who won the Cricket World Cup in 2023?",
@@ -1485,9 +1489,9 @@ _PREVIEW_STOP = {
 
 
 def answer_preview(text, query, n=2, width=320, skip=""):
-    """Result ke text mein se wo 1-2 jumle (ya table ki lines) jo sawal se sab se zyada milte hain. Sirf dikhane ke
-    liye -- search par koi asar nahi. Sir / Gemini se pehle aankh se check karne mein madad karta hai.
-    skip = company ka naam: har jumle mein hota hai, is liye us se jumla nahi chuna jata."""
+    """The 1-2 sentences (or table lines) of a result that best match the question. For display only, with
+    no effect on search; it helps check results by eye before the answer step.
+    skip = the company name: it is in every sentence, so it does not select one."""
     skip_set = {stem(w) for w in tok(skip)}
     want = {stem(w) for w in tok(query + " " + synonym_terms(query))
             if w.isalpha() and len(w) > 2 and w not in _PREVIEW_STOP} - skip_set
@@ -1501,23 +1505,23 @@ def answer_preview(text, query, n=2, width=320, skip=""):
         if s:
             scored.append((s, -i, p))
     best = sorted(scored, reverse=True)[:n]
-    best.sort(key=lambda x: -x[1])                      # PDF wali tarteeb mein
+    best.sort(key=lambda x: -x[1])                      # in PDF order
     return [p if len(p) <= width else p[:width] + " ..." for _, _, p in best]
 
 
-# ---- auto-check: test_questions.csv ke sahi jawab se milao (sirf madad; asli faisla aap ka nishan) ----
+# ---- auto-check: compare with the gold answers in test_questions.csv (a helper only; your own mark decides) ----
 _GOLD_NUM = re.compile(r"^[\s$(]*-?\d[\d,]*(?:\.\d+)?\s*\)?%?$")
 _SOFT = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-",
                        " ": " "})
 
 
 def _soft(t):
-    """eval_golden.norm jaisa (quotes, dash, spaces ek jaise), lekin bare / chhote huroof wahi rehte hain."""
+    """Like eval_golden.norm (quotes, dashes, spaces made uniform), but upper / lower case is kept."""
     return re.sub(r"\s+", " ", (t or "").translate(_SOFT)).strip()
 
 
 def _gold_pattern(alt):
-    """'4,240' -> commas ke saath ya baghair ('14,240' nahi);  text -> wahi tukda, bare / chhote huroof ka farq nahi."""
+    """'4,240' -> with or without commas (not '14,240');  text -> the same phrase, ignoring case."""
     if _GOLD_NUM.match(alt):
         whole, _, dec = re.search(r"\d[\d,]*(?:\.\d+)?", alt).group(0).partition(".")
         d, groups = whole.replace(",", ""), []
@@ -1530,7 +1534,7 @@ def _gold_pattern(alt):
 
 
 def load_gold(path):
-    """test_questions.csv -> {sawal: row}. File na mile to {} (--test phir bhi chalta hai, bas auto-check nahi)."""
+    """test_questions.csv -> {question: row}. No file -> {} (--test still runs, without the auto-check)."""
     p = Path(path)
     if not p.is_file():
         return {}
@@ -1546,9 +1550,9 @@ def load_gold(path):
 
 
 def gold_check(retriever, row, results, width=110):
-    """Kin results mein sahi jawab hai -- sahi company + saal ke saath, eval_golden wala hi qaida ("|" = koi bhi ek).
-    Aise har result mein 'gold_snippet' jorta hai (jawab ke aas paas ka text, jawab **aise** nishan ke saath).
-    Ranks lautata hai: [1, 3] = #1 aur #3 mein jawab hai."""
+    """Which results hold the gold answer, with the right company and year, by the eval_golden rule ("|" = any one).
+    Adds a 'gold_snippet' to each such result (the text around the answer, marked **like this**).
+    Returns the ranks: [1, 3] = the answer is in #1 and #3."""
     comps = set()
     for name in [x.strip() for x in (row.get("company") or "").split("|") if x.strip()]:
         comps |= retriever._detect_companies(name) or retriever._detect_companies(name.title())
@@ -1572,15 +1576,15 @@ def _show(question, response, label="Q", gold=None):
     print("\n" + "=" * 70)
     print(f"{label}:", question)
     if gold:
-        alts = " ya ".join(f'"{x.strip()}"' for x in (gold.get("answer") or "").split("|") if x.strip())
-        print(f"    Jawab hona chahiye ({gold.get('id', '')}): {gold.get('company', '')} {gold.get('year') or 'koi bhi saal'}"
+        alts = " or ".join(f'"{x.strip()}"' for x in (gold.get("answer") or "").split("|") if x.strip())
+        print(f"    Expected answer ({gold.get('id', '')}): {gold.get('company', '')} {gold.get('year') or 'any year'}"
               f" -> {alts}  (PDF page {gold.get('page') or '?'})")
     print("=" * 70)
     if not response["matched"]:
         print("    ⚠️  ", response["reason"])
         return
     if response.get("heading"):
-        print(f"    Section pehchana: {response['heading']}  (us section ka pehla chunk upar)")
+        print(f"    Section recognised: {response['heading']}  (that section's first chunk on top)")
     for i, r in enumerate(response["results"], 1):
         pg = r["page_numbers"]
         pg = (f"{min(pg)}-{max(pg)}" if pg and min(pg) != max(pg) else (str(pg[0]) if pg else "?"))
@@ -1593,12 +1597,12 @@ def _show(question, response, label="Q", gold=None):
         if not lines:
             print("    " + r["text"][:300].replace("\n", " / "))
         if r.get("gold_snippet"):
-            print("    ✓ AUTO: sahi jawab is result mein hai ->", r["gold_snippet"])
+            print("    ✓ AUTO: the gold answer is in this result ->", r["gold_snippet"])
 
 
 if __name__ == "__main__":
     try:
-        sys.stdout.reconfigure(errors="replace")    # output file mein bhejo (> out.txt) to ✓ / ⚠️ par crash na ho
+        sys.stdout.reconfigure(errors="replace")    # when output goes to a file (> out.txt), do not ✓ / ⚠️ crash on
     except (AttributeError, ValueError):
         pass
     ap = argparse.ArgumentParser()
@@ -1608,23 +1612,23 @@ if __name__ == "__main__":
     ap.add_argument("--year", type=int)
     ap.add_argument("--type", choices=["text", "table"])
     ap.add_argument("--store", default="STAGE_1/vector_store")
-    ap.add_argument("--off", default="", help="comma separated sudhaar band karo: " + ",".join(FEATURES))
-    ap.add_argument("--test", action="store_true", help="neeche wale TEST_QUESTIONS chalao (bina sawal ke bhi yahi)")
-    ap.add_argument("--gold", default="STAGE_1/test_questions.csv", help="sahi jawab wali CSV (auto-check ke liye)")
+    ap.add_argument("--off", default="", help="comma-separated features to switch off: " + ",".join(FEATURES))
+    ap.add_argument("--test", action="store_true", help="run the TEST_QUESTIONS below (also the default with no question)")
+    ap.add_argument("--gold", default="STAGE_1/test_questions.csv", help="CSV with gold answers (for the auto-check)")
     a = ap.parse_args()
-    if not a.query and not a.test:                  # VS Code ka ▷ Run (bina kuch likhe) -> test sawal
-        print('Koi sawal nahi diya, is liye --test chal raha hai.  Apna sawal: python STAGE_1/retriever.py "..."')
+    if not a.query and not a.test:                  # VS Code's ▷ Run (no arguments) -> test questions
+        print('No question given, so running --test.  Your own question: python STAGE_1/retriever.py "..."')
         a.test = True
     retriever = Retriever(a.store)
     for f in [x.strip() for x in a.off.split(",") if x.strip()]:
         if f not in retriever.features:
-            ap.error(f"'{f}' koi sudhaar nahi. In mein se: {', '.join(retriever.features)}")
+            ap.error(f"'{f}' is not a feature. Choose from: {', '.join(retriever.features)}")
         retriever.features[f] = False
     if a.test:
         k = a.k or 5
         gold = load_gold(a.gold)
-        print(f"Sahi jawab: {a.gold} se {len(gold)} sawal (auto-check)" if gold
-              else f"(Sahi jawab wali CSV nahi mili: {a.gold} -- auto-check band, results phir bhi dikhenge)")
+        print(f"Gold answers from {a.gold}: {len(gold)} questions (auto-check)" if gold
+              else f"(Gold-answer CSV not found: {a.gold} -- auto-check off, results still shown)")
         log = []
         for cat, qs in TEST_QUESTIONS.items():
             print("\n" + "#" * 70 + f"\n# CATEGORY: {cat}\n" + "#" * 70)
@@ -1641,27 +1645,27 @@ if __name__ == "__main__":
         with open("retriever_test_results.json", "w", encoding="utf-8") as f:
             json.dump(log, f, indent=4, ensure_ascii=False)
         n_ok = sum(1 for x in log if x["matched"])
-        print(f"\n\n{len(log)} sawal: {n_ok} par results aaye (top {k}), {len(log) - n_ok} par 'nahi mila'.")
-        print("\nMARKING LIST -- upar har sawal ke '>>' padh kar [ ] mein likho:  ✓ jawab mila | ~ adhoora | ✗ nahi mila")
-        print("(bahar ke sawal par 'nahi mila' aaye to ✓; sahi company / saal bhi dekhna)")
+        print(f"\n\n{len(log)} questions: results for {n_ok} (top {k}), 'not found' for {len(log) - n_ok}.")
+        print("\nMARKING LIST -- read each question's '>>' above and write in [ ]:  ✓ answered | ~ partial | ✗ not found")
+        print("(an outside question that gets 'not found' is ✓; also check the company / year)")
         for x in log:
             if x["matched"]:
                 r = x["results"][0]
                 pg = r["page_numbers"]
                 got = f"#1: {r['company_display']} {r['year']} p{min(pg) if pg else '?'}"
             else:
-                got = "nahi mila"
+                got = "not found"
             q_ = x["question"] if len(x["question"]) <= 62 else x["question"][:59] + "..."
             auto = ""
             if "expected" in x:
-                auto = f"  [auto: #{x['gold_ranks'][0]}]" if x["gold_ranks"] else "  [auto: nahi]"
+                auto = f"  [auto: #{x['gold_ranks'][0]}]" if x["gold_ranks"] else "  [auto: none]"
             print(f"[ ] Q{x['n']:02d}  {q_:<62}  -> {got}{auto}")
         if gold:
             g = [x for x in log if "expected" in x]
-            print(f"\nAuto-check: {sum(1 for x in g if x['gold_ranks'])}/{len(g)} sawalon ka sahi jawab top {k} mein mila "
-                  f"(sahi company + saal ke saath).")
-            print("Ye sirf madad hai: jawab doosre alfaaz mein bhi ho sakta hai, is liye har sawal khud dekh kar nishan lagao.")
-        print("\nPoore results: retriever_test_results.json")
+            print(f"\nAuto-check: {sum(1 for x in g if x['gold_ranks'])}/{len(g)} questions have the gold answer in the top {k} "
+                  f"(with the right company + year).")
+            print("This is only a helper: an answer can be worded differently, so check and mark each question yourself.")
+        print("\nFull results: retriever_test_results.json")
     else:
         _show(a.query, retriever.search(a.query, top_k=a.k or 5, company=a.company, year=a.year,
                                         chunk_type=a.type))
