@@ -1,27 +1,27 @@
 """
-answer.py  -  RAG ka "G": retriever ke chunks se LLM (Gemini / Groq) jawab likhta hai, citation ke saath.
+answer.py  -  the "G" of RAG: an LLM (Gemini / Groq) writes the answer from the retrieved chunks, with citations.
 
-Ek ek karke (interactive):   python STAGE_1/answer.py
-    Model ek dafa load hota hai, phir "Sawal>" par sawal likho.
-    #2   -> pichle jawab ka source [S2] poora dikhao
-    exit -> band
+Interactive:                 python STAGE_1/answer.py
+    The model loads once; then type questions at the "Sawal>" prompt.
+    #2   -> show the full source [S2] of the last answer
+    exit -> quit
 
-Ek sawal:                    python STAGE_1/answer.py "What was Nike's net income in fiscal 2021?"
+One question:                python STAGE_1/answer.py "What was Nike's net income in fiscal 2021?"
 
-Har jawab ke saath wo 5 chunks bhi save hote hain jo model ko diye gaye (answers_<tareekh>_<waqt>.json).
-Is se ghalat jawab ka faisla ho sakta hai: sahi baat chunks mein thi hi nahi -> retrieval ki ghalti;
-chunks mein thi magar jawab ghalat -> model ki ghalti.
+Every answer is saved with the chunks the model was given (answers_<date>_<time>.json), so a wrong answer can be
+diagnosed: the fact was not in the chunks -> a retrieval error; it was there but the answer is wrong -> a model
+error.
 
-API keys: repo ke root mein .env file ->  GEMINI_API_KEY=...   aur/ya  GROQ_API_KEY=...
-Models: pehle Gemini (GEMINI_MODEL, GEMINI_FALLBACK_MODELS), phir Groq (GROQ_MODELS). Poori tarteeb khud:
-LLM_MODELS=groq:openai/gpt-oss-120b,gemini-2.5-flash,...    Pehla model:  --model ...   List:  --list-models
+API keys: a .env file in the repo root ->  GEMINI_API_KEY=...   and/or  GROQ_API_KEY=...
+Models: Gemini first (GEMINI_MODEL, GEMINI_FALLBACK_MODELS), then Groq (GROQ_MODELS). Or set the whole order:
+LLM_MODELS=groq:openai/gpt-oss-120b,gemini-2.5-flash,...    First model:  --model ...   List:  --list-models
 
-Cache: wahi sawal + wahi chunks + wahi model -> model ko dobara nahi bhejte (answer_cache.json).
-Retriever "nahi mila" kahe (company index mein nahi, jaise Tesla) -> model ko bheja hi nahi jata.
+Cache: same question + same chunks + same model -> not sent to the model again (answer_cache.json).
+When the retriever finds nothing (a company not in the index, such as Tesla) nothing is sent to the model.
 
-Number wale sawal (revenue, net income, EPS ... + company): SQL serving layer (facts.db -> financials, banao:
-financials_db.py build) se SEC-verified numbers ek extra source [D1] ban kar model ko jaate hain, % badlao
-Python mein hisaab ho kar. facts.db na ho, ya STRUCTURED_DATA=0 -> sirf PDF chunks (pehle jaisa).
+Number questions (revenue, net income, EPS ... + a company): SEC-verified numbers from the SQL serving layer
+(facts.db -> financials, built by financials_db.py build) go to the model as an extra source [D1], with changes
+computed in Python. Without facts.db, or with STRUCTURED_DATA=0 -> PDF chunks only, as before.
 """
 import argparse
 import hashlib
@@ -36,25 +36,25 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 try:
     from financials_db import FinancialData, detect_metrics, METRIC_LABELS, fmt   # SQL serving layer
-except Exception:                               # noqa: BLE001  -- na ho to RAG akela chalta hai
+except Exception:                               # noqa: BLE001  -- without it RAG runs alone
     FinancialData = detect_metrics = fmt = None
     METRIC_LABELS = {}
 sys.path.insert(0, str(HERE))
 
 DEFAULT_MODEL = "gemini-2.5-flash"
-# Free tier ki daily limit HAR MODEL ki alag hoti hai. Ek model ki din ki limit khatam -> agla model try.
-# .env mein badal sakte ho:  GEMINI_FALLBACK_MODELS=gemini-2.5-flash-lite,gemini-2.0-flash
+# The free tier has a separate daily limit PER MODEL. One model's daily limit used up -> try the next model.
+# change in .env:  GEMINI_FALLBACK_MODELS=gemini-2.5-flash-lite,gemini-2.0-flash
 FALLBACK_MODELS = ["gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite"]
-# Groq (dusra provider, free, card nahi; bohat tez). Chain mein "groq:" se pehchane jaate hain.
-# .env:  GROQ_API_KEY=...   aur chaho to  GROQ_MODELS=openai/gpt-oss-120b,llama-3.3-70b-versatile
+# Groq (second provider: free, no card, very fast). Marked with "groq:" in the chain.
+# .env:  GROQ_API_KEY=...   and optionally  GROQ_MODELS=openai/gpt-oss-120b,llama-3.3-70b-versatile
 GROQ_URL = "https://api.groq.com/openai/v1"
 GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 # Poori tarteeb khud tay karni ho:  LLM_MODELS=groq:openai/gpt-oss-120b,gemini-2.5-flash,...
 NOT_STATED = "Not stated in the provided filings."
-TRUNCATED = "[jawab lamba tha, yahan kat gaya]"
+TRUNCATED = "[answer was too long and was cut here]"
 STOP = {"exit", "quit", "q", "band", "bas"}
-REQUEST_TIMEOUT_MS = 45_000   # ek model ko max 45 sec, phir agla
-COMPARE_K = 8          # comparison sawal par zyada chunks (dono taraf ke liye jagah)
+REQUEST_TIMEOUT_MS = 45_000   # at most 45 s per model, then the next
+COMPARE_K = 8          # more chunks for comparisons (room for both sides)
 COMPARE_WORDS = re.compile(
     r"\b(compare[sd]?|comparison|comparing|vs\.?|versus|difference|differ(?:ent|s)?|"
     r"change[sd]? (?:from|between)|grew|growth (?:from|between)|increase[sd]? from|decrease[sd]? from|"
@@ -67,7 +67,7 @@ COMPARE_PROMPT = """This is a COMPARISON question. In addition to the rules:
   e.g. (46,710 - 44,538) / 44,538 = 4.9%. Both numbers must be in the same unit before you subtract.
 - If one side is missing from the sources, say exactly which one and do not guess it.
 """
-# Jab [D#] database source ho: farq / badlao Python pehle hi hisaab kar chuka -- model khud hisaab na kare.
+# With a [D#] database source, differences and changes are already computed in Python; the model must not compute.
 COMPARE_PROMPT_DATA = """This is a COMPARISON question. In addition to the rules:
 - State each side separately: company, fiscal year, value or point, with its citation.
 - If numbers are compared, add a small markdown table (rows = items, columns = companies or years).
@@ -95,9 +95,9 @@ Rules:
 10. Write in the Latin alphabet only. Answer in English; if the question is in Roman Urdu, you may answer in
     Roman Urdu (Urdu written with English letters). Never use Devanagari, Arabic or any other script.
 """
-# v4 (judge calibration ke baad): insaani jaanch mein 8/95 jawabon mein chhoti gharhi baatein mili -- "reputation",
-# "supply chain", "partners competitors ban sakte hain" -- aur ek segment ko poori company bana dena (Walmart
-# International). PROMPT_VERSION=4 se naya prompt; default abhi 3 (dev par naap kar badlenge).
+# v4 (after the judge calibration): the human review found small invented additions in 8/95 answers ("reputation",
+# "supply chain", "partners could become competitors") and a segment presented as the whole company (Walmart
+# International). PROMPT_VERSION=4 selects it; it was rejected on the dev set (see known_limitations.md).
 RULES_V4 = """11. Add nothing the cited source does not say: no extra effects, reasons, examples or conclusions, even
     obvious ones (for example "this could hurt its reputation"). Each tag goes on the source that actually
     contains that sentence. Use quotation marks only for wording copied exactly from a source.
@@ -133,7 +133,7 @@ elif PROMPT_VERSION == "5":
 # setup
 # ----------------------------------------------------------------------
 def load_env():
-    """Repo root (ya STAGE_1) ki .env file se KEY=VALUE lines -> os.environ (jo pehle se set hain unhein nahi chhedta)."""
+    """KEY=VALUE lines from the .env file in the repo root (or STAGE_1) -> os.environ (variables already set are kept)."""
     for p in (HERE.parent / ".env", HERE / ".env"):
         if p.exists():
             for line in p.read_text(encoding="utf-8-sig").splitlines():
@@ -145,7 +145,7 @@ def load_env():
 
 
 class Clients:
-    """Har provider ka client / key. Jis ki key na ho wo None (us ke models chain mein nahi aate)."""
+    """Each provider's client / key. A provider without a key is None (its models are left out of the chain)."""
 
     def __init__(self, gemini=None, groq_key=None):
         self.gemini, self.groq_key = gemini, groq_key
@@ -155,10 +155,10 @@ def _gemini_client(key):
     try:
         from google import genai
     except ImportError:
-        print("    (google-genai install nahi: python -m pip install google-genai -- Gemini models chhor diye)")
+        print("    (google-genai not installed: python -m pip install google-genai -- Gemini models skipped)")
         return None
-    # Har request ki time-limit, aur library ke apne andar wale retries band: hum khud agla model try karte hain.
-    # (Iske baghair ek atki hui request program ko hamesha ke liye rok deti thi.)
+    # A time limit per request, and the library's own retries off: we try the next model ourselves.
+    # (Without this, one stuck request blocked the program for good.)
     try:
         from google.genai import types
         opts = types.HttpOptions(timeout=REQUEST_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1))
@@ -174,8 +174,8 @@ def make_client():
     gkey = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     qkey = os.environ.get("GROQ_API_KEY")
     if not gkey and not qkey:
-        raise SystemExit("Koi API key nahi mili. Repo ke root ki .env file mein  GEMINI_API_KEY=...  aur/ya  "
-                         "GROQ_API_KEY=...  likho (aur .gitignore mein .env).")
+        raise SystemExit("No API key found. Add  GEMINI_API_KEY=...  and/or  "
+                         "GROQ_API_KEY=...  to the .env file in the repo root (and keep .env in .gitignore).")
     return Clients(gemini=_gemini_client(gkey) if gkey else None, groq_key=qkey or None)
 
 
@@ -185,7 +185,7 @@ def _env_list(name):
 
 
 def build_chain(clients, first=None, env_name="LLM_MODELS"):
-    """Models ki tarteeb: LLM_MODELS (poori list) ya: Gemini (GEMINI_MODEL + GEMINI_FALLBACK_MODELS) phir Groq."""
+    """Model order: LLM_MODELS (the full list), or Gemini (GEMINI_MODEL + GEMINI_FALLBACK_MODELS) then Groq."""
     models = _env_list(env_name)
     if models is None:
         models = []
@@ -199,7 +199,7 @@ def build_chain(clients, first=None, env_name="LLM_MODELS"):
     models = [m for m in models if (m.startswith("groq:") and clients.groq_key)
               or (not m.startswith("groq:") and clients.gemini is not None)]
     if not models:
-        raise SystemExit("Chain mein koi model nahi (keys check karo).")
+        raise SystemExit("No model in the chain (check the keys).")
     return ModelChain(models)
 
 
@@ -226,7 +226,7 @@ def build_sources(results):
             "pages": r.get("page_numbers") or [],
             "type": r["chunk_type"],
             "text": r["text"],
-            # web viewer ke liye (prompt mein nahi jata): chunk file "X_chunks.json" ki PDF "X.pdf" hai
+            # for the web viewer (not in the prompt): the PDF of chunk file "X_chunks.json" is "X.pdf"
             "file_name": (r.get("_m") or {}).get("file_name") or (r.get("_m") or {}).get("file"),
         })
     return out
@@ -259,7 +259,7 @@ def build_prompt(question, sources, compare=False):
 
 
 def is_comparison(retriever, question):
-    """Do companies, do saal, ya 'compare / vs / difference' jaise alfaaz -> comparison."""
+    """Two companies, two years, or words such as 'compare / vs / difference' -> a comparison."""
     try:
         comps = retriever._detect_companies(question)
     except Exception:
@@ -297,28 +297,28 @@ class Cache:
 # Gemini call (retry on rate limit)
 # ----------------------------------------------------------------------
 class DailyQuota(Exception):
-    """Is model ki aaj ki free limit khatam (dobara koshish ka faida nahi, kal reset hogi)."""
+    """This model's free daily limit is used up (retrying does not help; it resets tomorrow)."""
 
 
 class NetworkDown(Exception):
-    """Internet / DNS nahi -- har model par yahi hoga, is liye agla model try karne ka faida nahi."""
+    """No internet / DNS: every model would fail the same way, so trying the next model does not help."""
 
 
 class TooLarge(DailyQuota):
-    """Prompt har model ki minute-had se bara -- ruk kar bhi kabhi nahi chalega (sirf is prompt ke liye)."""
+    """The prompt exceeds every model's per-minute limit: waiting never helps (for this prompt only)."""
 
 
 class Busy(Exception):
-    """Is model ki is MINUTE ki limit / server busy. args[1] = kitne second baad dobara (andaza)."""
+    """This model's per-MINUTE limit / server busy. args[1] = seconds until a retry (estimate)."""
 
 
-_NO_THINKING = {"ok": True}     # thinking_budget band na ho sake (purana API version) to ek dafa yaad rakho
+_NO_THINKING = {"ok": True}     # remember once if thinking_budget cannot be turned off (older API version)
 
 
 def _config():
     from google.genai import types
-    # 2.5+ models jawab se pehle "sochte" hain aur wo sochna bhi max_output_tokens mein ginta hai -> lamba
-    # jawab beech mein kat jata tha. Sources mein se jawab nikaalne ke liye sochna zaroori nahi: band (tez bhi).
+    # 2.5+ models "think" before answering and the thinking counts towards max_output_tokens, so long
+    # answers were cut off. Answering from sources needs no thinking: off (faster too).
     kw = dict(temperature=0.1, max_output_tokens=2048 if _NO_THINKING["ok"] else 8192)
     if _NO_THINKING["ok"]:
         kw["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
@@ -326,7 +326,7 @@ def _config():
 
 
 def _classify(e, model):
-    """Gemini error -> hamari qisam. 'retry' = thinking_config ke baghair dobara; warna exception raise."""
+    """Gemini error -> our error type. 'retry' = try again without thinking_config; otherwise raise."""
     msg = str(e)
     if any(x in msg for x in ("getaddrinfo", "ConnectError", "Name or service not known", "nodename nor servname",
                               "Network is unreachable", "No route to host")) or type(e).__name__ == "ConnectError":
@@ -336,10 +336,10 @@ def _classify(e, model):
         return "retry"
     is_429 = "429" in msg or "RESOURCE_EXHAUSTED" in msg
     if is_429 and ("PerDay" in msg or "per day" in msg or re.search(r"limit:\s*0\b", msg)):
-        raise DailyQuota(model)                 # aaj ki limit khatam, ya is model ki free limit hai hi 0
+        raise DailyQuota(model)                 # today's limit used up, or this model has no free quota
     busy = any(x in msg for x in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE", "overloaded",
                                   "timed out", "Timeout", "timeout", "504", "DEADLINE"))
-    if busy:                                     # minute ki limit / server busy -> wait nahi, agla model
+    if busy:                                     # minute limit / server busy -> no wait, next model
         m = re.search(r"retry in (\d+(?:\.\d+)?)s", msg) or re.search(r"retryDelay['\"]?:\s*['\"]?(\d+)", msg)
         raise Busy(model, int(float(m.group(1))) + 1 if m else 20)
     if "404" in msg or "NOT_FOUND" in msg:
@@ -355,9 +355,9 @@ def _finish_reason(resp):
 
 
 def call_gemini(client, model, prompt, system=SYSTEM_PROMPT):
-    """Poora jawab ek saath (terminal / evaluation ke liye)."""
-    # Hidayat (system) sawal ke saath hi bheji jaati hai, alag "system_instruction" mein nahi:
-    # kuch API versions (v1) mein system_instruction band hai -> 400 INVALID_ARGUMENT.
+    """The whole answer at once (terminal / evaluation)."""
+    # The instructions (system) are sent with the question, not as a separate "system_instruction":
+    # some API versions (v1) reject system_instruction -> 400 INVALID_ARGUMENT.
     full = (system + "\n\n" + prompt) if system else prompt
     while True:
         try:
@@ -372,8 +372,8 @@ def call_gemini(client, model, prompt, system=SYSTEM_PROMPT):
 
 
 def stream_gemini(client, model, prompt, system=SYSTEM_PROMPT):
-    """Jawab tukdon mein (app ke liye: lafz lafz screen par). Pehla tukda aane tak errors yahin pakde jaate hain,
-    taake ModelChain agla model try kar sake; us ke baad generator baqi tukde deta hai."""
+    """The answer in pieces (for the app: word by word on screen). Errors before the first piece are caught here,
+    so ModelChain can try the next model; after that the generator yields the remaining pieces."""
     full = (system + "\n\n" + prompt) if system else prompt
     while True:
         try:
@@ -397,24 +397,24 @@ def stream_gemini(client, model, prompt, system=SYSTEM_PROMPT):
     return gen()
 
 
-# ---------------------------- Groq (OpenAI-jaisa API; sirf Python ki apni urllib, koi naya package nahi) ----
-# Groq free tier prompt + max_completion_tokens dono ko minute ki had (TPM) mein ginta hai. Lambe prompt (20 chunks)
-# par 2048 jor kar had se bara ho jata hai ("Request too large") aur ye kabhi nahi chalta, chahe kitna ruko.
-# Aise prompt ke liye jawab ki jagah utni kam karo jitna zaroori; (model, prompt) ke hisaab se yaad rakho.
+# ---------------------------- Groq (OpenAI-style API; Python's own urllib only, no extra package) ----------
+# The Groq free tier counts the prompt plus max_completion_tokens against the per-minute limit (TPM). A long
+# prompt (20 chunks) plus 2048 exceeds it ("Request too large") and never runs, however long one waits.
+# For such a prompt the answer budget is lowered only as far as needed, remembered per (model, prompt).
 _GROQ_MAX = {}
-_GROQ_MIN_ANSWER = 500       # is se kam jagah bache to jawab adhoora hoga -- chhota karne ka faida nahi
+_GROQ_MIN_ANSWER = 500       # with less room the answer would be cut off: no point lowering further
 
 
 def _shrink_on_too_large(model, prompt, msg):
-    """'Limit 8000, Requested 8958' -> is prompt ke liye max_completion_tokens kam karo. True agar kam hua."""
+    """'Limit 8000, Requested 8958' -> lower max_completion_tokens for this prompt. True if it was lowered."""
     m = re.search(r"Limit\s+(\d+),\s*Requested\s+(\d+)", msg)
     if not m:
         return False
     limit, req = int(m.group(1)), int(m.group(2))
     cur = _GROQ_MAX.get((model, hash(prompt)), 2048)
-    new = cur - (req - limit) - 150          # thori gunjaish: token ginti ka andaza
+    new = cur - (req - limit) - 150          # a small margin: the token count is an estimate
     if "output tokens per minute" in msg.lower() or "(otpm)" in msg.lower():
-        new = min(new, limit - 100)          # OTPM: had sirf jawab ki jagah par -- jagah had se neeche rakho
+        new = min(new, limit - 100)          # OTPM: the limit is on the answer only; keep the budget under it
     if new < _GROQ_MIN_ANSWER:
         return False
     _GROQ_MAX[(model, hash(prompt))] = new
@@ -427,9 +427,9 @@ def _groq_request(key, model, prompt, system, stream):
     body = {"model": model, "messages": msgs, "temperature": 0.1, "stream": stream,
             "max_completion_tokens": _GROQ_MAX.get((model, hash(prompt)), 2048)}
     if model.startswith("openai/gpt-oss"):
-        body["reasoning_effort"] = "low"     # sources se jawab nikaalne ke liye lamba sochna zaroori nahi
+        body["reasoning_effort"] = "low"     # answering from sources needs no long reasoning
     elif "qwen" in model:
-        body["reasoning_format"] = "hidden"  # <think> wala sochna jawab mein na aaye
+        body["reasoning_format"] = "hidden"  # keep <think> reasoning out of the answer
     return urllib.request.Request(
         GROQ_URL + "/chat/completions", data=json.dumps(body).encode("utf-8"), method="POST",
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
@@ -437,7 +437,7 @@ def _groq_request(key, model, prompt, system, stream):
 
 
 def _groq_msg(body):
-    """Groq ke error ka asal jumla (log ke liye): limit ki qisam aur kitni der rukna hai."""
+    """The useful sentence of a Groq error (for the log): which limit and how long to wait."""
     try:
         msg = json.loads(body)["error"]["message"]
     except Exception:                               # noqa: BLE001
@@ -446,7 +446,7 @@ def _groq_msg(body):
 
 
 def _groq_open(key, model, prompt, system, stream):
-    """Request bhejo; error ho to hamari qisam (DailyQuota / Busy / LookupError / NetworkDown) raise."""
+    """Send the request; on an error raise our type (DailyQuota / Busy / LookupError / NetworkDown)."""
     import http.client
     import socket
     import urllib.error
@@ -463,14 +463,14 @@ def _groq_open(key, model, prompt, system, stream):
             ra = e.headers.get("retry-after")
             raise Busy("groq:" + model, int(float(ra)) + 1 if ra and ra.replace(".", "").isdigit() else 10,
                        _groq_msg(body))
-        if code == 413 or "request too large" in low:        # prompt + jawab ki jagah minute-limit se bara
+        if code == 413 or "request too large" in low:        # prompt + answer budget exceed the minute limit
             if _shrink_on_too_large(model, prompt, _groq_msg(body)):
-                return _groq_open(key, model, prompt, system, stream)   # chhoti jagah ke saath foran dobara
+                return _groq_open(key, model, prompt, system, stream)   # retry at once with a smaller budget
             raise Busy("groq:" + model, 60, _groq_msg(body))
         if code == 404 or "model_not_found" in low or "decommissioned" in low or "does not exist" in low:
             raise LookupError("groq:" + model)
         if code == 401:
-            raise SystemExit("GROQ_API_KEY ghalat hai (401). .env check karo.")
+            raise SystemExit("GROQ_API_KEY is wrong (401). Check .env.")
         if code >= 500:
             raise Busy("groq:" + model, 10)
         raise RuntimeError(f"Groq {code}: {body[:200]}")
@@ -481,7 +481,7 @@ def _groq_open(key, model, prompt, system, stream):
         if "timed out" in reason:
             raise Busy("groq:" + model, 10)
         raise NetworkDown(reason[:120])
-    except (http.client.HTTPException, ConnectionError):  # server ne beech mein connection kaat diya: chhoti gharbar
+    except (http.client.HTTPException, ConnectionError):  # the server dropped the connection mid-way: a transient fault
         raise Busy("groq:" + model, 5)
 
 
@@ -532,7 +532,7 @@ def stream_groq(key, model, prompt, system=SYSTEM_PROMPT):
 
 
 class ModelChain:
-    """Pehla model; us ki din ki limit khatam ya model mojood nahi -> agla. Jo khatam ho chuke unhein yaad rakhta hai."""
+    """The first model; if its daily limit is used up or it does not exist -> the next. Remembers models used up."""
 
     def __init__(self, models):
         self.models = [m for i, m in enumerate(models) if m and m not in models[:i]]
@@ -545,9 +545,9 @@ class ModelChain:
         return None
 
     def generate(self, client, prompt, stream=False, rounds=2, log=print, system=SYSTEM_PROMPT):
-        """Models ek ek karke. Minute-limit wala (Busy) sirf is sawal ke liye chhodo; din-limit wala hamesha ke liye.
-        Sab busy hon to sab se kam wait karke ek dafa aur poori line try.
-        Wapas: (model, text)  ya stream=True par  (model, generator)."""
+        """Models one by one. A model at its minute limit (Busy) is skipped for this question only; one at its daily
+        limit for good. If all are busy, wait the shortest time and try the whole line once more.
+        Returns (model, text), or with stream=True (model, generator)."""
         def fn(m):
             if m.startswith("groq:"):
                 return (stream_groq if stream else call_groq)(client.groq_key, m[5:], prompt, system)
@@ -560,18 +560,18 @@ class ModelChain:
                 try:
                     return m, fn(m)
                 except DailyQuota:
-                    log(f"{m}: aaj ki free limit khatam -- agla model")
+                    log(f"{m}: free daily limit used up -- next model")
                     self.dead.add(m)
                 except LookupError:
-                    log(f"{m}: is key par ye model nahi -- agla")
+                    log(f"{m}: not available for this key -- next")
                     self.dead.add(m)
                 except Busy as b:
                     why = f" [{b.args[2]}]" if len(b.args) > 2 and b.args[2] else ""
-                    if "too large" in why.lower():       # rukne ka faida nahi
-                        log(f"{m}: prompt is model ki had se bara -- agla model{why}")
+                    if "too large" in why.lower():       # waiting does not help
+                        log(f"{m}: prompt exceeds this model's limit -- next model{why}")
                         too_large.append(m)
                         continue
-                    log(f"{m}: abhi busy / minute ki limit -- agla model{why}")
+                    log(f"{m}: busy / minute limit -- next model{why}")
                     waits.append(b.args[1])
             if not waits:
                 if too_large:
@@ -579,16 +579,16 @@ class ModelChain:
                 break
             if rnd + 1 < rounds:
                 sec = min(min(waits), 60)
-                log(f"sab models busy -- {sec} sec ruk kar dobara")
+                log(f"all models busy -- retrying in {sec} s")
                 time.sleep(sec)
         raise DailyQuota("sab")
 
 
 # ----------------------------------------------------------------------
-# ek sawal:  prepare() -> (LLM) -> finish()      terminal aur app dono yahi use karte hain
+# one question:  prepare() -> (LLM) -> finish()      used by both the terminal and the app
 # ----------------------------------------------------------------------
-NO_MODEL = "[Abhi koi model dastiyab nahi (limits) -- thori der baad dobara poochho]"
-NO_NET = "[Internet se rabta nahi (model tak nahi pohanch saka) -- connection check karke dobara poochho]"
+NO_MODEL = "[No model is available right now (rate limits) -- please ask again in a moment]"
+NO_NET = "[No internet connection (could not reach the model) -- check the connection and ask again]"
 
 
 _UNI = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-",
@@ -597,10 +597,10 @@ _UNI = str.maketrans({"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-"
 
 
 def clean_answer(text, sources=None):
-    """Models ke alag citation / unicode andaaz ek jaise: 【S3】 / 【S1†L1-L9】 -> [S3], [S1, S2] -> [S1][S2], khaas dash/space.
+    """Different models' citation / unicode styles made uniform: 【S3】 / 【S1†L1-L9】 -> [S3], [S1, S2] -> [S1][S2], dashes/spaces.
     sources given: figures are also checked against the SEC values in D1 (fix_units)."""
     text = text.translate(_UNI)
-    text = re.sub(r"[【〔［]\s*([SD]\d+)(?:\s*†[^】〕］]*)?\s*[】〕］]", r"[\1]", text)   # 【S1†L1-L9】 bhi
+    text = re.sub(r"[【〔［]\s*([SD]\d+)(?:\s*†[^】〕］]*)?\s*[】〕］]", r"[\1]", text)   # 【S1†L1-L9】 too
     text = re.sub(r"\(\s*([SD]\d+)\s*\)", r"[\1]", text)                 # (S3) -> [S3]
     text = re.sub(r"\[\s+([SD]\d+)\s*\]|\[([SD]\d+)\s+\]", lambda m: f"[{m.group(1) or m.group(2)}]", text)  # [ D1 ]
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
@@ -795,7 +795,7 @@ _FIN = None
 
 
 def financial_data():
-    """Serving layer (facts.db -> financials) ek dafa kholo. STRUCTURED_DATA=0 -> band (ablation / test ke liye)."""
+    """Opens the serving layer (facts.db -> financials) once. STRUCTURED_DATA=0 -> off (for ablation / tests)."""
     global _FIN
     if _FIN is None:
         if os.environ.get("STRUCTURED_DATA", "1") == "0" or FinancialData is None:
@@ -807,15 +807,15 @@ def financial_data():
 
 
 def structured_source(retriever, question):
-    """Number wale sawal -> [D1] source (SEC se tasdeeq-shuda numbers), warna None."""
+    """Number questions -> a [D1] source (SEC-verified numbers), otherwise None."""
     fin = financial_data()
     if not fin:
         return None
     try:
         comps = set(retriever._detect_companies(question))
         if detect_metrics(question):
-            # Number wale sawal mein "apple revenue" / "intel vs Amazon" (chhote huroof) bhi company hi hai; koi na
-            # mile to spelling ki ghalti ("Microsft"). Ticker (NOW, COST) sirf bare huroof mein -- retriever khud dekhta hai.
+            # In a number question "apple revenue" / "intel vs Amazon" (lower case) is still a company; if none is
+            # found, a misspelling ("Microsft"). Tickers (NOW, COST) only in capitals; the retriever handles those.
             comps |= _loose_companies(retriever, question)
             if not comps:
                 comps = retriever._fuzzy_companies(question)[0]
@@ -843,8 +843,8 @@ def cache_tag():
 
 
 def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
-    """Retrieval + prompt + cache. Wapas: dict(entry, prompt, key, cached_text, cached_model).
-    entry["answer"] pehle se bhara ho (retriever ne 'nahi mila' kaha) to model ki zaroorat nahi."""
+    """Retrieval + prompt + cache. Returns dict(entry, prompt, key, cached_text, cached_model).
+    If entry["answer"] is already filled (the retriever found nothing), no model is needed."""
     t0 = time.time()
     compare = is_comparison(retriever, question)
     top_k = max(k, COMPARE_K) if compare else k
@@ -863,24 +863,24 @@ def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
         return {"entry": entry, "prompt": None, "key": None, "cached_text": None, "cached_model": None}
     sources = build_sources(resp["results"]) if resp["matched"] else []
     if data:
-        sources.insert(0, data)            # pehle: model is ko zyada wazan deta hai
+        sources.insert(0, data)            # first: the model gives it more weight
     entry["sources"] = sources
     prompt = build_prompt(question, sources, compare)
-    # Cache: "kisi bhi model" ka jawab (app / fallback ke liye) aur "is model" ka jawab (model comparison ke liye).
+    # Cache: an answer from "any model" (for the app / fallback) and from "this model" (for model comparisons).
     ck = Cache.key("gemini" + cache_tag(), prompt)
-    if only_model:                            # ek hi model fix -> sirf usi ka cache, warna comparison ghalat
+    if only_model:                            # one fixed model -> only its own cache, or a comparison would be wrong
         hit = cache.get(Cache.key("ans|" + only_model + cache_tag(), prompt))
     else:
         hit = cache.get(ck)
     text = hit.get("text") if isinstance(hit, dict) else hit
-    if text and text.endswith(TRUNCATED):     # purana adhoora jawab -> dobara banao
+    if text and text.endswith(TRUNCATED):     # an old, cut-off answer -> generate again
         text = None
     return {"entry": entry, "prompt": prompt, "key": ck, "prompt_raw": prompt, "cached_text": text,
             "cached_model": hit.get("model") if isinstance(hit, dict) and text else None}
 
 
 def finish(prep, cache, text, used, cached, error="no_model"):
-    """Model ka jawab (ya cache) -> entry mukammal; naya aur poora jawab cache mein."""
+    """The model's answer (or the cache) -> a complete entry; a new, complete answer goes into the cache."""
     entry = prep["entry"]
     if text is None:
         entry.update(answer=NO_NET if error == "network" else NO_MODEL, not_stated=False, cached=False,
@@ -903,8 +903,8 @@ def finish(prep, cache, text, used, cached, error="no_model"):
     return entry
 
 
-# Data ke baare mein sawal ("kitni companies hain?", "which years do you cover?"): retrieval sirf 5 chunks laata
-# hai, to model unhi 4-5 companies ko gin kar gumraah jawab deta tha. Aise sawal ka jawab seedha index ki list se.
+# Questions about the data ("kitni companies hain?", "which years do you cover?"): retrieval brings only 5 chunks,
+# so the model counted those 4-5 companies and gave a misleading answer. These are answered from the index list.
 ABOUT_DATA = re.compile(
     r"\b(how many|which|what|list|kitni|kitne|kaun|kon|kis|konsi|kaunsi)\b.{0,60}?"
     r"\b(compan(?:y|ies)|firms?|filings?|reports?|10-?k|years?|saal|data)\b", re.I)
@@ -1131,9 +1131,9 @@ def show(entry, n):
     print(f"Q{n:02d}: {entry['question']}")
     print("=" * 74)
     if entry.get("heading"):
-        print(f"(Section pehchana: {entry['heading']})")
+        print(f"(Section recognised: {entry['heading']})")
     if entry.get("comparison"):
-        print(f"(Comparison sawal -- {len(entry['sources'])} sources)")
+        print(f"(Comparison question -- {len(entry['sources'])} sources)")
     print("\n" + entry["answer"] + "\n")
     if entry.get("error"):
         return
@@ -1150,25 +1150,25 @@ def show(entry, n):
                 if urls:
                     print("  SEC filings: " + "  ".join(urls[:4]))
     elif entry["sources"] and not entry["not_stated"]:
-        print("  (Jawab mein koi [S#] citation nahi -- is jawab par bharosa kam karo)")
+        print("  (No [S#] citation in the answer -- trust it less)")
     if entry["sources"]:
         others = [s for s in entry["sources"] if s["tag"] not in {c["tag"] for c in entry["citations"]}]
         if others:
-            print("Diye gaye magar use nahi hue: " + ", ".join(
+            print("Given but not used: " + ", ".join(
                 f"[{s['tag']}] {s['company']} " + ("(database)" if s["type"] == "structured" else
                                                    f"FY{s['year']} p{page_str(s['pages'])}") for s in others))
-    tail = f"  |  poora source: #1 ... #{len(entry['sources'])}" if entry["sources"] else "  |  model ko bheja nahi gaya"
+    tail = f"  |  full source: #1 ... #{len(entry['sources'])}" if entry["sources"] else "  |  not sent to the model"
     if entry.get("model"):
         tail = f"  |  {entry['model']}" + tail
-    print(f"\n({entry['seconds']} sec{', cache se' if entry['cached'] else ''}{tail})")
+    print(f"\n({entry['seconds']} sec{', from cache' if entry['cached'] else ''}{tail})")
 
 
 def show_source(entry, i):
     if not entry or not entry.get("sources"):
-        print("    Pichle jawab ka koi source nahi.")
+        print("    The last answer has no sources.")
         return
     if not 1 <= i <= len(entry["sources"]):
-        print(f"    #1 se #{len(entry['sources'])} tak hi hain.")
+        print(f"    Only #1 to #{len(entry['sources'])} exist.")
         return
     s = entry["sources"][i - 1]
     print("\n" + "-" * 74)
@@ -1192,7 +1192,7 @@ def list_models(client):
             "Authorization": f"Bearer {client.groq_key}", "User-Agent": "techcorp-rag/1.0"})
         with urllib.request.urlopen(req, timeout=20) as r:
             data = json.loads(r.read().decode("utf-8"))
-        print("Groq (chain mein 'groq:' laga kar):")
+        print("Groq (prefix with 'groq:' in the chain):")
         for m in sorted(x["id"] for x in data.get("data", [])):
             print("  groq:" + m)
 
@@ -1203,14 +1203,14 @@ def main():
         sys.stdout.reconfigure(errors="replace")
     except (AttributeError, ValueError):
         pass
-    ap = argparse.ArgumentParser(description="RAG: retriever + LLM jawab, citations ke saath")
-    ap.add_argument("question", nargs="?", help="ek sawal; na do to ek ek karke poochho")
-    ap.add_argument("-k", type=int, default=5, help="model ko kitne chunks (default 5)")
-    ap.add_argument("--model", default=None, help="pehla model (jaise gemini-2.5-flash ya groq:openai/gpt-oss-120b)")
+    ap = argparse.ArgumentParser(description="RAG: retriever + LLM answer, with citations")
+    ap.add_argument("question", nargs="?", help="one question; without it, ask interactively")
+    ap.add_argument("-k", type=int, default=5, help="chunks given to the model (default 5)")
+    ap.add_argument("--model", default=None, help="first model (e.g. gemini-2.5-flash or groq:openai/gpt-oss-120b)")
     ap.add_argument("--store", default="STAGE_1/vector_store")
     ap.add_argument("--cache", default="STAGE_1/answer_cache.json")
-    ap.add_argument("--out", default=None, help="default: answers_<tareekh>_<waqt>.json")
-    ap.add_argument("--list-models", action="store_true", help="tumhari key par kaun se models hain")
+    ap.add_argument("--out", default=None, help="default: answers_<date>_<time>.json")
+    ap.add_argument("--list-models", action="store_true", help="list the models available for your keys")
     a = ap.parse_args()
 
     load_env()
@@ -1237,7 +1237,8 @@ def main():
         run(a.question)
         return
 
-    print(f"\nTayyar. Model: {chain.models[0]} (limit khatam ho to: {', '.join(chain.models[1:])}).  Sawal likho;  #2 = source [S2] poora;  exit = band")
+    print(f"\nReady. Model: {chain.models[0]} (fallbacks: {', '.join(chain.models[1:])}).  Type a question;  "
+          f"#2 = full source [S2];  exit = quit")
     last = None
     while True:
         try:
@@ -1253,7 +1254,7 @@ def main():
             continue
         last = run(line)
     if log:
-        print(f"\n{len(log)} jawab save: {out}")
+        print(f"\n{len(log)} answers saved: {out}")
 
 
 if __name__ == "__main__":
