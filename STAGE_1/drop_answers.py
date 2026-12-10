@@ -1,6 +1,6 @@
-"""Results file se kuch sawal nikaalo taake eval_answers.py unhein dobara chalaye (pehle .bak copy banti hai).
+"""Remove some questions from a results file so eval_answers.py runs them again (a .bak copy is made first).
 
-Chalao:  python STAGE_1/drop_answers.py STAGE_1/eval/cmp_gptoss120b_v3.json T96 T97 T98 T99 T100
+Run:     python STAGE_1/drop_answers.py STAGE_1/eval/cmp_gptoss120b_v3.json T96 T97 T98 T99 T100
 """
 import json
 import shutil
@@ -12,4 +12,4 @@ rows = json.loads(path.read_text(encoding="utf-8"))
 shutil.copy(path, path.with_suffix(path.suffix + ".bak"))
 keep = [d for d in rows if d["id"] not in ids]
 path.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
-print(f"{len(rows) - len(keep)} sawal nikaale ({', '.join(sorted(ids))}); baqi {len(keep)}. Backup: {path.name}.bak")
+print(f"{len(rows) - len(keep)} questions removed ({', '.join(sorted(ids))}); {len(keep)} left. Backup: {path.name}.bak")
