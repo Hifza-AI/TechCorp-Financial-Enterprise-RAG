@@ -1,21 +1,21 @@
 """
-facts_db.py  -  SQL track ka pehla qadam: table chunks se ek SQLite database, har number ek row ("fact").
+facts_db.py  -  first step of the SQL track: a SQLite database from the table chunks, one row ("fact") per number.
 
-Banao:    python STAGE_1/facts_db.py build                      (STAGE_1/chunks -> STAGE_1/facts.db)
-Dhoondo:  python STAGE_1/facts_db.py find Apple 2023 "total net sales"
-          python STAGE_1/facts_db.py find Carlisle 2025 revenue --all      (saari milti rows, sirf top nahi)
+Build:    python STAGE_1/facts_db.py build                      (STAGE_1/chunks -> STAGE_1/facts.db)
+Find:     python STAGE_1/facts_db.py find Apple 2023 "total net sales"
+          python STAGE_1/facts_db.py find Carlisle 2025 revenue --all      (all matching rows, not just the top one)
 
-Kyun: retriever ko "Apple ki 2023 ki revenue?" par sahi table chunk mil jata hai, lekin number us chunk ke andar
-dhoondna parta hai. Yahan har table ki har row/column alag fact hai, is liye number seedha nikalta hai -- page aur
-table ke naam ke saath (citation). PDF dobara nahi parhi jaati: wahi chunks jo retriever use karta hai.
+Why: for "Apple's 2023 revenue?" the retriever finds the right table chunk, but the number still has to be found
+inside that chunk. Here every row/column of every table is a separate fact, so the number comes out directly --
+with the page and table name (citation). The PDFs are not re-read: these are the same chunks the retriever uses.
 
-Table chunk ka text (chunk_builder) do shaklon mein hota hai:
+A table chunk's text (from chunk_builder) comes in two shapes:
     The following table shows <title> data for <Company> <Year>:
     Columns: 2023, 2022, 2021
     Total net sales -- 2023: 383,285, 2022: 394,328, 2021: 365,817
-ya header ke baghair:
+or without a header:
     Cash paid | 276,188
-Har (row, column) ek fact: company, filing ka saal, column ka saal, row ka naam, value, unit, page, section.
+Each (row, column) is one fact: company, filing year, column year, row name, value, unit, page, section.
 """
 import argparse
 import difflib
@@ -34,7 +34,7 @@ STATEMENT = re.compile(r"statements? of (?:consolidated )?(?:operations|income|e
                        r"balance sheets?|statements? of financial position|income statements?|"
                        r"consolidated results of operations", re.I)
 
-# Aam sawal ke alfaaz -> 10-K ki rows ke naam (sab se pehle wala sab se behtar). find mein kaam aata hai.
+# Everyday question words -> 10-K row names (the first one is the best). Used by find.
 ITEM_SYNONYMS = {
     "revenue": ["total net sales", "net sales", "total revenues", "total revenue", "revenues", "revenue", "net revenues",
                 "total net revenues", "sales and revenues", "total sales and revenues", "net sales and revenues", "sales"],
@@ -59,7 +59,7 @@ def norm(s):
 
 def split_columns(s):
     """'December 31, 2016, December 31, 2015' -> ['December 31, 2016', 'December 31, 2015'];  '2023, 2022' -> 2 cols.
-    Qaida: jis tukde mein saal nahi aur agla tukda saal se shuru hota hai, dono ek hi column hain."""
+    Rule: a piece without a year followed by a piece starting with a year are one column."""
     out = []
     for t in (x.strip() for x in s.split(", ")):
         if out and re.match(r"^(?:19|20)\d{2}\b", t) and not YEAR.search(out[-1]):
@@ -70,7 +70,7 @@ def split_columns(s):
 
 
 def row_pairs(rest, cols):
-    """'2023: 383,285, 2022: 394,328' -> [('2023', '383,285'), ('2022', '394,328')] (sirf maloom column naam)."""
+    """'2023: 383,285, 2022: 394,328' -> [('2023', '383,285'), ('2022', '394,328')] (known column names only)."""
     uniq = list(dict.fromkeys(cols))
     if not uniq:
         return []
@@ -105,7 +105,7 @@ def col_year(label):
 
 
 def table_facts(c, prev_text, doc_unit):
-    """Ek table chunk -> facts ki list (dicts). Kachra table (sirf page numbers / exhibit list) -> []."""
+    """One table chunk -> a list of facts (dicts). Junk table (only page numbers / exhibit list) -> []."""
     lines = (c.get("text") or "").splitlines()
     if not lines:
         return []
@@ -147,7 +147,7 @@ def table_facts(c, prev_text, doc_unit):
     return out
 
 
-# Do tables: har table ki maloomat ek dafa (tables), us ke numbers alag (facts) -- database chhota rehta hai.
+# Two tables: each table's details once (tables), its numbers separately (facts) -- keeps the database small.
 SCHEMA = """
 DROP VIEW IF EXISTS v_facts;
 DROP TABLE IF EXISTS facts;
@@ -170,7 +170,7 @@ CREATE VIEW v_facts AS SELECT t.company, t.year, t.file_name, t.chunk_no, t.page
 def build(chunks_dir, db_path):
     files = sorted(Path(chunks_dir).rglob("*_chunks.json"))
     if not files:
-        raise SystemExit(f"Koi *_chunks.json nahi mili: {Path(chunks_dir).resolve()}")
+        raise SystemExit(f"No *_chunks.json found: {Path(chunks_dir).resolve()}")
     t0 = time.time()
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(db_path)
@@ -181,8 +181,8 @@ def build(chunks_dir, db_path):
         if not ch:
             continue
         key = (str(ch[0].get("company")), str(ch[0].get("year")), str(ch[0].get("file_name")))
-        if key in seen:                                   # ek hi 10-K do baar (copy) -> ek dafa
-            stats["dobara file chhodi"] += 1
+        if key in seen:                                   # the same 10-K twice (a copy) -> once
+            stats["duplicate files skipped"] += 1
             continue
         seen.add(key)
         units = Counter(m.lower() for c in ch for m in UNIT.findall(c.get("text") or ""))
@@ -194,7 +194,7 @@ def build(chunks_dir, db_path):
             stats["tables"] += 1
             facts = table_facts(c, ch[i - 1].get("text") if i else "", doc_unit)
             if not facts:
-                stats["kachra / bina number tables"] += 1
+                stats["junk / number-free tables"] += 1
                 continue
             sec = c.get("section_path") or ""
             sec = " > ".join(sec) if isinstance(sec, list) else str(sec)
@@ -215,10 +215,10 @@ def build(chunks_dir, db_path):
     n_num = con.execute("SELECT COUNT(*) FROM facts WHERE value_num IS NOT NULL").fetchone()[0]
     n_unit = con.execute("SELECT COUNT(*) FROM v_facts WHERE unit IS NOT NULL AND pct = 0").fetchone()[0]
     con.close()
-    print(f"Ban gaya ({time.time() - t0:.0f} sec): {Path(db_path).resolve()}")
-    print(f"  files {stats['files']}, tables {stats['tables']} (kachra / bina number: "
-          f"{stats['kachra / bina number tables']}), facts {stats['facts']:,} (number wale {n_num:,}, "
-          f"unit pata {n_unit:,})" + (f", dobara file chhodi {stats['dobara file chhodi']}" if stats["dobara file chhodi"] else ""))
+    print(f"Built ({time.time() - t0:.0f} sec): {Path(db_path).resolve()}")
+    print(f"  files {stats['files']}, tables {stats['tables']} (junk / no numbers: "
+          f"{stats['junk / number-free tables']}), facts {stats['facts']:,} (numeric {n_num:,}, "
+          f"unit known {n_unit:,})" + (f", duplicate files skipped {stats['duplicate files skipped']}" if stats["duplicate files skipped"] else ""))
 
 
 def fmt(x):
@@ -230,7 +230,7 @@ def find(db_path, company, year, item, show_all=False, limit=8):
     comps = [r[0] for r in con.execute("SELECT DISTINCT company FROM tables")]
     hit = [c for c in comps if norm(company) in norm(c)] or difflib.get_close_matches(company, comps, n=1, cutoff=0.6)
     if not hit:
-        print(f"Company '{company}' database mein nahi. Maujood: {', '.join(sorted(comps)[:60])}")
+        print(f"Company '{company}' is not in the database. Available: {', '.join(sorted(comps)[:60])}")
         return
     q = norm(item)
     canon = ITEM_ALIASES.get(q, q)
@@ -250,38 +250,38 @@ def find(db_path, company, year, item, show_all=False, limit=8):
                 best = (0, k)
             elif rn.startswith(nm + " "):                    # "net income loss", "net income attributable to ..."
                 best = best or (1, k)
-            elif custom and f" {nm} " in f" {rn} ":          # apna likha naam: andar kahin bhi
+            elif custom and f" {nm} " in f" {rn} ":          # a user-typed name: anywhere inside
                 best = best or (2, k)
             if best and best[0] == 0:
                 break
         if best:
-            # behtar: exact naam > milta naam;  usi saal ki filing > baad wali;  sahi statement (revenue -> income
-            # statement, assets -> balance sheet) > koi aur statement > note / MD&A;  asal number > khaali "-"
+            # better: exact name > similar name;  same year's filing > a later one;  the right statement (revenue ->
+            # income statement, assets -> balance sheet) > another statement > note / MD&A;  real number > empty "-"
             pref = int(bool(pref_rx.search(f"{r[3]} {r[13]}")))
             dash = int(r[9].strip() in DASHES or r[10] is None)
-            side = int(bool(re.search(r"noncontrolling|non controlling|minority", rn)))   # 3M: "attributable to 3M" behtar
+            side = int(bool(re.search(r"noncontrolling|non controlling|minority", rn)))   # 3M: "attributable to 3M" is better
             scored.append(((r[1] != year, dash, -pref, side, best[0], -r[4], best[1]), r))
     if not scored:
-        print(f"'{item}' ki koi row nahi mili ({', '.join(hit)} {year}). Doosra naam try karo, jaise 'total revenues'.")
+        print(f"No row found for '{item}' ({', '.join(hit)} {year}). Try another name, e.g. 'total revenues'.")
         return
     scored.sort(key=lambda x: x[0])
     show = scored if show_all else scored[:1]
     for _, r in show[:limit if show_all else 1]:
         comp, fy, pages, title, stmt, label, _, col, cy, vt, vn, unit, usrc, _sec = r
-        u = f" ({unit}{', andaza' if usrc == 'document ka aam unit' else ''})" if unit and not vt.strip().endswith("%") else ""
+        u = f" ({unit}{', estimated' if usrc == 'document ka aam unit' else ''})" if unit and not vt.strip().endswith("%") else ""
         print(f"{comp} {year} | {label} = {vt}{u} | PDF page {pages} | {title} | filing {fy}"
               + (" | financial statement" if stmt else ""))
     if not show_all and len(scored) > 1:
-        print(f"   (aur {len(scored) - 1} milti rows; sab dekhne ke liye --all)")
+        print(f"   ({len(scored) - 1} more matching rows; use --all to see them)")
 
 
 def main():
     ap = argparse.ArgumentParser(description="Table chunks -> SQLite facts database")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    b = sub.add_parser("build", help="chunks se database banao")
+    b = sub.add_parser("build", help="build the database from the chunks")
     b.add_argument("--chunks", default="STAGE_1/chunks")
     b.add_argument("--db", default="STAGE_1/facts.db")
-    f = sub.add_parser("find", help="company, saal, line item -> number + page")
+    f = sub.add_parser("find", help="company, year, line item -> number + page")
     f.add_argument("company")
     f.add_argument("year", type=int)
     f.add_argument("item")
@@ -292,7 +292,7 @@ def main():
         build(a.chunks, a.db)
     else:
         if not Path(a.db).exists():
-            raise SystemExit(f"Database nahi mila: {a.db}. Pehle chalao: python STAGE_1/facts_db.py build")
+            raise SystemExit(f"Database not found: {a.db}. First run: python STAGE_1/facts_db.py build")
         find(a.db, a.company, a.year, a.item, a.all)
 
 
