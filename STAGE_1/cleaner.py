@@ -133,7 +133,7 @@ if __name__ == "__main__":
     extracted_dir = Path("STAGE_1/extracted")
     extracted_reports = []
 
-    # Pehle stage ki extracted JSON files load karna
+    # Load the extracted JSON files from the previous stage
     if extracted_dir.exists():
         for company_dir in extracted_dir.iterdir():
             if company_dir.is_dir():
@@ -147,4 +147,4 @@ if __name__ == "__main__":
         cleaner.save_cleaned_reports(cleaned_reports)
         print("\nStructured Line-Parsing completed successfully!")
     else:
-        print("STAGE_1/extracted folder mein koi files nahi milin. Pehle Extractor run karein.")
+        print("No files found in STAGE_1/extracted. Run the extractor first.")
