@@ -1,22 +1,22 @@
 """
-judge_calibration.py  -  LLM judge ki jaanch: insaan (Hifza) ke faisle vs Qwen judge ke faisle.
+judge_calibration.py  -  check the LLM judge: human (Hifza) labels vs Qwen judge verdicts.
 
-    python STAGE_1/judge_calibration.py make     -> STAGE_1/eval/judge_review.html  (browser mein kholo)
-    python STAGE_1/judge_calibration.py report   -> STAGE_1/eval/judge_labels.csv se agreement + kappa
+    python STAGE_1/judge_calibration.py make     -> STAGE_1/eval/judge_review.html  (open in a browser)
+    python STAGE_1/judge_calibration.py report   -> agreement + kappa from STAGE_1/eval/judge_labels.csv
 
-Held-out (final imtihan): har jawab ka insaani label, judge ho ya na ho; type aur difficulty ke hisaab se:
+Held-out (final test): a human label for every answer, judged or not; broken down by type and difficulty:
     python STAGE_1/judge_calibration.py --run STAGE_1/eval/held_out_final.json --name held_out --all make
     python STAGE_1/judge_calibration.py --run STAGE_1/eval/held_out_final.json --name held_out --all \
         --gold STAGE_1/eval/held_out_questions.csv report
-    -> STAGE_1/eval/held_out_review.html aur STAGE_1/eval/held_out_labels.csv
+    -> STAGE_1/eval/held_out_review.html and STAGE_1/eval/held_out_labels.csv
 
-Kyun: hamara 88% "LLM judge" ka number hai. Judge khud kitna sahi hai, ye insaan ke faislon se naapte hain.
-Report mein likhte hain: "LLM judge agreed with human labels on X% (Cohen's kappa = Y)".
+Why: our 88% is an "LLM judge" number. How accurate the judge itself is gets measured against human labels.
+The report states: "LLM judge agreed with human labels on X% (Cohen's kappa = Y)".
 
-BLIND: review page par judge ka faisla aur exact-match NAHI dikhaya jata -- warna insaan us ki taraf jhuk jata hai.
-Page par har sawal: sawal, sahi jawab (gold, PDF page), model ka jawab, aur jo sources model ko diye gaye.
-Tum har jawab par: correct / partial / wrong, aur "gharhi hui baat" (sources mein nahi) ho to us ka nishan.
-Progress browser mein khud save hoti hai; aakhir mein "Download labels CSV" -> STAGE_1/eval/judge_labels.csv
+BLIND: the review page does NOT show the judge verdict or exact-match -- otherwise the human leans towards it.
+Each question on the page shows: the question, the gold answer (PDF page), the model answer, and the sources the
+model was given. For each answer, mark correct / partial / wrong, and tick "made-up claim" if something is not in
+the sources. Progress saves in the browser; at the end "Download labels CSV" -> STAGE_1/eval/judge_labels.csv
 """
 import argparse
 import csv
@@ -31,7 +31,7 @@ VERDICTS = ("correct", "partial", "wrong")
 
 
 def load_run(path, all_answered=False):
-    """all_answered: har woh sawal jis ka jawab bana (judge ho ya na ho, jaise too_large); warna sirf judge wale."""
+    """all_answered: every question that got an answer (judged or not, e.g. too_large); otherwise only judged ones."""
     rows = json.loads(Path(path).read_text(encoding="utf-8"))
     if all_answered:
         return [d for d in rows if d.get("category") not in ("no_model", "too_large")]
@@ -49,25 +49,25 @@ def make(run, out, name="judge", all_answered=False):
             body = html.escape(s.get("text", ""))
             used = f"[{s['tag']}]" in (d.get("answer") or "")
             cited.append(f"<details{' open' if used else ''}><summary>{html.escape(head)}"
-                         f"{' <b>(jawab mein cite hua)</b>' if used else ''}</summary><pre>{body}</pre></details>")
+                         f"{' <b>(cited in the answer)</b>' if used else ''}</summary><pre>{body}</pre></details>")
         gold = html.escape(str(d.get("gold") or "-"))
         cards.append(f"""
 <section class="card" id="{d['id']}" data-id="{d['id']}">
   <h2>{d['id']} <span class="q">{html.escape(d['question'])}</span></h2>
-  <div class="gold"><b>Sahi jawab (gold):</b> {gold} <span class="pg">(PDF page {html.escape(str(d.get('gold_page') or '?'))},
+  <div class="gold"><b>Gold answer:</b> {gold} <span class="pg">(PDF page {html.escape(str(d.get('gold_page') or '?'))},
      {html.escape(str(d.get('company') or ''))} {html.escape(str(d.get('year') or ''))})</span></div>
-  <div class="ans"><b>Model ka jawab:</b><pre>{html.escape(d.get('answer') or '')}</pre></div>
-  <div class="src"><b>Model ko diye gaye sources</b> (cite hue khule hain):{''.join(cited)}</div>
+  <div class="ans"><b>Model answer:</b><pre>{html.escape(d.get('answer') or '')}</pre></div>
+  <div class="src"><b>Sources given to the model</b> (cited ones are open):{''.join(cited)}</div>
   <div class="lab">
     <label><input type="radio" name="v_{d['id']}" value="correct"> correct</label>
     <label><input type="radio" name="v_{d['id']}" value="partial"> partial</label>
     <label><input type="radio" name="v_{d['id']}" value="wrong"> wrong</label>
-    <label class="uns"><input type="checkbox" name="u_{d['id']}"> gharhi hui baat (sources mein nahi)</label>
-    <input class="note" name="n_{d['id']}" placeholder="note (zaroori nahi)">
+    <label class="uns"><input type="checkbox" name="u_{d['id']}"> made-up claim (not in the sources)</label>
+    <input class="note" name="n_{d['id']}" placeholder="note (optional)">
   </div>
 </section>""")
     page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<title>{html.escape(name)} -- {len(rows)} jawab</title>
+<title>{html.escape(name)} -- {len(rows)} answers</title>
 <style>
 body{{font-family:system-ui,Segoe UI,sans-serif;max-width:980px;margin:0 auto;padding:16px 16px 90px;background:#fafafa;color:#222}}
 .card{{background:#fff;border:1px solid #ddd;border-radius:8px;padding:14px 18px;margin:16px 0}}
@@ -83,12 +83,12 @@ details{{margin:4px 0;font-size:13px}} details pre{{background:#fbfbf6;padding:6
 .bar button{{margin-left:12px;padding:6px 14px;font-size:14px}}
 .help{{background:#fff8e1;border:1px solid #f0d58a;padding:10px 14px;border-radius:8px;font-size:14px}}
 </style></head><body>
-<h1>{html.escape(name)} ({len(rows)} jawab)</h1>
-<div class="help"><b>Kaise:</b> har jawab ko sahi jawab (gold) aur sources se milao.
-<b>correct</b> = sawal ka jawab sahi aur poora. <b>partial</b> = sahi magar adhoora, ya ek chhoti ghalti.
-<b>wrong</b> = ghalat ya "nahi mila" jab ke jawab sources mein tha.
-<b>gharhi hui baat</b> = jawab mein koi aisi baat jo diye gaye sources mein nahi (chahe sahi lage).
-Gold sirf ek misaal hai -- doosre alfaaz mein sahi jawab bhi <b>correct</b> hai. Progress khud save hoti hai.</div>
+<h1>{html.escape(name)} ({len(rows)} answers)</h1>
+<div class="help"><b>How:</b> compare each answer with the gold answer and the sources.
+<b>correct</b> = the question is answered correctly and fully. <b>partial</b> = right but incomplete, or one small error.
+<b>wrong</b> = wrong, or "not found" although the answer was in the sources.
+<b>made-up claim</b> = the answer states something that is not in the given sources (even if it looks true).
+The gold answer is one example -- a correct answer in other words is also <b>correct</b>. Progress saves automatically.</div>
 {''.join(cards)}
 <div class="bar"><span id="prog"></span><button onclick="dl()">Download labels CSV</button></div>
 <script>
@@ -96,7 +96,7 @@ const KEY="{'judge_calib_v1' if name == 'judge' else name + '_labels_v1'}";
 let st={{}};try{{st=JSON.parse(localStorage.getItem(KEY)||"{{}}")}}catch(e){{st={{}}}}
 function save(){{try{{localStorage.setItem(KEY,JSON.stringify(st))}}catch(e){{}}prog()}}
 function prog(){{const cs=document.querySelectorAll(".card");let n=0;cs.forEach(c=>{{const d=st[c.dataset.id];
- const ok=d&&d.v;c.classList.toggle("done",!!ok);if(ok)n++}});document.getElementById("prog").textContent=n+" / "+cs.length+" ho gaye"}}
+ const ok=d&&d.v;c.classList.toggle("done",!!ok);if(ok)n++}});document.getElementById("prog").textContent=n+" / "+cs.length+" done"}}
 document.querySelectorAll(".card").forEach(c=>{{const id=c.dataset.id,d=st[id]||{{}};
  c.querySelectorAll("input").forEach(i=>{{
   if(i.type==="radio"&&d.v===i.value)i.checked=true;
@@ -115,7 +115,7 @@ function dl(){{let rows=[["id","human_verdict","human_unsupported","note"]];
  a.download="{name}_labels.csv";a.click()}}
 </script></body></html>"""
     out.write_text(page, encoding="utf-8")
-    print(f"{out}: {len(rows)} jawab. Browser mein kholo (double-click), faisle lagao, aakhir mein "
+    print(f"{out}: {len(rows)} answers. Open it in a browser (double-click), label them, and at the end "
           f"'Download labels CSV' -> STAGE_1/eval/{name}_labels.csv")
 
 
@@ -145,7 +145,7 @@ def difficulty(notes):
 
 
 def human_accuracy(answered, lab, gold_path):
-    """Asal number: insaani labels -- kul, type aur difficulty ke hisaab se (Wilson 95% CI ke saath)."""
+    """The real number: human labels -- overall, by type and by difficulty (with Wilson 95% CI)."""
     gold = {}
     if gold_path and Path(gold_path).exists():
         with Path(gold_path).open(encoding="utf-8-sig") as f:
@@ -163,8 +163,8 @@ def human_accuracy(answered, lab, gold_path):
         print(f"    {name:<14} {c:>3}/{n:<3} correct = {100 * c / n:5.1f}%  (95% CI {100*lo:.1f}-{100*hi:.1f})"
               f"   partial {p}, wrong {n - c - p}")
 
-    print(f"\nINSAANI LABELS -- {len(ids)} jawab" + (f"  (label baqi: {', '.join(missing)})" if missing else ""))
-    line("kul", ids)
+    print(f"\nHUMAN LABELS -- {len(ids)} answers" + (f"  (still unlabelled: {', '.join(missing)})" if missing else ""))
+    line("overall", ids)
     for key, fn in (("type", lambda i: (gold.get(i) or answered[i]).get("type") or "?"),
                     ("difficulty", lambda i: difficulty((gold.get(i) or {}).get("notes")))):
         groups = {}
@@ -174,12 +174,12 @@ def human_accuracy(answered, lab, gold_path):
         for g in sorted(groups):
             line(g, groups[g])
     hu = [i for i in ids if lab[i].get("human_unsupported") in ("1", "true", "True")]
-    print(f"  Faithfulness (koi gharhi baat nahi): {len(ids) - len(hu)}/{len(ids)}" + (f"   gharhi baat: {', '.join(hu)}" if hu else ""))
+    print(f"  Faithfulness (no made-up claim): {len(ids) - len(hu)}/{len(ids)}" + (f"   made-up claim: {', '.join(hu)}" if hu else ""))
 
 
 def report(run, labels_path, all_answered=False, gold_path=None):
     if not labels_path.exists():
-        raise SystemExit(f"{labels_path} nahi mila. Review page se 'Download labels CSV' karke yahan rakho.")
+        raise SystemExit(f"{labels_path} not found. Use 'Download labels CSV' on the review page and put the file here.")
     answered = {d["id"]: d for d in load_run(run, all_answered)}
     with labels_path.open(encoding="utf-8-sig") as f:
         lab = {r["id"]: r for r in csv.DictReader(f) if r.get("human_verdict") in VERDICTS}
@@ -188,7 +188,7 @@ def report(run, labels_path, all_answered=False, gold_path=None):
     runs = {i: d for i, d in answered.items() if (d.get("judge") or {}).get("verdict") in VERDICTS}
     ids = [i for i in sorted(lab, key=lambda x: int(x[1:])) if i in runs]
     if not ids:
-        raise SystemExit("Koi labelled jawab nahi mila.")
+        raise SystemExit("No labelled answers found.")
     pairs = [(lab[i]["human_verdict"], runs[i]["judge"]["verdict"]) for i in ids]
     n = len(pairs)
     agree = sum(a == b for a, b in pairs)
@@ -196,39 +196,39 @@ def report(run, labels_path, all_answered=False, gold_path=None):
     bagree = sum(a == b for a, b in bin_pairs)
     lo, hi = wilson(agree, n)
     blo, bhi = wilson(bagree, n)
-    print(f"\nJUDGE CALIBRATION -- {n} jawab (insaan vs Qwen judge)\n")
-    print(f"  3 qism (correct/partial/wrong) mutabiqat: {agree}/{n} = {100 * agree / n:.1f}%  (95% CI {100*lo:.1f}-{100*hi:.1f})")
-    print(f"  Cohen's kappa (3 qism):                    {kappa(pairs, VERDICTS):.2f}")
-    print(f"  Sirf correct vs baqi mutabiqat:           {bagree}/{n} = {100 * bagree / n:.1f}%  (95% CI {100*blo:.1f}-{100*bhi:.1f})")
-    print(f"  Cohen's kappa (correct vs baqi):           {kappa(bin_pairs, (True, False)):.2f}")
+    print(f"\nJUDGE CALIBRATION -- {n} answers (human vs Qwen judge)\n")
+    print(f"  3 classes (correct/partial/wrong) agreement: {agree}/{n} = {100 * agree / n:.1f}%  (95% CI {100*lo:.1f}-{100*hi:.1f})")
+    print(f"  Cohen's kappa (3 classes):                    {kappa(pairs, VERDICTS):.2f}")
+    print(f"  correct vs rest agreement:                    {bagree}/{n} = {100 * bagree / n:.1f}%  (95% CI {100*blo:.1f}-{100*bhi:.1f})")
+    print(f"  Cohen's kappa (correct vs rest):              {kappa(bin_pairs, (True, False)):.2f}")
     hc = sum(a == "correct" for a, _ in pairs)
     jc = sum(b == "correct" for _, b in pairs)
-    print(f"\n  Insaan ke mutabiq correct: {hc}/{n} = {100 * hc / n:.1f}%     Judge ke mutabiq: {jc}/{n} = {100 * jc / n:.1f}%")
-    print("\n  Confusion (rows = insaan, cols = judge):")
+    print(f"\n  Correct according to human: {hc}/{n} = {100 * hc / n:.1f}%     according to judge: {jc}/{n} = {100 * jc / n:.1f}%")
+    print("\n  Confusion (rows = human, cols = judge):")
     print("              " + "".join(f"{v:>10}" for v in VERDICTS))
     for h in VERDICTS:
         print(f"    {h:<10}" + "".join(f"{sum(1 for a, b in pairs if a == h and b == j):>10}" for j in VERDICTS))
     hu = {i for i in ids if lab[i].get("human_unsupported") in ("1", "true", "True")}
     ju = {i for i in ids if runs[i]["judge"].get("unsupported")}
-    print(f"\n  Faithfulness (koi gharhi baat nahi): insaan {n - len(hu)}/{n}, judge {n - len(ju)}/{n};"
-          f" dono ne pakra {len(hu & ju)}, sirf insaan {sorted(hu - ju)}, sirf judge {sorted(ju - hu)}")
+    print(f"\n  Faithfulness (no made-up claim): human {n - len(hu)}/{n}, judge {n - len(ju)}/{n};"
+          f" both caught {len(hu & ju)}, only human {sorted(hu - ju)}, only judge {sorted(ju - hu)}")
     dis = [i for i, (a, b) in zip(ids, pairs) if a != b]
     if dis:
-        print(f"\n  Ikhtilaf ({len(dis)}):")
+        print(f"\n  Disagreements ({len(dis)}):")
         for i in dis:
             note = lab[i].get("note") or ""
-            print(f"    {i:<5} insaan {lab[i]['human_verdict']:<8} judge {runs[i]['judge']['verdict']:<8} "
+            print(f"    {i:<5} human {lab[i]['human_verdict']:<8} judge {runs[i]['judge']['verdict']:<8} "
                   f"{runs[i]['question'][:55]}" + (f"  | {note[:60]}" if note else ""))
     print()
 
 
 def main():
-    ap = argparse.ArgumentParser(description="LLM judge vs insaani faisle")
+    ap = argparse.ArgumentParser(description="LLM judge vs human labels")
     ap.add_argument("--run", default="STAGE_1/eval/cmp_gptoss120b_v3.json")
     ap.add_argument("--dir", default="STAGE_1/eval")
-    ap.add_argument("--name", default="judge", help="files ka naam: <name>_review.html, <name>_labels.csv")
-    ap.add_argument("--all", action="store_true", help="har jawab label karo, judge ho ya na ho (held-out)")
-    ap.add_argument("--gold", help="sawalon ki CSV: type aur difficulty (notes) ke hisaab se nateeja")
+    ap.add_argument("--name", default="judge", help="file names: <name>_review.html, <name>_labels.csv")
+    ap.add_argument("--all", action="store_true", help="label every answer, judged or not (held-out)")
+    ap.add_argument("--gold", help="questions CSV: results by type and difficulty (notes)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("make")
     sub.add_parser("report")
