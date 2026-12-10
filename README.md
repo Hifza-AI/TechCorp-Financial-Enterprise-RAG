@@ -245,8 +245,8 @@ Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_li
 ```bash
 # 1. Ask questions interactively (model loads once)
 python STAGE_1/ask.py
-#   Sawal> Who is the CEO of Roper Technologies?
-#   Sawal> 52 | What was Nike's net income in fiscal 2021?   # "52 |" = also check that page 52 is retrieved
+#   Question> Who is the CEO of Roper Technologies?
+#   Question> 52 | What was Nike's net income in fiscal 2021?   # "52 |" = also check that page 52 is retrieved
 
 # 2. Run the 100-question evaluation
 python STAGE_1/retriever.py --test
