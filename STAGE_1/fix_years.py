@@ -1,21 +1,21 @@
 """
-fix_years.py  -  Jin files ka 'year' label andar ke data se match nahi karta, unka year theek karta hai.
+fix_years.py  -  fixes the year of files whose 'year' label does not match the data inside them.
 
-Pehle sirf dekho (kuch nahi badalta):   python STAGE_1/fix_years.py
-Phir sach mein badlo:                   python STAGE_1/fix_years.py --apply
+First only look (changes nothing):   python STAGE_1/fix_years.py
+Then really change:                  python STAGE_1/fix_years.py --apply
 
-Kya karta hai (--apply par):
-  * Har badalne wali file ki asli copy pehle STAGE_1/chunks_backup_yearfix/ mein rakhta hai (wapas ja sakti ho).
-  * Har chunk ka "year" badalta hai, aur table chunk ki pehli line ("... data for Home Depot 2018:") ka saal bhi.
-  * File ka NAAM nahi badalta (Home Depot_2018_10K_chunks.json ka year 2017 ho sakta hai) -- sab kuch
-    STAGE_1/eval/year_fixes.json mein likha jata hai.
-  * Uske baad:  python STAGE_1/build_embeddings.py   -> sirf yehi files dobara embed hongi.
+What it does (with --apply):
+  * Keeps an original copy of every file it changes in STAGE_1/chunks_backup_yearfix/ first (can be undone).
+  * Changes each chunk's "year", and also the year in a table chunk's first line ("... data for Home Depot 2018:").
+  * Does NOT rename the file (Home Depot_2018_10K_chunks.json may have year 2017) -- everything is logged in
+    STAGE_1/eval/year_fixes.json.
+  * Afterwards:  python STAGE_1/build_embeddings.py   -> only these files are embedded again.
 
-Faisla kaise:
-  * Agar kisi company ki 70%+ files ek hi tarah khiski hon (jaise Home Depot: sab 1 saal aage), to company ki
-    SAARI files par wahi farq lagta hai (company ka apna naam-rakhne ka tareeqa alag hai).
-  * Warna sirf wahi file theek hoti hai jo alag hai (jaise Southwest 2026 -> 2025).
-  * Agar theek karne se ek company mein ek saal do baar ban jaye, to kuch nahi badalta aur report karta hai.
+How it decides:
+  * If 70%+ of a company's files are shifted the same way (e.g. Home Depot: all 1 year ahead), the same shift is
+    applied to ALL of that company's files (the company names its years differently).
+  * Otherwise only the odd file is fixed (e.g. Southwest 2026 -> 2025).
+  * If a fix would give one company the same year twice, nothing changes and it is reported.
 """
 import argparse
 import json
@@ -30,7 +30,7 @@ from check_data import data_year
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunks", default="STAGE_1/chunks")
-    ap.add_argument("--apply", action="store_true", help="sach mein badlo (warna sirf dikhata hai)")
+    ap.add_argument("--apply", action="store_true", help="really change (otherwise only shows)")
     ap.add_argument("--backup", default="STAGE_1/chunks_backup_yearfix")
     ap.add_argument("--log", default="STAGE_1/eval/year_fixes.json")
     a = ap.parse_args()
@@ -38,7 +38,7 @@ def main():
     root = Path(a.chunks)
     files = sorted(root.rglob("*_chunks.json"))
     if not files:
-        raise SystemExit(f"Koi *_chunks.json nahi mili: {root.resolve()}")
+        raise SystemExit(f"No *_chunks.json found: {root.resolve()}")
 
     info = defaultdict(list)            # company -> [dict]
     for f in files:
@@ -59,16 +59,16 @@ def main():
         common, k = offs.most_common(1)[0]
         if k >= 0.7 * len(L):
             new = {x["file"]: x["label"] + common for x in L}
-            rule = f"company rule: sab files {common:+d}"
+            rule = f"company rule: all files {common:+d}"
         else:
             new = {x["file"]: (x["label"] + x["off"] if x["off"] not in (0, None) else x["label"]) for x in L}
-            rule = "sirf alag wali file"
+            rule = "only the odd file"
         years = list(new.values())
         if len(set(years)) != len(years):
             dup = sorted(y for y, n in Counter(years).items() if n > 1)
             detail = "\n".join(f"        {Path(x['file']).name}: label {x['label']} -> data {x['data']}  [{x['why']}]"
                                for x in sorted(L, key=lambda z: z["label"]))
-            problems.append(f"{comp}: theek karne se saal do baar banta ({dup}) -- kuch nahi badla. Files:\n{detail}")
+            problems.append(f"{comp}: the fix would create a year twice ({dup}) -- nothing changed. Files:\n{detail}")
             continue
         for x in L:
             if new[x["file"]] != x["label"]:
@@ -76,9 +76,9 @@ def main():
                                  rule=rule, evidence=x["why"]))
 
     if not plan and not problems:
-        print("Sab theek hai -- koi year badalna nahi.")
+        print("All good -- no year needs changing.")
         return
-    print(f"{len(plan)} files ka year badlega:\n")
+    print(f"{len(plan)} files will get a new year:\n")
     for p in plan:
         print(f"  {Path(p['file']).name:42s} {p['old']} -> {p['new']}   [{p['rule']}]")
         print(f"      saboot: {p['evidence']}")
@@ -86,7 +86,7 @@ def main():
         print("  ! " + pr)
 
     if not a.apply:
-        print("\nAbhi kuch nahi badla. Theek lage to chalao:  python STAGE_1/fix_years.py --apply")
+        print("\nNothing changed yet. If this looks right, run:  python STAGE_1/fix_years.py --apply")
         return
 
     bk = Path(a.backup)
@@ -112,7 +112,7 @@ def main():
     log.parent.mkdir(parents=True, exist_ok=True)
     log.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nHo gaya. Backup: {bk.resolve()}\nLog: {log.resolve()}")
-    print("Ab chalao:  python STAGE_1/build_embeddings.py   (sirf ye files dobara banengi)")
+    print("Now run:  python STAGE_1/build_embeddings.py   (only these files are rebuilt)")
 
 
 if __name__ == "__main__":
