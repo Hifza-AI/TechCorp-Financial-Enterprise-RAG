@@ -1,23 +1,24 @@
 """
-metrics_db.py  -  SQL track ki CURATED layer: raw facts (facts_db.py) se 12 pakke financial metrics + quality checks.
+metrics_db.py  -  the CURATED layer of the SQL track: 12 reliable financial metrics + quality checks from the raw
+facts (facts_db.py).
 
-Layers (data engineering ka "medallion" tareeqa):
-    raw      facts.db -> tables / facts       har table ka har cell (~1M rows), jaisa PDF mein tha
-    curated  facts.db -> metrics / checks     har company + fiscal year + metric ki EK row, jaanch ke saath
+Layers (the data-engineering "medallion" pattern):
+    raw      facts.db -> tables / facts       every cell of every table (~1M rows), as in the PDF
+    curated  facts.db -> metrics / checks     ONE row per company + fiscal year + metric, with checks
 
-Banao:     python STAGE_1/metrics_db.py build
-Dekho:     python STAGE_1/metrics_db.py show Nike revenue            (saare saal)
+Build:     python STAGE_1/metrics_db.py build
+Show:      python STAGE_1/metrics_db.py show Nike revenue            (all years)
            python STAGE_1/metrics_db.py show Apple net_income 2023
-Hisaab:    python STAGE_1/metrics_db.py report                      (coverage + checks, report ke liye)
+Report:    python STAGE_1/metrics_db.py report                      (coverage + checks, for the report)
 
-Har filing ka "apna" fiscal year = us ki financial statements ka sab se naya column. Metric wahin se liya jata hai
-(Home Depot ki file 2018 = FY2017 bhi khud theek ho jata hai). Agli filing mein wahi saal "pichle saal" ke column
-mein dobara aata hai -> dono milao (cross-year check). Balance sheet: Total assets = Total liabilities and equity.
+Each filing's "own" fiscal year = the newest column of its financial statements. The metric is taken from there
+(so Home Depot's 2018 file = FY2017 is handled automatically). The next filing repeats that year in its "prior
+year" column -> the two are compared (cross-year check). Balance sheet: Total assets = Total liabilities and equity.
 
-status:  verified    kam az kam ek check pass, koi fail nahi
-         conflict    koi check fail: ya to company ne baad mein number badla (restatement -- jaise naya accounting
-                     rule ASC 606, ya business alag karna), ya parsing ki ghalti. SEC XBRL se tay hota hai.
-         unchecked   koi check mumkin nahi (agli filing hamare paas nahi, aur balance check is metric par nahi)
+status:  verified    at least one check passes, none fails
+         conflict    a check fails: either the company changed the number later (restatement -- e.g. a new
+                     accounting rule such as ASC 606, or a divestiture), or a parsing error. Settled with SEC XBRL.
+         unchecked   no check possible (we do not have the next filing, and the balance check does not apply)
 """
 import argparse
 import re
@@ -26,7 +27,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-# metric -> (statement, naam jo 10-K mein milte hain; pehla behtar).  Naam facts_db.norm() wali shakal mein.
+# metric -> (statement, names found in 10-Ks; the first is best).  Names in facts_db.norm() form.
 METRICS = {
     "revenue": ("income", [
         "total net sales", "net sales", "total revenues", "total revenue", "revenues", "revenue", "net revenues",
@@ -90,7 +91,7 @@ COMPREHENSIVE = re.compile(r"comprehensive", re.I)
 TOTAL_LSE = re.compile(r"^total liabilities (?:and |redeemable )?.*equity|^total liabilities and (?:shareholders|"
                        r"stockholders|shareowners)", re.I)
 SIDE = re.compile(r"noncontrolling|non controlling|minority|redeemable|preferred")
-TOL = 0.001          # 0.1% ya 1 unit tak farq = same number (rounding); is se zyada = mismatch
+TOL = 0.001          # up to 0.1% or 1 unit apart = same number (rounding); more = mismatch
 
 SCHEMA = """
 DROP TABLE IF EXISTS metrics;
@@ -117,18 +118,18 @@ def close(a, b):
 
 
 def same_value(a, b):
-    """Same number? -> (ok, note). Company kabhi report ka unit badal deti hai (Workday: thousands -> millions),
-    is liye 1000 ka farq bhi 'same' (note ke saath)."""
+    """Same number? -> (ok, note). A company sometimes changes its reporting unit (Workday: thousands -> millions),
+    so a factor of 1000 also counts as 'same' (with a note)."""
     if close(a, b):
         return True, ""
     for k in (1000.0, 1000000.0):
         if a is not None and b is not None and (close(a, b * k) or close(a * k, b)):
-            return True, "unit badla (x1000)"
+            return True, "unit changed (x1000)"
     return False, ""
 
 
 def match_rank(rn, names, metric):
-    """Row ka naam metric se kitna milta hai: (0 exact / 1 shuru / None), aur synonym ki jagah."""
+    """How well a row name matches the metric: (0 exact / 1 prefix / None), and the synonym position."""
     if SIDE.search(rn) and metric in ("net_income", "equity"):
         return None
     for k, nm in enumerate(names):
@@ -147,7 +148,7 @@ def match_rank(rn, names, metric):
 
 
 def candidates(con, metric):
-    """Ek metric ki saari mumkin rows (sahi statement, number, % nahi)."""
+    """All candidate rows for one metric (right statement, a number, not a %)."""
     st, names = METRICS[metric]
     rx = STMT[st]
     likes = " OR ".join(["f.row_norm = ?"] * len(names) + ["f.row_norm LIKE ?"] * len(names))
@@ -167,7 +168,7 @@ def candidates(con, metric):
         if rank is None:
             continue
         if metric == "eps_diluted" and not (abs(r[12]) < 100 and ("." in r[11])):
-            continue                                       # "Diluted" shares ki ginti (jaise 489.4 million), EPS nahi
+            continue                                       # "Diluted" share count (e.g. 489.4 million), not EPS
         if metric != "eps_diluted" and r[9] == "diluted":
             continue
         out.append({"company": r[0], "filing_year": r[1], "file_name": r[2], "page": r[3], "title": r[4],
@@ -178,7 +179,7 @@ def candidates(con, metric):
 
 
 def best(cands):
-    """Behtar row: exact naam > shuru; pehla synonym; asal statement (comprehensive income nahi); pehla page."""
+    """Best row: exact name > prefix; first synonym; the main statement (not comprehensive income); first page."""
     return sorted(cands, key=lambda c: (c["rank"], c["comprehensive"], c["page"] or ""))[0]
 
 
@@ -186,10 +187,10 @@ def build(db_path):
     t0 = time.time()
     con = sqlite3.connect(db_path)
     if not con.execute("SELECT name FROM sqlite_master WHERE name='facts'").fetchone():
-        raise SystemExit("Raw layer nahi mili. Pehle:  python STAGE_1/facts_db.py build")
+        raise SystemExit("Raw layer not found. First run:  python STAGE_1/facts_db.py build")
     con.executescript(SCHEMA)
 
-    # har filing ka apna fiscal year = us ki statements ka sab se naya column-saal
+    # each filing's own fiscal year = the newest column year of its statements
     own_fy = {}
     for comp, fy_file, fname, cy in con.execute(
             "SELECT t.company, t.year, t.file_name, MAX(f.col_year) FROM facts f JOIN tables t ON t.id = f.table_id "
@@ -197,11 +198,11 @@ def build(db_path):
             "GROUP BY t.company, t.year, t.file_name"):
         own_fy[(comp, fname)] = cy
 
-    # filing jis ka apna saal FY+1 hai (pichle saal ka column check ke liye)
+    # the filing whose own year is FY+1 (for the prior-year column check)
     by_comp_fy = {(c, fy): fname for (c, fname), fy in own_fy.items()}
 
     picked = {}                      # (company, fy, metric) -> row
-    later = defaultdict(list)        # (company, fy, metric) -> agli filing ki rows
+    later = defaultdict(list)        # (company, fy, metric) -> rows from the next filing
     for metric in METRICS:
         groups = defaultdict(list)
         for c in candidates(con, metric):
@@ -232,10 +233,10 @@ def build(db_path):
             checks.append((comp, fy, metric, "cross_year", int(ok),
                            f"{row['value_text']} (filing {row['filing_year']}) vs {n['value_text']} "
                            f"(filing {n['filing_year']}, p{n['page']})" + (f" -- {note}" if note else
-                           "" if ok else " -- restatement ya parsing; XBRL se tay hoga")))
+                           "" if ok else " -- restatement or parsing; to be settled with XBRL")))
         status[key] = results
 
-    # balance sheet: total assets = total liabilities and equity (usi filing, usi column)
+    # balance sheet: total assets = total liabilities and equity (same filing, same column)
     lse = defaultdict(list)
     for r in con.execute(
             "SELECT t.company, t.file_name, f.col_year, f.row_norm, f.value_num, f.value_text FROM facts f "
@@ -289,7 +290,7 @@ def show(db_path, company, metric, year=None):
     comp = resolve_company(con, company)
     m = resolve_metric(metric)
     if not comp or not m:
-        print(f"Nahi mila: company={company!r} ({comp}) metric={metric!r} ({m}). Metrics: {', '.join(METRICS)}")
+        print(f"Not found: company={company!r} ({comp}) metric={metric!r} ({m}). Metrics: {', '.join(METRICS)}")
         return
     where, args = "company=? AND metric=?", [comp, m]
     if year:
@@ -297,11 +298,11 @@ def show(db_path, company, metric, year=None):
     rows = con.execute("SELECT fiscal_year, value_text, unit, unit_guess, page, statement_title, row_label, status, "
                        f"filing_year FROM metrics WHERE {where} ORDER BY fiscal_year", args).fetchall()
     if not rows:
-        print(f"{comp} {LABELS[m]}: koi row nahi" + (f" (FY{year})" if year else ""))
+        print(f"{comp} {LABELS[m]}: no rows" + (f" (FY{year})" if year else ""))
         return
     print(f"{comp} -- {LABELS[m]}")
     for fy, vt, unit, ug, page, title, label, st, filing in rows:
-        u = (f" {unit}" + (" (andaza)" if ug else "")) if unit else ""
+        u = (f" {unit}" + (" (estimated)" if ug else "")) if unit else ""
         mark = {"verified": "✓", "conflict": "!", "unchecked": " "}[st]
         print(f"  FY{fy}  {vt:>14}{u:<20} {mark} {st:<9}  p{page}  {(title or '')[:45]}  [{label}]  (filing {filing})")
     for fy, check, detail in con.execute(
@@ -322,14 +323,14 @@ def report(db_path):
         cov = 100 * n / filings if filings else 0
         print(f"  {LABELS[m]:<22}{n:>8}{cov:>9.1f}%{v:>10}{c:>10}{n - v - c:>11}")
     tot = con.execute("SELECT COUNT(*), SUM(status='verified'), SUM(status='conflict') FROM metrics").fetchone()
-    print(f"  {'KUL':<22}{tot[0]:>8}{'':>10}{tot[1] or 0:>10}{tot[2] or 0:>10}{tot[0] - (tot[1] or 0) - (tot[2] or 0):>11}")
+    print(f"  {'TOTAL':<22}{tot[0]:>8}{'':>10}{tot[1] or 0:>10}{tot[2] or 0:>10}{tot[0] - (tot[1] or 0) - (tot[2] or 0):>11}")
     print("\n  Checks:")
     for name, n, ok in con.execute("SELECT check_name, COUNT(*), SUM(ok) FROM checks GROUP BY check_name"):
         print(f"    {name:<15} {ok}/{n} pass ({100 * ok / n:.1f}%)")
     bad = con.execute("SELECT company, fiscal_year, metric, check_name, detail FROM checks WHERE ok=0 "
                       "ORDER BY company, fiscal_year LIMIT 15").fetchall()
     if bad:
-        print("\n  Kuch fail checks (pehle 15):")
+        print("\n  Some failed checks (first 15):")
         for b in bad:
             print(f"    {b[0]} FY{b[1]} {b[2]} {b[3]}: {b[4][:110]}")
     print()
@@ -347,7 +348,7 @@ def main():
     sub.add_parser("report")
     a = ap.parse_args()
     if not Path(a.db).exists():
-        raise SystemExit(f"Database nahi mila: {a.db}. Pehle:  python STAGE_1/facts_db.py build")
+        raise SystemExit(f"Database not found: {a.db}. First run:  python STAGE_1/facts_db.py build")
     if a.cmd == "build":
         build(a.db)
     elif a.cmd == "show":
