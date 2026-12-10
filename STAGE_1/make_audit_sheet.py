@@ -1,24 +1,24 @@
 """
-make_audit_sheet.py  -  Blind random audit (tumhari apni aankhon ke liye)
+make_audit_sheet.py  -  blind random audit (checked by eye against the PDFs)
 
-Maqsad: 500 files mein se RANDOM 30 jagahen chunni jo tum khud PDF se milao.
-Koi cheez haath se nahi chuni jaati (na tum, na Claude), isliye natija imaandar hota hai.
+Purpose: pick 30 RANDOM places out of the 500 files to compare with the PDFs by hand.
+Nothing is hand-picked (neither by the author nor by Claude), so the result is honest.
 
-Chalao (project root se):
+Run (from the project root):
     python STAGE_1/make_audit_sheet.py
 
-Ye DO files banata hai:
-    audit_sheet.html   <-- ISE CHROME MEIN KHOLO (aasan, buttons wala, score khud dikhata hai)
-    audit_sheet.csv    <-- Excel wala purana tareeqa (zaroorat nahi, backup)
+Writes TWO files:
+    audit_sheet.html   <-- OPEN THIS IN CHROME (easy, with buttons, shows the score itself)
+    audit_sheet.csv    <-- the older Excel way (optional, backup)
 
-HTML mein har item ke liye PDF ka naam aur page milta hai. PDF mein wo page kholo, tukda milao,
-phir S / T / G dabao:
-    S = sahi    T = thora ghalat (number sahi, label thora off)    G = ghalat (number ghalat/gayab, text kata)
+The HTML gives the PDF name and page for each item. Open that page in the PDF, compare the piece,
+then press S / T / G:
+    S = correct    T = slightly off (number right, label a bit off)    G = wrong (number wrong/missing, text cut)
 
-Score HTML ke upar khud dikhta hai. (CSV wale tareeqe ke liye:  python STAGE_1/make_audit_sheet.py --score)
+The score shows at the top of the HTML. (For the CSV way:  python STAGE_1/make_audit_sheet.py --score)
 
-Dobara naya random sample:  python STAGE_1/make_audit_sheet.py --seed 7 --n 30
-(Same seed = same 30 jagahen, isliye pehle wali sheet dobara wahi banegi.)
+A new random sample:  python STAGE_1/make_audit_sheet.py --seed 7 --n 30
+(Same seed = same 30 places, so the earlier sheet is rebuilt identically.)
 """
 import argparse
 import csv
@@ -51,19 +51,19 @@ def score(path):
     rows = list(csv.DictReader(open(path, encoding="utf-8-sig")))
     done = [r for r in rows if r.get("verdict", "").strip().upper() in ("S", "T", "G")]
     if not done:
-        print("Abhi koi verdict nahi likha (S / T / G).")
+        print("No verdicts entered yet (S / T / G).")
         return
     n = len(done)
     s = sum(1 for r in done if r["verdict"].strip().upper() == "S")
     t = sum(1 for r in done if r["verdict"].strip().upper() == "T")
     g = sum(1 for r in done if r["verdict"].strip().upper() == "G")
-    print(f"Check ho chuke: {n} / {len(rows)}")
-    print(f"  S (sahi)          : {s}  ({100*s/n:.0f}%)")
-    print(f"  T (thora ghalat)  : {t}  ({100*t/n:.0f}%)")
-    print(f"  G (ghalat)        : {g}  ({100*g/n:.0f}%)")
-    print(f"\nHonest andaza: {n} random checks mein {g} serious ghalti.")
-    print(f"95% bharose ke saath poore data mein serious ghalti {100*wilson_upper(g, n):.0f}% se zyada nahi hogi.")
-    print("\nGhalat/thora ghalat wali rows:")
+    print(f"Checked: {n} / {len(rows)}")
+    print(f"  S (correct)       : {s}  ({100*s/n:.0f}%)")
+    print(f"  T (slightly off)  : {t}  ({100*t/n:.0f}%)")
+    print(f"  G (wrong)         : {g}  ({100*g/n:.0f}%)")
+    print(f"\nHonest estimate: {n} random checks, {g} serious errors.")
+    print(f"With 95% confidence, serious errors in the whole data are at most {100*wilson_upper(g, n):.0f}%.")
+    print("\nWrong / slightly-off rows:")
     for r in done:
         if r["verdict"].strip().upper() in ("T", "G"):
             print(f"  {r['id']}  {r['company']} {r['year']}  p{r['page']}  [{r['verdict'].upper()}]  {r.get('note','')}")
@@ -76,7 +76,7 @@ if args.score:
 root = Path(args.chunks)
 files = sorted(root.rglob("*_chunks.json"))
 if not files:
-    raise SystemExit(f"Koi *_chunks.json nahi mili: {root.resolve()}")
+    raise SystemExit(f"No *_chunks.json found: {root.resolve()}")
 
 pdf_index = {}
 for p in Path(args.pdfs).rglob("*.pdf"):
@@ -120,11 +120,11 @@ for k, (f, i, c) in enumerate(picked, start=1):
         lines = t.splitlines()
         snippet = "\n".join(lines[:8])
         start, end = "\n".join(lines[:8]), ""
-        todo = "Pehli 4 rows ke numbers PDF page par milao (columns ke naam bhi)"
+        todo = "Compare the numbers of the first 4 rows with the PDF page (column names too)"
     else:
         snippet = t[:350] + " ... " + t[-150:]
         start, end = t[:350], t[-150:]
-        todo = "Pehla aur aakhri jumla PDF par milao; text kata/garbled to nahi"
+        todo = "Compare the first and last sentence with the PDF; check the text is not cut / garbled"
     items.append(dict(
         id=f"A{k:02d}", company=str(c.get("company", "")), year=str(c.get("year", "")),
         type=c["chunk_type"], page=str(pg),
@@ -134,7 +134,7 @@ for k, (f, i, c) in enumerate(picked, start=1):
 
 with open(args.out, "w", newline="", encoding="utf-8-sig") as fh:
     w = csv.writer(fh)
-    w.writerow(["id", "company", "year", "type", "page", "pdf_file", "section", "snippet", "kya_milana_hai", "verdict", "note"])
+    w.writerow(["id", "company", "year", "type", "page", "pdf_file", "section", "snippet", "what_to_check", "verdict", "note"])
     for it in items:
         w.writerow([it["id"], it["company"], it["year"], it["type"], it["page"], it["pdf_file"],
                     it["section"], it["snippet"], it["todo"], "", ""])
@@ -166,16 +166,16 @@ pre{white-space:pre-wrap;word-break:break-word;margin:0;background:var(--bg);bor
 input.note{flex:1;min-width:200px;font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .dl{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:var(--acc);color:#fff;cursor:pointer}
 </style></head><body><div class="wrap">
-<h1>Random Audit: apni aankhon se tasalli</h1>
-<div class="how"><b>Kaise karna hai (har item ke liye):</b>
+<h1>Random Audit: check it with your own eyes</h1>
+<div class="how"><b>How (for each item):</b>
 <ol>
-<li>Item mein likha <b>PDF ka naam</b> dhoondo (<code>STAGE_1/data</code> folder) aur Chrome mein kholo.</li>
-<li><b>Page number</b> par jao. Na mile to 1-2 page <b>pehle</b> dekho (chunk ka page kabhi 1-2 aage hota hai).</li>
-<li>Neeche wala tukda PDF mein dhoondo (Ctrl+F mein kuch alfaaz likh kar bhi mil jata hai).</li>
-<li><b>Table</b> ho: pehli 4 rows ke numbers PDF se milao. <b>Text</b> ho: shuruaat aur aakhir ke jumle milao, aur dekho text kata ya garbled to nahi.</li>
-<li>Button dabao: <b>S</b> = sahi, <b>T</b> = thora ghalat (number sahi, label/naam thora off), <b>G</b> = ghalat (number ghalat ya gayab, ya text kata hua). Jo S nahi, uski ek line note mein likho.</li>
+<li>Find the <b>PDF name</b> shown on the item (<code>STAGE_1/data</code> folder) and open it in Chrome.</li>
+<li>Go to the <b>page number</b>. If it is not there, look 1-2 pages <b>earlier</b> (a chunk's page is sometimes 1-2 ahead).</li>
+<li>Find the piece below in the PDF (typing a few words into Ctrl+F also works).</li>
+<li>For a <b>table</b>: compare the numbers of the first 4 rows with the PDF. For <b>text</b>: compare the first and last sentences, and check the text is not cut or garbled.</li>
+<li>Press a button: <b>S</b> = correct, <b>T</b> = slightly off (number right, label/name a bit off), <b>G</b> = wrong (number wrong or missing, or text cut). For anything not S, write a one-line note.</li>
 </ol>
-<div style="margin-top:6px;color:var(--mute)">Tumhara kiya hua is page mein khud save hota rehta hai (isi computer ke Chrome mein). Band karke baad mein dobara kholo to wahin se jaari.</div></div>
+<div style="margin-top:6px;color:var(--mute)">Your progress saves automatically in this page (in Chrome on this computer). Close it and reopen later to continue where you left off.</div></div>
 <div class="bar"><b id="prog">0 / 0</b><span class="pill" id="cS">S: 0</span><span class="pill" id="cT">T: 0</span><span class="pill" id="cG">G: 0</span>
 <span id="bound" style="color:var(--mute)"></span><button class="dl" id="dl">Result CSV download</button></div>
 <div id="list"></div>
@@ -188,12 +188,12 @@ function wilson(g,n){if(!n)return 0;const z=1.96,p=g/n,d=1+z*z/n,c=p+z*z/(2*n),m
 function upd(){let s=0,t=0,g=0;ITEMS.forEach(i=>{const v=(st[i.id]||{}).v;if(v=="S")s++;if(v=="T")t++;if(v=="G")g++});
 const n=s+t+g;document.getElementById("prog").textContent=n+" / "+ITEMS.length+" check";
 document.getElementById("cS").textContent="S: "+s;document.getElementById("cT").textContent="T: "+t;document.getElementById("cG").textContent="G: "+g;
-document.getElementById("bound").textContent=n?("95% bharose se serious ghalti "+Math.round(wilson(g,n)*100)+"% se zyada nahi ("+n+" checks, "+g+" G)"):"";
+document.getElementById("bound").textContent=n?("95% confidence: serious errors at most "+Math.round(wilson(g,n)*100)+"% ("+n+" checks, "+g+" G)"):"";
 ITEMS.forEach(i=>{const el=document.getElementById("c_"+i.id);const v=(st[i.id]||{}).v;el.className="card"+(v?" done "+v:"");
 el.querySelectorAll(".btns button").forEach(b=>{b.classList.toggle("sel",b.dataset.v==v)})})}
 const list=document.getElementById("list");
 ITEMS.forEach(i=>{const d=document.createElement("div");d.id="c_"+i.id;d.className="card";
-d.innerHTML='<div class="head"><span class="id"></span><span class="meta"></span></div><div style="margin:6px 0">PDF: <span class="pdf"></span> &nbsp; Page: <b class="pg"></b></div><div class="meta sec"></div><div class="todo"></div><div class="lbl">Chunk ka text (jo humare data mein hai)</div><pre class="s1"></pre><div class="lbl endl">Aakhir ka hissa</div><pre class="s2"></pre><div class="btns"><button data-v="S" class="S">S sahi</button><button data-v="T" class="T">T thora ghalat</button><button data-v="G" class="G">G ghalat</button><input class="note" placeholder="Note (jo S nahi uski ek line)"></div>';
+d.innerHTML='<div class="head"><span class="id"></span><span class="meta"></span></div><div style="margin:6px 0">PDF: <span class="pdf"></span> &nbsp; Page: <b class="pg"></b></div><div class="meta sec"></div><div class="todo"></div><div class="lbl">Chunk text (as stored in our data)</div><pre class="s1"></pre><div class="lbl endl">End part</div><pre class="s2"></pre><div class="btns"><button data-v="S" class="S">S correct</button><button data-v="T" class="T">T slightly off</button><button data-v="G" class="G">G wrong</button><input class="note" placeholder="Note (one line for anything not S)"></div>';
 d.querySelector(".id").textContent=i.id;d.querySelector(".meta").textContent=i.company+" "+i.year+" | "+(i.type=="table"?"TABLE":"TEXT");
 d.querySelector(".pdf").textContent=i.pdf_file;d.querySelector(".pg").textContent=i.page;d.querySelector(".sec").textContent="Section: "+i.section;
 d.querySelector(".todo").textContent=i.todo;d.querySelector(".s1").textContent=i.start;
@@ -203,7 +203,7 @@ note.addEventListener("input",()=>{st[i.id]=Object.assign(st[i.id]||{},{n:note.v
 d.querySelectorAll(".btns button").forEach(b=>b.addEventListener("click",()=>{const cur=(st[i.id]||{}).v;st[i.id]=Object.assign(st[i.id]||{},{v:cur==b.dataset.v?"":b.dataset.v});save();upd()}));
 list.appendChild(d)});
 document.getElementById("dl").addEventListener("click",()=>{const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"';
-const rows=[["id","company","year","type","page","pdf_file","section","snippet","kya_milana_hai","verdict","note"].join(",")];
+const rows=[["id","company","year","type","page","pdf_file","section","snippet","what_to_check","verdict","note"].join(",")];
 ITEMS.forEach(i=>{const o=st[i.id]||{};rows.push([i.id,i.company,i.year,i.type,i.page,i.pdf_file,i.section,i.snippet,i.todo,o.v||"",o.n||""].map(q).join(","))});
 const b=new Blob(["﻿"+rows.join("\n")],{type:"text/csv"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="audit_sheet.csv";a.click()});
 upd();
@@ -212,5 +212,5 @@ upd();
 Path(args.html).write_text(HTML.replace("__ITEMS__", json.dumps(items, ensure_ascii=False).replace("</", "<\\/")), encoding="utf-8")
 
 print(f"{len(items)} random jagahen ban gayin:")
-print(f"  {args.html}  <-- ise CHROME mein kholo (double-click)")
-print(f"  {args.out}   (Excel wala backup)")
+print(f"  {args.html}  <-- open this in CHROME (double-click)")
+print(f"  {args.out}   (Excel backup)")
