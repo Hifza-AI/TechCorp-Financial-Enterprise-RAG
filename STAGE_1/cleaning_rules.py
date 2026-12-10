@@ -120,12 +120,12 @@ class CleaningRules:
     # =====================================================
     # MASTER CLEANER (per-string, position-independent stuff)
     #
-    # NOTE: page-fraction removal ("6/65") aur footer-byline
-    # ("Company | Year Form 10-K | N") REMOVED from here --
-    # ye ab sirf _remove_browser_export_block() mein, 5-line
-    # GROUP ke context mein hi handle hote hain. Standalone
-    # global regex se exhibit dates ("6/6/14") corrupt ho rahi
-    # thi -- isliye ye responsibility yahan se hata di gayi hai.
+    # NOTE: page-fraction removal ("6/65") and the footer byline
+    # ("Company | Year Form 10-K | N") were REMOVED from here --
+    # they are now handled only in _remove_browser_export_block(),
+    # in the context of the 5-line GROUP. A standalone global
+    # regex was corrupting exhibit dates ("6/6/14"), so this
+    # responsibility was moved out of here.
     # =====================================================
 
     @staticmethod
@@ -180,20 +180,20 @@ class CleaningRules:
     @staticmethod
     def _remove_browser_export_block(lines):
         """
-        Jab PDF browser se export/print hoti hai, ye 5 lines ka
-        FIXED block page ke end mein aata hai:
+        When a PDF is exported / printed from a browser, this FIXED
+        5-line block appears at the end of the page:
           1) Company footer byline ("Apple Inc. | 2016 Form 10-K | 22")
           2) Browser timestamp ("5/16/26, 9:56 AM")
           3) "Document"
           4) SEC URL
           5) Page fraction ("25/84")
 
-        SIRF tab poora block remove karte hain jab paanchon lines
-        EK SAATH, isi order mein milti hain -- taake:
-        - Exhibit dates ("6/6/14") jo akeli fraction-jaisi dikhti
-          hain, kabhi na katein
-        - Exhibit-index fractions ("6/65") bhi safe rahein jab tak
-          unke saath baaki 4 lines na hon
+        The block is removed ONLY when all five lines appear
+        TOGETHER, in this order -- so that:
+        - exhibit dates ("6/6/14"), which look like a fraction on
+          their own, are never cut
+        - exhibit-index fractions ("6/65") also stay safe unless
+          the other 4 lines are with them
         """
 
         result = []
