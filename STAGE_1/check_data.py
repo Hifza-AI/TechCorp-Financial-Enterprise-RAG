@@ -1,18 +1,18 @@
 """
-check_data.py  -  Saare chunk files ki 1-minute jaanch: company ke naam aur saal (year) theek hain ya nahi.
+check_data.py  -  a 1-minute check of all chunk files: are the company names and years right?
 
-Chalao:   python STAGE_1/check_data.py
-Report:   screen par + STAGE_1/eval/data_check.txt
+Run:      python STAGE_1/check_data.py
+Report:   on screen + STAGE_1/eval/data_check.txt
 
-Kyun: retriever company aur saal se filter karta hai. Agar ek hi company do naamon se ho
-("KMT" aur "KENNAMETAL") ya kisi file ka saal galat label ho, to sawal ka jawab hote hue bhi
-retriever "No data found" kahega -- ye retriever ki nahi, data ke label ki galti hogi.
+Why: the retriever filters by company and year. If one company appears under two names ("KMT" and
+"KENNAMETAL") or a file has the wrong year label, the retriever says "No data found" even though the answer
+exists -- an error in the data labels, not in the retriever.
 
-PDF ka text chunks tak pahuncha ya nahi (kuch minute, PDFs parhta hai):
+Did the PDF text reach the chunks? (a few minutes, reads the PDFs):
     python STAGE_1/check_data.py --bullets
-    -> har PDF ki aam lines aur bullet items (•, ●, ·, ...) chunks ke text / section naam mein dhoondta hai.
-       Jo nahi milte wo STAGE_1/eval/missing_text.csv mein. (ServiceNow 2025: competitors ki 6 bullets PDF
-       mein thin, chunk mein "including:" ke baad seedha agla paragraph -- list ghayab.)
+    -> looks for each PDF's ordinary lines and bullet items (•, ●, ·, ...) in the chunks' text / section names.
+       Missing ones go to STAGE_1/eval/missing_text.csv. (ServiceNow 2025: the PDF had 6 competitor bullets,
+       but the chunk went straight from "including:" to the next paragraph -- the list was lost.)
 """
 import argparse
 import csv
@@ -26,12 +26,12 @@ from collections import Counter
 COLS = re.compile(r"^Columns:\s*(.+)$", re.M)
 YEAR4 = re.compile(r"\b(?:19|20)\d{2}\b")
 
-# Bullet ke nishan jo 10-K PDFs mein aate hain: • ● ▪ ■ ◦ ‣ ⁃ ➢ ► · aur Symbol/Wingdings font wale (private-use)
+# Bullet marks found in 10-K PDFs: • ● ▪ ■ ◦ ‣ ⁃ ➢ ► · and Symbol/Wingdings font ones (private-use)
 BULLET_GLYPHS = "\u2022\u25cf\u25aa\u25a0\u25e6\u2023\u2043\u27a2\u25ba\u00b7\uf0b7\uf0a7\uf06e\uf076\uf0d8\uf0fc"
 
 
 def table_year(chunks):
-    """Tables ke 'Columns:' mein sabse naya saal -- poori file mein sabse zyada kaunsa aata hai."""
+    """The newest year in the tables' 'Columns:' -- the most common one across the whole file."""
     cnt = Counter()
     for c in chunks:
         if c.get("chunk_type") != "table":
@@ -50,12 +50,12 @@ FISCAL = re.compile(r"\b[Ff]iscal (?:[Yy]ear )?((?:19|20)\d{2})\b")
 
 
 def data_year(chunks):
-    """File asal mein kis saal ka data rakhti hai (company ke apne 'fiscal' naam ke hisaab se).
-    Saboot 1: tables ke 'Columns:' mein sabse naya saal (zyada tar tables mein).
-    Saboot 2: text mein 'fiscal 2025' jaise alfaaz -- wo saal jo kaafi baar aayen (>= 20 aur top ka 25%).
-    Faisla: 1) tables ka saal text mein bhi kaafi baar ho -> wahi.
-            2) tables saaf (60%+) -> tables, sirf Home Depot jaisi soorat chhod kar (text = tables - 1, 50+ baar).
-            3) warna text ke kaafi-baar saalon mein sabse naya.  4) Text na ho to sirf tables."""
+    """Which year's data a file really holds (by the company's own 'fiscal' naming).
+    Evidence 1: the newest year in the tables' 'Columns:' (in most tables).
+    Evidence 2: words like 'fiscal 2025' in the text -- years that occur often (>= 20 and 25% of the top one).
+    Decision: 1) the tables' year also occurs often in the text -> that year.
+              2) tables clear (60%+) -> tables, except a Home Depot-like case (text = tables - 1, 50+ times).
+              3) otherwise the newest of the frequent text years.  4) No text -> tables only."""
     fc = Counter(int(y) for c in chunks for y in FISCAL.findall(c.get("text") or ""))
     ty, n, tot = table_year(chunks)
     strong = []
@@ -63,34 +63,34 @@ def data_year(chunks):
         top = fc.most_common(1)[0][1]
         strong = [y for y, k in fc.items() if k >= max(20, 0.25 * top)]
     if strong and ty is not None and ty in strong:
-        return ty, f"tables: {ty} ({n}/{tot}) + text mein 'fiscal {ty}' {fc[ty]} baar"
+        return ty, f"tables: {ty} ({n}/{tot}) + text 'fiscal {ty}' {fc[ty]} times"
     if ty is not None and tot and n / tot >= 0.6:
-        # Tables saaf keh rahe hain. Text sirf ek soorat mein jeetta hai: company saal ko us ke SHURU wale
-        # saal se pukarti hai (Home Depot: Feb 2017 mein khatam saal = "fiscal 2016"), yaani text = tables - 1
-        # aur bohat zyada baar. Warna "fiscal 2020 restructuring" jaise purane programs ke naam dhoka dete hain.
+        # The tables are clear. The text wins in one case only: the company names a year after the year it
+        # STARTS in (Home Depot: the year ending Feb 2017 = "fiscal 2016"), i.e. text = tables - 1 and very
+        # frequent. Otherwise names of old programmes such as "fiscal 2020 restructuring" would mislead.
         if (ty - 1) in strong and fc[ty - 1] >= 50:
-            return ty - 1, f"text mein 'fiscal {ty - 1}' {fc[ty - 1]} baar (company ka naam); tables: {ty} ({n}/{tot})"
-        return ty, f"tables ke columns mein sabse naya saal {ty} ({n}/{tot} tables)"
+            return ty - 1, f"text 'fiscal {ty - 1}' {fc[ty - 1]} times (company naming); tables: {ty} ({n}/{tot})"
+        return ty, f"newest year in table columns {ty} ({n}/{tot} tables)"
     if strong:
         fy = max(strong)
-        return fy, f"text mein 'fiscal {fy}' {fc[fy]} baar; tables: {ty} ({n}/{tot})"
+        return fy, f"text 'fiscal {fy}' {fc[fy]} times; tables: {ty} ({n}/{tot})"
     if ty is None:
-        return None, "saal ka saboot nahi mila"
-    return ty, f"tables ke columns mein sabse naya saal {ty} ({n}/{tot} tables)"
+        return None, "no evidence for the year"
+    return ty, f"newest year in table columns {ty} ({n}/{tot} tables)"
 
 
 def _alnum(s):
-    """Sirf huroof aur number (chhote) -- PDF aur chunk ke text ko milane ke liye (spaces / hyphen / quotes ka farq khatam)."""
+    """Lower-case letters and digits only -- to compare PDF and chunk text (ignores spaces / hyphens / quotes)."""
     s = (s or "").replace("ﬁ", "fi").replace("ﬂ", "fl").lower()
     return re.sub(r"[^a-z0-9]+", "", s)
 
 
 def pdf_text_items(pdf_path):
-    """PDF se do list: bullet items ki pehli line [(page, text)] aur aam prose lines [(page, text)].
-    Aam line = 8+ lafz. Cover (pehle 2 page), URL, fehrist ke dots aur 3+ pages par dohrane wali line
-    (header / footer) nahi ginte -- unhein pipeline jaan boojh kar hatati hai."""
+    """Two lists from a PDF: the first line of bullet items [(page, text)] and ordinary prose lines [(page, text)].
+    Ordinary line = 8+ words. The cover (first 2 pages), URLs, table-of-contents dots and lines repeated on 3+
+    pages (header / footer) are not counted -- the pipeline removes them on purpose."""
     try:
-        import pymupdf as fitz                    # PyMuPDF -- wahi jis se cleaned JSON bani
+        import pymupdf as fitz                    # PyMuPDF -- the same library that built the cleaned JSON
     except ImportError:
         import fitz
     with fitz.open(pdf_path) as doc:
@@ -106,7 +106,7 @@ def pdf_text_items(pdf_path):
                 if not body and i + 1 < len(lines):    # nishan akela, text agli line par
                     i += 1
                     body = lines[i]
-                if len(_alnum(body)) >= 12:          # "and" / "Inc." jaise tukde nahi
+                if len(_alnum(body)) >= 12:          # not fragments like "and" / "Inc."
                     bullets.append((pno, body))
             elif (pno > 2 and len(re.findall(r"[A-Za-z]{2,}", s)) >= 8 and "http" not in s
                   and "...." not in s and ". . ." not in s and repeated[s] < 3):
@@ -116,11 +116,11 @@ def pdf_text_items(pdf_path):
 
 
 def text_check(pdf_dir, chunk_files, csv_path):
-    """Har chunk file ki PDF dhoondo; PDF ki aam lines aur bullet items chunks (text + section naam) mein talash karo.
-    Wapas: report ki lines. Jo nahi mila wo csv_path mein."""
+    """Find each chunk file's PDF; look for the PDF's ordinary lines and bullet items in the chunks (text + section name).
+    Returns the report lines. Anything missing goes to csv_path."""
     pdfs = {_alnum(p.stem): p for p in Path(pdf_dir).rglob("*.pdf")}
     if not pdfs:
-        return [f"  PDFs nahi milin: {Path(pdf_dir).resolve()}  (--pdfs se sahi folder do)"]
+        return [f"  PDFs not found: {Path(pdf_dir).resolve()}  (give the right folder with --pdfs)"]
     T = Counter()
     per_file, rows, unmatched = [], [], []
     for n, f in enumerate(chunk_files, 1):
@@ -129,7 +129,7 @@ def text_check(pdf_dir, chunk_files, csv_path):
         try:
             ch = json.load(open(f, encoding="utf-8"))
         except Exception:
-            continue                                   # padhne ki ghalti upar section 3 mein aa chuki
+            continue                                   # read errors are already listed in section 3 above
         fname = str((ch[0].get("file_name") if ch else "") or re.sub(r"_chunks$", "", f.stem, flags=re.I))
         pdf = pdfs.get(_alnum(Path(fname).stem if fname.lower().endswith(".pdf") else fname))
         if pdf is None:
@@ -149,7 +149,7 @@ def text_check(pdf_dir, chunk_files, csv_path):
             if k in text:
                 T["b_text"] += 1
             elif k in head:
-                T["b_head"] += 1                       # heading ban gaya (section ke naam mein) -- ghayab nahi
+                T["b_head"] += 1                       # became a heading (in the section name) -- not lost
             else:
                 mb += 1
                 rows.append((f.name, pg, "bullet", t))
@@ -167,7 +167,7 @@ def text_check(pdf_dir, chunk_files, csv_path):
 
     out = Path(csv_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    with open(out, "w", newline="", encoding="utf-8-sig") as fh:          # -sig: Excel / Sheets theek khole
+    with open(out, "w", newline="", encoding="utf-8-sig") as fh:          # -sig: so Excel / Sheets open it correctly
         w = csv.writer(fh)
         w.writerow(["chunk_file", "pdf_page", "kind", "text"])
         w.writerows(rows)
@@ -175,22 +175,22 @@ def text_check(pdf_dir, chunk_files, csv_path):
     def pct(x, y):
         return f"{100.0 * x / y:.1f}%" if y else "-"
     L = [f"  Files milayi: {len(chunk_files) - len(unmatched)}",
-         f"  a) Aam lines (8+ lafz; cover, URL, header/footer chhod kar): {T['lines']} mein se "
-         f"{T['l_miss']} ({pct(T['l_miss'], T['lines'])}) chunks mein NAHI",
-         f"  b) Bullet items: {T['bullets']} -- text mein {T['b_text']}, sirf section ke naam (heading) mein "
-         f"{T['b_head']} (ye ghayab nahi), kahin NAHI {T['b_miss']} ({pct(T['b_miss'], T['bullets'])})",
-         f"  Files jin mein kuch ghayab: {len(per_file)}"]
+         f"  a) Ordinary lines (8+ words; excluding cover, URLs, header/footer): of {T['lines']}, "
+         f"{T['l_miss']} ({pct(T['l_miss'], T['lines'])}) NOT in the chunks",
+         f"  b) Bullet items: {T['bullets']} -- in the text {T['b_text']}, only in a section name (heading) "
+         f"{T['b_head']} (not lost), NOWHERE {T['b_miss']} ({pct(T['b_miss'], T['bullets'])})",
+         f"  Files with something missing: {len(per_file)}"]
     if per_file:
-        L.append("  Sab se zyada ghayab (lines ghayab/kul, bullets ghayab/kul):")
+        L.append("  Most missing (lines missing/total, bullets missing/total):")
         for _, ml, nl, mb, nb, name, first in sorted(per_file, reverse=True)[:25]:
             L.append(f"    {name:46s} lines {ml:3d}/{nl:<5d} bullets {mb:3d}/{nb:<4d} e.g. p{first[1]}: {first[3][:55]}")
     L.append(f"  Poori list: {out}")
-    L.append("  (Ye andaza hai -- kuch lines pipeline jaan boojh kar hatati hai. Asli kami aksar tables ke aas paas hoti")
-    L.append("   hai: table_analyzer ke rescue passes (2-4) table ke upar/neeche ki chhoti lines -- intro jumla, footnote,")
-    L.append("   list -- table mein le lete hain, paragraph_parser table lines chhod deta hai, aur jo TableParser")
-    L.append("   istemal na kare wo gum ho jati hain.)")
+    L.append("  (This is an estimate -- the pipeline removes some lines on purpose. Real losses are usually around")
+    L.append("   tables: table_analyzer's rescue passes (2-4) pull short lines above/below a table -- an intro sentence,")
+    L.append("   footnote, list -- into the table, paragraph_parser skips table lines, and whatever TableParser")
+    L.append("   does not use is lost.)")
     if unmatched:
-        L.append(f"  PDF nahi mili ({len(unmatched)}): {', '.join(unmatched[:8])}" + (" ..." if len(unmatched) > 8 else ""))
+        L.append(f"  PDF not found ({len(unmatched)}): {', '.join(unmatched[:8])}" + (" ..." if len(unmatched) > 8 else ""))
     return L
 
 
@@ -198,14 +198,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunks", default="STAGE_1/chunks")
     ap.add_argument("--out", default="STAGE_1/eval/data_check.txt")
-    ap.add_argument("--bullets", action="store_true", help="PDF ka text (aam lines + bullets) chunks tak pahuncha ya nahi (kuch minute)")
+    ap.add_argument("--bullets", action="store_true", help="check whether the PDF text (ordinary lines + bullets) reached the chunks (a few minutes)")
     ap.add_argument("--pdfs", default="STAGE_1/data/pdfs")
     ap.add_argument("--missing-csv", default="STAGE_1/eval/missing_text.csv")
     a = ap.parse_args()
 
     files = sorted(Path(a.chunks).rglob("*_chunks.json"))
     if not files:
-        raise SystemExit(f"Koi *_chunks.json nahi mili: {Path(a.chunks).resolve()}")
+        raise SystemExit(f"No *_chunks.json found: {Path(a.chunks).resolve()}")
 
     by_company = defaultdict(list)          # company -> [(year, file)]
     year_issues, field_issues, read_issues = [], [], []
@@ -213,7 +213,7 @@ def main():
         try:
             ch = json.load(open(f, encoding="utf-8"))
         except Exception as e:
-            read_issues.append(f"{f.name}: parh nahi saka ({e})")
+            read_issues.append(f"{f.name}: could not read ({e})")
             continue
         comps = {str(c.get("company", "")).strip() for c in ch}
         years = {str(c.get("year", "")).strip() for c in ch}
@@ -223,15 +223,15 @@ def main():
         by_company[comp].append((year, f.name))
         dy, why = data_year(ch)
         if dy is None:
-            year_issues.append(f"{f.name}: label {year}, {why} -- nahi mila (khud dekh lo)")
+            year_issues.append(f"{f.name}: label {year}, {why} -- not found (check by hand)")
         elif str(dy) != year:
-            year_issues.append(f"{f.name}: label {year}, lekin data {dy} ka lagta hai  [{why}]")
+            year_issues.append(f"{f.name}: label {year}, but the data looks like {dy}  [{why}]")
 
     lines = []
     P = lines.append
-    P(f"Files: {len(files)}   Companies (naam ke hisaab se): {len(by_company)}\n")
+    P(f"Files: {len(files)}   Companies (by name): {len(by_company)}\n")
     P("=" * 78)
-    P("1) HAR COMPANY KE SAAL  (10 se kam/zyada, ya ek saal do baar = dhyan do)")
+    P("1) YEARS PER COMPANY  (fewer/more than 10, or a year twice = check)")
     P("=" * 78)
     for comp in sorted(by_company, key=str.lower):
         ys = sorted(y for y, _ in by_company[comp])
@@ -240,42 +240,42 @@ def main():
         if len(ys) != 10:
             flag.append(f"{len(ys)} files")
         if dup:
-            flag.append(f"do baar: {dup}")
+            flag.append(f"twice: {dup}")
         if "_" in comp or "  " in comp:
-            flag.append("naam mein _ ya double space")
+            flag.append("_ or double space in the name")
         if re.fullmatch(r"[A-Z0-9&]{2,5}", comp):
-            flag.append("ticker jaisa naam")
+            flag.append("ticker-like name")
         P(f"  {comp:32s} {', '.join(ys)}" + (f"    <-- {'; '.join(flag)}" if flag else ""))
-    P("\n  Tip: agar ek hi company do naamon se nazar aaye (jaise KMT aur KENNAMETAL), to dono ka ek naam hona chahiye.")
-    P("  Spelling bhi dekh lo (jaise 'Rockwell Auomation'). Ye naam jawab ki citation mein jayega.\n")
+    P("\n  Tip: if one company appears under two names (e.g. KMT and KENNAMETAL), both should get one name.")
+    P("  Check the spelling too (e.g. 'Rockwell Auomation'). This name appears in answer citations.\n")
 
     P("=" * 78)
-    P("2) SAAL KA LABEL vs FILE KE ANDAR KA DATA ('fiscal 2025' text, warna tables ke columns)")
+    P("2) YEAR LABEL vs THE DATA INSIDE THE FILE ('fiscal 2025' text, otherwise table columns)")
     P("=" * 78)
-    mism = [x for x in year_issues if "lekin data" in x]
-    notf = [x for x in year_issues if "nahi mila" in x]
-    P(f"  Label aur andar ke data ka saal alag: {len(mism)}")
+    mism = [x for x in year_issues if "but the data looks like" in x]
+    notf = [x for x in year_issues if "not found" in x]
+    P(f"  Label year differs from the data inside: {len(mism)}")
     for x in mism:
         P("   ! " + x)
-    P("  (Matlab: is file ka 'saal' us saal ka data nahi rakhta jo label kehta hai. Sawal 'X 2025' ka hoga")
-    P("   to retriever galat file kholega. Har company ke liye ek hi rule rakho: label = fiscal year ka data.)")
-    P(f"  Saal ka saboot nahi mila: {len(notf)}")
+    P("  (Meaning: this file's 'year' does not hold the data the label says. A question about 'X 2025'")
+    P("   would open the wrong file. Keep one rule per company: label = the fiscal year of the data.)")
+    P(f"  No evidence for the year: {len(notf)}")
     if mism:
-        P("  Theek karne ke liye:  python STAGE_1/fix_years.py   (pehle sirf dikhata hai, --apply se badalta hai)")
+        P("  To fix:  python STAGE_1/fix_years.py   (first only shows; --apply changes)")
     for x in notf[:40]:
         P("   ? " + x)
     if len(notf) > 40:
-        P(f"   ... aur {len(notf) - 40}")
+        P(f"   ... more: {len(notf) - 40}")
 
     P("\n" + "=" * 78)
-    P("3) COMPANY / YEAR FIELD KHAALI YA EK FILE MEIN DO")
+    P("3) COMPANY / YEAR FIELD EMPTY OR TWO IN ONE FILE")
     P("=" * 78)
-    for x in field_issues + read_issues or ["  koi masla nahi"]:
+    for x in field_issues + read_issues or ["  no problems"]:
         P("   " + x)
 
     if a.bullets:
         P("\n" + "=" * 78)
-        P("4) PDF KA TEXT CHUNKS TAK PAHUNCHA?  (aam lines + bullet items)")
+        P("4) DID THE PDF TEXT REACH THE CHUNKS?  (ordinary lines + bullet items)")
         P("=" * 78)
         lines.extend(text_check(a.pdfs, files, a.missing_csv))
 
@@ -284,7 +284,7 @@ def main():
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
-    print(f"\nReport save hui: {out.resolve()}")
+    print(f"\nReport saved: {out.resolve()}")
 
 
 if __name__ == "__main__":
