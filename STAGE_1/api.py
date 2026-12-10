@@ -1,16 +1,16 @@
 """
-api.py  -  RAG backend ko HTTP service ki shakal: wahi answer layer jo ask/answer.py chalate hain.
+api.py  -  the RAG backend as an HTTP service: the same answer layer that ask.py and answer.py run.
 
-Chalao (repo root se):
+Run (from the repo root):
     python -m uvicorn api:app --app-dir STAGE_1 --port 8000
-Phir:
+Then:
     GET  http://localhost:8000/health
     POST http://localhost:8000/ask   {"question": "What was Apple's total revenue in fiscal 2021?"}
-    Docs (browser mein try karo):  http://localhost:8000/docs
+    Docs (try it in the browser):  http://localhost:8000/docs
 
-Settings (.env ya environment):  LLM_MODELS, STRUCTURED_DATA, FIN_DB, VECTOR_STORE (default STAGE_1/vector_store),
+Settings (.env or environment):  LLM_MODELS, STRUCTURED_DATA, FIN_DB, VECTOR_STORE (default STAGE_1/vector_store),
 ANSWER_CACHE (default STAGE_1/answer_cache.json), REQUEST_LOG (default STAGE_1/logs/requests.jsonl).
-Har sawal ka ek JSON line log: waqt, model, cache, error, prompt ka size -- latency aur kharche ke hisaab ke liye.
+Every question writes one JSON log line: time, model, cache, error and prompt size, for latency and cost tracking.
 """
 import hashlib
 import json
@@ -41,9 +41,9 @@ from financials_db import METRIC_LABELS, fmt  # noqa: E402
 
 log = logging.getLogger("rag.api")
 WEB = HERE / "web"
-EVALUATED_MODEL = "groq:openai/gpt-oss-120b"    # held-out 91.7% isi model par naapa gaya; baqi sirf fallback
-MAX_QUESTION = 500                  # is se lamba sawal galti ya ghalat istemal hai
-SOURCE_TEXT_LIMIT = 1500            # response mein har source ka itna text (poora chunk UI ke liye kaafi)
+EVALUATED_MODEL = "groq:openai/gpt-oss-120b"    # held-out results were measured on this model; others are fallbacks
+MAX_QUESTION = 500                  # a longer question is a mistake or misuse
+SOURCE_TEXT_LIMIT = 1500            # characters of each source in the response (enough for the UI)
 ERROR_STATUS = {"no_model": 503, "network": 503, "too_large": 503}
 
 
@@ -142,12 +142,12 @@ class Health(BaseModel):
 
 # ---------------------------------------------------------------- backend
 class Backend:
-    """Retriever, model chain aur cache EK dafa load; har sawal answer.answer_one se (CLI wala hi rasta)."""
+    """Loads the retriever, model chain and cache once; every question goes through answer.answer_one (the CLI path)."""
 
     def __init__(self, retriever, client, chain, cache, request_log=None):
         self.retriever, self.client, self.chain, self.cache = retriever, client, chain, cache
         self.request_log = Path(request_log) if request_log else None
-        self.lock = threading.Lock()     # cache file aur model chain ek waqt mein ek sawal
+        self.lock = threading.Lock()     # one question at a time uses the cache file and the model chain
 
     @classmethod
     def from_env(cls):
@@ -156,7 +156,7 @@ class Backend:
         client = A.make_client()
         chain = A.build_chain(client)
         if not os.environ.get("LLM_MODELS") and EVALUATED_MODEL in chain.models:
-            chain.models.remove(EVALUATED_MODEL)         # LLM_MODELS na ho: naapa hua model pehle, baqi fallback
+            chain.models.remove(EVALUATED_MODEL)         # no LLM_MODELS: the evaluated model first, then fallbacks
             chain.models.insert(0, EVALUATED_MODEL)
         return cls(
             retriever=Retriever(os.environ.get("VECTOR_STORE", str(HERE / "vector_store"))),
@@ -202,7 +202,7 @@ class Backend:
             self.request_log.parent.mkdir(parents=True, exist_ok=True)
             with self.request_log.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        except OSError as e:                   # log na likh sake to jawab phir bhi do
+        except OSError as e:                   # the answer is returned even if the log cannot be written
             log.warning("request log not written: %s", e)
 
 
@@ -261,7 +261,7 @@ def to_response(entry):
 # ---------------------------------------------------------------- app
 @asynccontextmanager
 async def lifespan(app):
-    if getattr(app.state, "backend", None) is None:      # tests apna (nakli) backend pehle se rakhte hain
+    if getattr(app.state, "backend", None) is None:      # tests set their own fake backend first
         app.state.backend = Backend.from_env()
         app.state.limiter = RateLimiter.from_env()      # the public app limits each visitor; tests do not
     yield
