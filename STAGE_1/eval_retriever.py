@@ -1,28 +1,28 @@
 """
-eval_retriever.py  -  Saare sawal retriever par chalata hai aur khud check karta hai ke sahi jawab aaya ya nahi.
+eval_retriever.py  -  runs every question through the retriever and checks by itself whether the right answer came back.
 
-Chalao:   python STAGE_1/eval_retriever.py              (retriever.py ke FEATURES jaise hain, waise)
-          python STAGE_1/eval_retriever.py --ablation   (har naya sudhaar alag naapta hai: 10 dafa)
-Pehle:    python STAGE_1/make_eval_set.py   (sawal banane ke liye)
+Run:      python STAGE_1/eval_retriever.py              (with retriever.py's FEATURES as they are)
+          python STAGE_1/eval_retriever.py --ablation   (measures each feature separately: 10 runs)
+First:    python STAGE_1/make_eval_set.py   (to build the questions)
 
-Banata (STAGE_1/eval/ mein):
-  summary.txt     -> score card (Hit@1, Hit@5, MRR har qism ke liye + kamzor companies). Ye mujhe bhejna.
-  ablation.txt    -> (sirf --ablation par) har sudhaar on/off karke score ki table. Ye bhi bhejna.
-  results.csv     -> har sawal ki ek line (Excel mein khulti hai)
-  failures.html   -> sirf FAIL hue sawal, cards ki shakal mein. Browser mein kholo, har card par
-                     "asal wajah" chuno (retriever / chunk / heading / naam-saal / sawal galat), phir CSV download.
+Writes (in STAGE_1/eval/):
+  summary.txt     -> score card (Hit@1, Hit@5, MRR per question type + weakest companies).
+  ablation.txt    -> (only with --ablation) score table with each feature switched on/off.
+  results.csv     -> one line per question (opens in Excel)
+  failures.html   -> only the FAILED questions, as cards. Open in a browser, pick the "real cause" on each card
+                     (retriever / chunk / heading / name-year / bad question), then download the CSV.
 
-Score ka matlab:
-  Hit@1  = sahi chunk pehle number par aaya       Hit@5 = sahi chunk top 5 mein aaya (Gemini ko 5 milenge)
-  MRR    = sahi chunk kitna upar tha (1 = hamesha pehla, 0.5 = aksar doosra)
-  out_of_scope ke liye "sahi" = retriever ne "nahi mila" kaha.
+What the scores mean:
+  Hit@1  = the right chunk ranked first           Hit@5 = the right chunk is in the top 5 (the model gets 5)
+  MRR    = how high the right chunk ranked (1 = always first, 0.5 = usually second)
+  For out_of_scope, "correct" = the retriever said "not found".
 
-v2 checker (pehle wala kuch sahi jawabon ko bhi FAIL keh deta tha -- 66 fail haath se dekh kar pakda):
-  section sawal  -> wahi section, YA us ke andar ki sub-heading (child), YA wahi heading isi filing mein kahin
-                    aur (jaise "Productivity and Business Processes" Item 1 aur Item 7 dono mein) = sahi.
-  natural sawal  -> section ka naam match kare, YA heading text ke shuru mein chipki ho (Capital alfaaz
-                    se shuru: Chevron "Operating Segments and Geographic Data Although each ...") = sahi.
-  table sawal    -> wahi number us company ke chunk mein (pehle jaisa).
+v2 checker (the first version marked some correct answers as FAIL -- found by checking 66 failures by hand):
+  section questions  -> the same section, OR a sub-heading inside it (child), OR the same heading elsewhere in the
+                        same filing (e.g. "Productivity and Business Processes" in both Item 1 and Item 7) = correct.
+  natural questions  -> the section name matches, OR the heading is stuck to the start of the text (starting with
+                        capitalised words: Chevron "Operating Segments and Geographic Data Although each ...") = correct.
+  table questions    -> the same number in a chunk of that company (as before).
 """
 import argparse
 import csv
@@ -37,7 +37,7 @@ from retriever import FEATURES, Retriever, ablation_variants
 
 CATS = ["table_number", "section_topic", "risk_factor", "natural_topic"]
 NUM_PREFIX = re.compile(r"^(?:(?:item|note)\s*\d+[a-z]?\s*[.:-]?\s*|\(?[a-z0-9]{1,3}\)\s*|\d+[.)-]\s*)", re.I)
-# Text ke shuru mein Capital alfaaz ka tukda = chipki hui heading ("Operating Segments and Geographic Data ...")
+# A run of capitalised words at the start of the text = a heading stuck to it ("Operating Segments and Geographic Data ...")
 _W = r"(?:[A-Z][\w,&'’\-]*|and|of|the|for|to|in|on|or|&)"
 TEXT_HEADING = re.compile(r"[A-Z][\w,&'’\-]*(?:\s+" + _W + r"){1,9}")
 
@@ -58,39 +58,39 @@ def is_hit(q, r):
     g = q["gold"]
     if r["company"] != q["company"]:
         return False
-    if g["mode"] == "value":                      # pichle/agle saal ki 10-K mein bhi wahi number ho to bhi sahi
+    if g["mode"] == "value":                      # the same number in the previous/next year's 10-K also counts
         return bool(value_re(g["value"]).search(r["text"] or ""))
     if q.get("year") and int(r["year"]) != int(q["year"]):
         return False
     sec = r["section_path"] or ""
     if g["mode"] == "section":
         gs = g["section"]
-        if sec == gs or sec.startswith(gs + " > "):                      # wahi section, ya us ke andar
+        if sec == gs or sec.startswith(gs + " > "):                      # the same section, or inside it
             return True
         gl = leaf_norm(gs.split(" > ")[-1])
-        if len(gl) >= 8 and any(gl in leaf_norm(p) for p in sec.split(" > ")):   # wahi heading isi filing mein
+        if len(gl) >= 8 and any(gl in leaf_norm(p) for p in sec.split(" > ")):   # the same heading in this filing
             return True
         return bool(g.get("anchor") and g["anchor"] in norm(r["text"]))
     if g["mode"] == "section_regex":
         if re.search(g["regex"], sec, re.I):
             return True
-        head = TEXT_HEADING.match(r["text"] or "")             # heading text ke shuru mein chipki ho
+        head = TEXT_HEADING.match(r["text"] or "")             # heading stuck to the start of the text
         return bool(head and re.search(g["regex"], head.group(0), re.I))
     return False
 
 
 HINT_LABEL = {
-    "oos_answered": "Anjaan/bekaar sawal par bhi jawab de diya (hona chahiye tha 'nahi mila')",
-    "nothing_found": "Kuch nahi mila (naam/saal ka label ya filter)",
-    "wrong_company": "Galat company aayi (company pehchan)",
-    "wrong_year": "Galat saal aaya (saal pehchan ya label)",
-    "near_miss": "Qareeb tha: sahi chunk #6-10 par (ranking)",
-    "not_in_top10": "Sahi company/saal, lekin sahi chunk top 10 mein nahi (ranking ya chunk/table)",
+    "oos_answered": "Answered an unknown/irrelevant question (should have said 'not found')",
+    "nothing_found": "Nothing found (name/year label or filter)",
+    "wrong_company": "Wrong company (company detection)",
+    "wrong_year": "Wrong year (year detection or label)",
+    "near_miss": "Near miss: right chunk at #6-10 (ranking)",
+    "not_in_top10": "Right company/year, but the right chunk is not in the top 10 (ranking or chunk/table)",
 }
 
 
 def diagnose(q, resp, rank):
-    """(type, text) -- type khaali = koi masla nahi."""
+    """(type, text) -- empty type = no problem."""
     res = resp["results"]
     if q["category"] == "out_of_scope":
         if not resp["matched"]:
@@ -106,7 +106,7 @@ def diagnose(q, resp, rank):
     if q.get("year") and int(top["year"]) != int(q["year"]):
         return "wrong_year", f"{HINT_LABEL['wrong_year']}: {top['year']}"
     if rank:
-        return "near_miss", f"{HINT_LABEL['near_miss']} -- yahan #{rank}"
+        return "near_miss", f"{HINT_LABEL['near_miss']} -- here #{rank}"
     return "not_in_top10", HINT_LABEL["not_in_top10"]
 
 
@@ -148,13 +148,13 @@ def scores(rows):
     return s
 
 
-# v2.1 (purane 5 sudhaar on, naye off) -> har naya sudhaar akela -> v2.2 sab on.  (retriever.py mein list)
+# v2.1 (old 5 features on, new ones off) -> each new feature alone -> v2.2 all on.  (list in retriever.py)
 VARIANTS = ablation_variants()
 
 
 def ablation_table(results, nq, qset):
-    L = [f"ABLATION: har sudhaar ka asar alag  |  {nq} sawal  |  sawal: {qset}",
-         "(Hit@1/Hit@5/Hit@10/MRR = saare in-scope sawal;  table..natural = us qism ka Hit@5;  OOS = 'nahi mila' sahi)", "",
+    L = [f"ABLATION: effect of each feature  |  {nq} questions  |  set: {qset}",
+         "(Hit@1/Hit@5/Hit@10/MRR = all in-scope questions;  table..natural = Hit@5 of that type;  OOS = correct 'not found')", "",
          f"{'Variant':22s} {'Hit@1':>6s} {'Hit@5':>6s} {'Hit@10':>6s} {'MRR':>6s} {'dHit@5':>7s} | "
          f"{'table':>6s} {'section':>7s} {'risk':>6s} {'natural':>7s} | {'OOS':>6s}"]
     base = results[0][1]["in"]["h5"]
@@ -163,8 +163,8 @@ def ablation_table(results, nq, qset):
         cat = [f"{s[c]['h5']:6.1%}" if s[c] else f"{'-':>6s}" for c in CATS]
         L.append(f"{name:22s} {a['h1']:6.1%} {a['h5']:6.1%} {a['h10']:6.1%} {a['mrr']:6.3f} {100 * (a['h5'] - base):+6.1f}  | "
                  f"{cat[0]} {cat[1]:>7s} {cat[2]} {cat[3]:>7s} | {s['oos'][0]:>2d}/{s['oos'][1]:<3d}")
-    L += ["", "dHit@5 = 'v2.1' ke muqable kitne points (+ acha, - bura). Jo sudhaar yahan aur golden dono mein - de,",
-          "use retriever.py ke FEATURES mein False kar dena."]
+    L += ["", "dHit@5 = points versus 'v2.1' (+ better, - worse). A feature that is - both here and on the golden set",
+          "should be set to False in retriever.py FEATURES."]
     return "\n".join(L)
 
 
@@ -174,12 +174,12 @@ def main():
     ap.add_argument("--store", default="STAGE_1/vector_store")
     ap.add_argument("--out", default="STAGE_1/eval")
     ap.add_argument("-k", type=int, default=10)
-    ap.add_argument("--ablation", action="store_true", help="har sudhaar on/off kar ke alag naapo")
+    ap.add_argument("--ablation", action="store_true", help="measure each feature separately by switching it on/off")
     a = ap.parse_args()
 
     qs = [json.loads(l) for l in open(a.questions, encoding="utf-8") if l.strip()]
     qset = qs[0].get("set", "v1") if qs else "?"
-    print(f"{len(qs)} sawal mile (sawal: {qset}).")
+    print(f"{len(qs)} questions found (set: {qset}).")
     r = Retriever(a.store)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -206,23 +206,23 @@ def main():
     on = [f for f, v in FEATURES.items() if v]
     lines = []
     P = lines.append
-    P(f"RETRIEVER EVAL  |  {len(qs)} sawal (sawal: {qset})  |  index: {Path(a.store).resolve()}")
-    P(f"Sudhaar on: {', '.join(on) if on else 'koi nahi'}")
+    P(f"RETRIEVER EVAL  |  {len(qs)} questions (set: {qset})  |  index: {Path(a.store).resolve()}")
+    P(f"Features on: {', '.join(on) if on else 'none'}")
     P("")
     P(f"{'Qism':16s} {'N':>4s} {'Hit@1':>7s} {'Hit@5':>7s} {'Hit@10':>7s} {'MRR':>6s}")
     for c in CATS:
         s = S[c]
         if s:
             P(f"{c:16s} {s['n']:4d} {s['h1']:7.1%} {s['h5']:7.1%} {s['h10']:7.1%} {s['mrr']:6.3f}")
-    for key, name in (("in", "SAB (in-scope)"), ("in_norisk", "SAB (risk bina)")):
+    for key, name in (("in", "ALL (in-scope)"), ("in_norisk", "ALL (without risk)")):
         s = S[key]
         if s:
             P(f"{name:16s} {s['n']:4d} {s['h1']:7.1%} {s['h5']:7.1%} {s['h10']:7.1%} {s['mrr']:6.3f}")
-    P("  (risk_factor aasaan hai: sawal risk heading se copy hota hai, isliye 'risk bina' wala zyada asli hai)")
+    P("  (risk_factor is easy: the question is copied from the risk heading, so 'without risk' is more realistic)")
     if S["oos"][1]:
-        P(f"\nout_of_scope: {S['oos'][0]}/{S['oos'][1]} sahi 'nahi mila' kaha")
+        P(f"\nout_of_scope: {S['oos'][0]}/{S['oos'][1]} correctly said 'not found'")
 
-    P("\nFAIL KI WAJAH (khud-ba-khud andaza; asal wajah failures.html mein tum khud chunogi):")
+    P("\nFAILURE CAUSES (automatic guess; the real cause is picked by hand in failures.html):")
     why = defaultdict(int)
     for x in rows:
         if x["htype"]:
@@ -230,7 +230,7 @@ def main():
     for k_, v in sorted(why.items(), key=lambda kv: -kv[1]):
         P(f"  {v:4d}  {HINT_LABEL[k_]}")
 
-    P("\nSABSE KAMZOR COMPANIES (Hit@5, kam se kam 4 sawal):")
+    P("\nWEAKEST COMPANIES (Hit@5, at least 4 questions):")
     byco = defaultdict(list)
     for x in rows:
         if x["q"]["category"] in CATS:
@@ -238,8 +238,8 @@ def main():
     worst = sorted(((sum(1 for x in v if x["rank"] and x["rank"] <= 5) / len(v), co, len(v))
                     for co, v in byco.items() if len(v) >= 4))[:10]
     for h5, co, n in worst:
-        P(f"  {co:30s} {h5:6.1%}  ({n} sawal)")
-    P(f"\nWaqt: {secs:.0f} sec ({secs / max(1, len(qs)):.2f} sec/sawal)")
+        P(f"  {co:30s} {h5:6.1%}  ({n} questions)")
+    P(f"\nTime: {secs:.0f} sec ({secs / max(1, len(qs)):.2f} sec/question)")
 
     text = "\n".join(lines)
     print("\n" + text)
@@ -268,7 +268,7 @@ def main():
             continue
         g = q["gold"]
         exp = {"value": f"number {g.get('value')} ({g.get('label', '')})", "section": f"section: {g.get('section', '')}",
-               "section_regex": f"section mein ye ho: /{g.get('regex', '')}/", "none": "'nahi mila' hona chahiye tha"}[g["mode"]]
+               "section_regex": f"section should contain: /{g.get('regex', '')}/", "none": "should have been 'not found'"}[g["mode"]]
         mark = g.get("value") or ""
         top = [dict(rank=j, company=res["company"], year=res["year"], type=res["chunk_type"],
                     page=res["page_numbers"], section=(res["section_path"] or "")[-140:],
@@ -315,11 +315,11 @@ ol{padding-left:22px;margin:6px 0}li{margin:6px 0}
 mark{background:var(--hl);color:inherit;padding:0 2px;border-radius:3px}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ctl select,.bar select{max-width:100%}.ctl textarea{flex:1;min-width:220px;min-height:38px}
 </style></head><body><div class="wrap">
-<h1>Retriever ke FAIL sawal — asal wajah dhoondo</h1>
+<h1>Retriever FAILED questions — find the real cause</h1>
 <details class="sum"><summary>Score card (summary.txt)</summary><pre>__SUMMARY__</pre></details>
 <div class="bar">
- <select id="fcat"><option value="">Saari qismein</option></select>
- <select id="fdone"><option value="">Sab cards</option><option value="todo">Sirf jo baqi hain</option><option value="done">Sirf jo ho gaye</option></select>
+ <select id="fcat"><option value="">All types</option></select>
+ <select id="fdone"><option value="">All cards</option><option value="todo">Only remaining</option><option value="done">Only done</option></select>
  <span id="prog" class="pill"></span>
  <button class="pri" id="dl">CSV download</button>
 </div>
@@ -328,8 +328,8 @@ mark{background:var(--hl);color:inherit;padding:0 2px;border-radius:3px}
 <script type="application/json" id="data">__DATA__</script>
 <script>
 const DATA = JSON.parse(document.getElementById('data').textContent);
-const CAUSES = ["", "Retriever ranking (sahi chunk tha, neeche reh gaya)", "Chunk ya table ka masla (text/label/number gadbad)",
-  "Heading / section galat", "Company ya saal ka naam/label galat", "Sawal hi galat ya ajeeb", "Asal mein sahi tha (checker ki galti)", "Doosri wajah"];
+const CAUSES = ["", "Retriever ranking (right chunk existed, ranked too low)", "Chunk or table problem (text/label/number garbled)",
+  "Wrong heading / section", "Wrong company or year name/label", "Bad or odd question", "Actually correct (checker error)", "Other cause"];
 const KEY = 'retriever_failures_v2';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
@@ -339,7 +339,7 @@ function hl(t, m){ const e = esc(t); if(!m) return e; return e.split(esc(m)).joi
 const cats = [...new Set(DATA.map(d => d.category))];
 const fcat = document.getElementById('fcat');
 cats.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c + ' (' + DATA.filter(d=>d.category===c).length + ')'; fcat.appendChild(o); });
-function prog(){ const n = DATA.filter(d => (saved[d.id]||{}).cause).length; document.getElementById('prog').textContent = n + ' / ' + DATA.length + ' cards ki wajah likhi'; }
+function prog(){ const n = DATA.filter(d => (saved[d.id]||{}).cause).length; document.getElementById('prog').textContent = n + ' / ' + DATA.length + ' cards labelled'; }
 function render(){
   const fc = fcat.value, fd = document.getElementById('fdone').value, L = document.getElementById('list');
   L.innerHTML = '';
@@ -350,18 +350,18 @@ function render(){
     const el = document.createElement('div'); el.className = 'card' + (done ? ' done' : '');
     const src = d.source || {};
     el.innerHTML = `<div class="head"><span class="id">${esc(d.id)}</span><span class="pill">${esc(d.category)}</span>
-      <span class="pill">${esc(d.company)} ${esc(d.year)}</span>${d.rank ? `<span class="pill">sahi chunk #${esc(d.rank)}</span>` : ''}</div>
+      <span class="pill">${esc(d.company)} ${esc(d.year)}</span>${d.rank ? `<span class="pill">right chunk #${esc(d.rank)}</span>` : ''}</div>
       <div class="q">${esc(d.question)}</div>
       <div class="hint">${esc(d.hint)}</div>
-      <div class="lbl">Sahi jawab kya tha</div><div>${esc(d.expected)}</div>
+      <div class="lbl">Expected answer</div><div>${esc(d.expected)}</div>
       ${src.file ? `<div class="src">Source: ${esc(src.file)} · page ${esc((src.page||[]).join(', '))} · ${esc(src.section)}</div>
       <div class="src txt">${hl(src.preview, d.mark)}</div>` : ''}
-      <div class="lbl">Retriever ne kya diya (top 5)</div>
+      <div class="lbl">What the retriever returned (top 5)</div>
       ${d.top.length ? '<ol>' + d.top.map(r => `<li class="res ${r.hit ? 'hit' : ''}"><div class="meta">${r.hit ? '✓ ' : ''}${esc(r.company)} ${esc(r.year)} · ${esc(r.type)} · page ${esc((r.page||[]).join(', '))}</div>
         <div class="src">${esc(r.section)}</div><div class="txt">${hl(r.text, d.mark)}</div></li>`).join('') + '</ol>'
-        : `<div class="txt">Kuch nahi diya. ${esc(d.reason)}</div>`}
+        : `<div class="txt">Nothing returned. ${esc(d.reason)}</div>`}
       <div class="ctl"><select data-id="${esc(d.id)}">${CAUSES.map(c => `<option ${s.cause===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
-      <textarea data-id="${esc(d.id)}" placeholder="Notes (kya dekha)">${esc(s.notes||'')}</textarea></div>`;
+      <textarea data-id="${esc(d.id)}" placeholder="Notes (what you saw)">${esc(s.notes||'')}</textarea></div>`;
     L.appendChild(el);
   });
   L.querySelectorAll('select[data-id]').forEach(x => x.onchange = e => { const id = e.target.dataset.id; saved[id] = Object.assign(saved[id]||{}, {cause: e.target.value}); save(); e.target.closest('.card').classList.toggle('done', !!e.target.value); });
