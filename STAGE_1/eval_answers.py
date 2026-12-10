@@ -1,27 +1,27 @@
 """
-eval_answers.py  -  RAG ke JAWAB ka imtihan (retrieval ka imtihan retriever.py --test karta hai).
+eval_answers.py  -  evaluation of the RAG ANSWERS (retriever.py --test evaluates retrieval).
 
-100 fair-test sawal (test_questions.csv, sahi jawab + page ke saath) answer.py se chalata hai, aur har sawal ka
-faisla khud karta hai:
+Runs the 100 fair-test questions (test_questions.csv, with gold answer + page) through answer.py and classifies
+each one itself:
 
-  correct         jawab mein sahi number / naam aa gaya
-  generation      sahi jawab model ko diye gaye sources mein THA, magar jawab mein nahi aaya (model ki ghalti)
-  retrieval       sources (top-k) mein nahi tha, magar top-30 mein tha (ranking ki ghalti)
-  not_found       top-30 mein bhi nahi: parsing mein kho gaya, ya retrieval bohat door -> haath se dekhna
-  refused         retriever ne "nahi mila" kaha (company / saal pehchana nahi)
-  no_model        model ki free limit -- baad mein dobara chalao, ye sawal khud dobara poocha jayega
-  too_large       prompt model ki free-tier minute-had se bara -- ruk kar bhi nahi chalega; hisaab se bahar, alag
-                  report hota hai (dobara chalana ho to drop_answers.py se nikaalo)
+  correct         the right number / name is in the answer
+  generation      the gold answer WAS in the sources given to the model but not in its answer (model error)
+  retrieval       not in the sources (top-k) but in the top 30 (ranking error)
+  not_found       not even in the top 30: lost in parsing, or retrieval far off -> check by hand
+  refused         the retriever said "not found" (company / year not recognised)
+  no_model        model free-tier limit -- run again later; the question is asked again automatically
+  too_large       prompt larger than the model's free-tier per-minute limit -- waiting will not help; kept out
+                  of the score and reported separately (to retry, remove it with drop_answers.py)
 
-Free tier ke liye: jo sawal ho chuke wo dobara NAHI poochta (results file se resume), aur --limit se ek run
-mein sirf N naye sawal.
+For the free tier: questions already answered are NOT asked again (resumes from the results file), and --limit
+runs only N new questions per run.
 
-    python STAGE_1/eval_answers.py --limit 25        # 25 naye sawal
-    python STAGE_1/eval_answers.py --report          # sirf ab tak ka hisaab, koi API call nahi
+    python STAGE_1/eval_answers.py --limit 25        # 25 new questions
+    python STAGE_1/eval_answers.py --report          # only the summary so far, no API calls
 
-LLM judge (--judge): exact-match alfaaz dekhta hai, matlab nahi (25 mein se 5 faisle ghalat thay). Judge ko sawal,
-sahi jawab, sources aur hamara jawab diya jata hai; wo batata hai: jawab sahi / adhoora / ghalat, aur jawab ki
-kaun si baat sources mein NAHI hai (hallucination). Jin jawabon ka judge nahi hua, unka pehle hota hai.
+LLM judge (--judge): exact match looks at words, not meaning (5 of 25 verdicts were wrong). The judge gets the
+question, the gold answer, the sources and our answer; it says whether the answer is correct / partial / wrong, and
+which part of the answer is NOT in the sources (hallucination). Answers not yet judged are judged first.
     python STAGE_1/eval_answers.py --judge --limit 25
 """
 import argparse
@@ -39,7 +39,7 @@ import answer as A                                                             #
 from retriever import Retriever, load_gold, _gold_pattern, _soft, gold_check  # noqa: E402
 
 DEEP_K = 30
-JUDGE_VERSION = 3          # v2: judge ko section / page bhi; v3: naam / abbreviation ke poore form ki khaas jaanch
+JUDGE_VERSION = 3          # v2: judge also gets section / page; v3: special check of full forms of names / abbreviations
 VERDICTS = ["correct", "partial", "wrong"]
 
 JUDGE_PROMPT = """You are grading an answer produced by a retrieval-augmented system over SEC 10-K filings.
@@ -69,7 +69,7 @@ Grade two things:
 Reply with JSON only, no other text:
 {{"verdict": "correct|partial|wrong", "unsupported": ["..."], "reason": "one sentence"}}"""
 CATS = ["correct", "generation", "retrieval", "not_found", "refused", "no_model", "too_large"]
-SKIP = ("no_model", "too_large")        # jawab hi nahi bana -- percent mein nahi gine jate
+SKIP = ("no_model", "too_large")        # no answer was produced -- not counted in percentages
 
 
 def gold_in_answer(row, text):
@@ -85,16 +85,16 @@ def _nums(text):
 
 
 def _key_nums(text):
-    """Asli numbers: 3+ hindse ya decimal wale; saal (1900-2099) aur tareekh jaise chhote numbers nahi.
-    Agar alternative mein sirf saal hi ho (jaise "1925"), to wahi."""
+    """Real numbers: 3+ digits or with a decimal; not years (1900-2099) or small numbers such as dates.
+    If an alternative holds only a year (e.g. "1925"), that year."""
     ns = _nums(text)
     key = {n for n in ns if ("." in n or len(n.replace(".", "")) >= 3) and not re.fullmatch(r"(?:19|20)\d\d", n)}
     return key or {n for n in ns if re.fullmatch(r"(?:19|20)\d\d", n)}
 
 
 def number_in_answer(row, text):
-    """Number wale sawal: gold ke kisi ek alternative ke SAARE numbers jawab mein hain? (jumla nahi, sirf numbers).
-    Sawal mein pehle se likhe numbers (saal) gine nahi jaate. None = is sawal par ye check lagu nahi."""
+    """Number questions: are ALL numbers of any one gold alternative in the answer? (numbers only, not the sentence).
+    Numbers already in the question (years) do not count. None = the check does not apply to this question."""
     if (row.get("type") or "").strip().lower() != "number":
         return None
     have, asked = _nums(A.clean_answer(text)), _nums(row.get("question"))
@@ -128,8 +128,8 @@ def judge(retriever, row, entry):
 
 
 def make_judge_chain(client):
-    """Judge jawab dene wale se ALAG company ka model ho to behtar (model apne jawab ko zyada nambar deta hai).
-    JUDGE_MODELS diya ho to wahi; warna Groq key ho to pehle Groq, phir Gemini."""
+    """A judge from a DIFFERENT company than the answering model is better (a model rates its own answers higher).
+    JUDGE_MODELS if given; otherwise Groq first if there is a Groq key, then Gemini."""
     if A._env_list("JUDGE_MODELS"):
         return A.build_chain(client, env_name="JUDGE_MODELS")
     chain = A.build_chain(client)
@@ -139,7 +139,7 @@ def make_judge_chain(client):
 
 
 def judge_llm(chain, client, cache, d):
-    """Ek jawab par LLM ka faisla -> dict(verdict, unsupported, reason, model) ya None (limit / internet)."""
+    """LLM verdict on one answer -> dict(verdict, unsupported, reason, model) or None (limit / internet)."""
     srcs = "\n\n".join(
         f"[{s['tag']}] {s['company']} FY{s['year']} | PDF page {A.page_str(s.get('pages'))} | "
         f"section: {s.get('section', '')}\n{s['text']}" for s in d["sources"]) or "(none)"
@@ -150,9 +150,9 @@ def judge_llm(chain, client, cache, d):
         return hit
     try:
         model, text = chain.generate(client, prompt, log=lambda m: print(f"    ({m})"), system="")
-    except A.TooLarge as e:          # judge prompt judge model ki had se bara: dobara koshish bekaar, haath se dekho
+    except A.TooLarge as e:          # judge prompt over the judge model's limit: retrying is useless, check by hand
         return {"verdict": "too_large", "unsupported": [], "model": str(e), "version": JUDGE_VERSION,
-                "reason": "judge prompt judge model ki free-tier had se bara -- is jawab ko haath se label karo"}
+                "reason": "judge prompt over the judge model's free-tier limit -- label this answer by hand"}
     except (A.DailyQuota, A.NetworkDown):
         return None
     m = re.search(r"\{.*\}", text, re.S)
@@ -174,7 +174,7 @@ def report(done, rows):
     counts = {c: sum(1 for d in done.values() if d["category"] == c) for c in CATS}
     answered = n - counts["no_model"] - counts["too_large"]
     print("\n" + "=" * 70)
-    print(f"JAWAB KA IMTIHAN: {n}/{len(rows)} sawal chal chuke ({answered} ka jawab aaya)")
+    print(f"ANSWER EVALUATION: {n}/{len(rows)} questions run ({answered} answered)")
     print("=" * 70)
     for c in CATS:
         if counts[c]:
@@ -182,15 +182,15 @@ def report(done, rows):
             print(f"  {c:<11} {counts[c]:>4}   {pct}")
     if answered:
         print(f"\n  Exact phrase match: {counts['correct']}/{answered} = {100 * counts['correct'] / answered:.1f}%"
-              "   (sakht: gold jumla hoobahoo; bayani jawabon ke liye kam andaza)")
+              "   (strict: gold sentence verbatim; underestimates descriptive answers)")
     rowmap = {r["id"]: r for r in rows if isinstance(r, dict)}
     numq = [d for d in done.values() if d["category"] not in SKIP + ("refused",)
             and (number_in_answer(rowmap[d["id"]], d["answer"]) if d["id"] in rowmap else d.get("number_match")) is not None]
     if numq:
         ok = [d for d in numq if (number_in_answer(rowmap[d["id"]], d["answer"]) if d["id"] in rowmap
                                   else d.get("number_match"))]
-        print(f"  Number sawal (sahi number jawab mein): {len(ok)}/{len(numq)} = {100 * len(ok) / len(numq):.1f}%"
-              + (f"   ghalat: {', '.join(sorted({d['id'] for d in numq} - {d['id'] for d in ok}))}" if len(ok) < len(numq) else ""))
+        print(f"  Number questions (right number in answer): {len(ok)}/{len(numq)} = {100 * len(ok) / len(numq):.1f}%"
+              + (f"   wrong: {', '.join(sorted({d['id'] for d in numq} - {d['id'] for d in ok}))}" if len(ok) < len(numq) else ""))
     for c in ["generation", "retrieval", "not_found", "refused"]:
         ids = [d["id"] for d in done.values() if d["category"] == c]
         if ids:
@@ -200,14 +200,14 @@ def report(done, rows):
         J = len(judged)
         v = {x: [d["id"] for d in judged if d["judge"]["verdict"] == x] for x in VERDICTS}
         hall = [d["id"] for d in judged if d["judge"]["unsupported"]]
-        print(f"\n  LLM JUDGE ({J} jawab):")
+        print(f"\n  LLM JUDGE ({J} answers):")
         big = [d["id"] for d in done.values() if (d.get("judge") or {}).get("verdict") == "too_large"]
         if big:
-            print(f"    (judge nahi ho saka -- prompt judge model ki had se bara, haath se label karo: {', '.join(big)})")
+            print(f"    (could not be judged -- prompt over the judge model's limit, label by hand: {', '.join(big)})")
         print(f"    correct {len(v['correct']):>4}   {100 * len(v['correct']) / J:5.1f}%")
         print(f"    partial {len(v['partial']):>4}   {100 * len(v['partial']) / J:5.1f}%")
         print(f"    wrong   {len(v['wrong']):>4}   {100 * len(v['wrong']) / J:5.1f}%")
-        print(f"    Faithfulness (koi unsupported baat nahi): {J - len(hall)}/{J} = {100 * (J - len(hall)) / J:.1f}%")
+        print(f"    Faithfulness (nothing unsupported): {J - len(hall)}/{J} = {100 * (J - len(hall)) / J:.1f}%")
         for x in ("partial", "wrong"):
             if v[x]:
                 print(f"    {x}: {', '.join(v[x])}")
@@ -215,7 +215,7 @@ def report(done, rows):
             print(f"    unsupported baatein: {', '.join(hall)}")
         flips = [d["id"] for d in judged if (d["category"] == "correct") != (d["judge"]["verdict"] == "correct")]
         if flips:
-            print(f"    exact-match aur judge mein ikhtilaf: {', '.join(flips)}  (inhein haath se dekh lo)")
+            print(f"    exact match and judge disagree: {', '.join(flips)}  (check these by hand)")
     print()
 
 
@@ -229,16 +229,16 @@ def main():
     ap.add_argument("--out", default="STAGE_1/eval/answers_t100.json")
     ap.add_argument("--store", default="STAGE_1/vector_store")
     ap.add_argument("--cache", default="STAGE_1/answer_cache.json")
-    ap.add_argument("--limit", type=int, default=25, help="is run mein kitne NAYE sawal (default 25)")
-    ap.add_argument("--pause", type=float, default=4.0, help="har sawal ke baad kitne sec ruko (minute ki limit)")
-    ap.add_argument("--report", action="store_true", help="sirf hisaab dikhao, kuch mat chalao")
-    ap.add_argument("--judge", action="store_true", help="LLM judge bhi (pehle un jawabon ka jin ka judge nahi hua)")
+    ap.add_argument("--limit", type=int, default=25, help="how many NEW questions in this run (default 25)")
+    ap.add_argument("--pause", type=float, default=4.0, help="seconds to wait after each question (per-minute limit)")
+    ap.add_argument("--report", action="store_true", help="only show the summary, run nothing")
+    ap.add_argument("--judge", action="store_true", help="also run the LLM judge (unjudged answers first)")
     a = ap.parse_args()
 
     gold = load_gold(a.gold)
     rows = sorted(gold.values(), key=lambda r: int("".join(ch for ch in r.get("id", "0") if ch.isdigit()) or 0))
     if not rows:
-        raise SystemExit(f"Test sawal nahi mile: {a.gold}")
+        raise SystemExit(f"Test questions not found: {a.gold}")
     out = Path(a.out)
     done = {d["id"]: d for d in json.loads(out.read_text(encoding="utf-8"))} if out.exists() else {}
 
@@ -251,15 +251,15 @@ def main():
                 and (d.get("judge") or {}).get("verdict") not in VERDICTS + ["too_large"]] if a.judge else []
     if not todo and not unjudged:
         report(done, rows)
-        print("Sab sawal ho chuke." + (" Sab ka judge bhi ho chuka." if a.judge else ""))
+        print("All questions done." + (" All judged as well." if a.judge else ""))
         return
 
     A.load_env()
-    # Imtihan mein model chupke se nahi badalna chahiye: model line khud chuno, warna ruk jao.
+    # The model must not change silently during an evaluation: choose the model line explicitly, or stop.
     missing = [v for v in ("LLM_MODELS",) + (("JUDGE_MODELS",) if a.judge else ()) if not os.environ.get(v)]
     if missing:
-        raise SystemExit(f"{' aur '.join(missing)} set nahi -- default models (Gemini waghera) mil jate aur "
-                         f"comparison ghalat hota. Pehle set karo, maslan:\n"
+        raise SystemExit(f"{' and '.join(missing)} not set -- the default models (Gemini etc.) would be mixed in and "
+                         f"the comparison would be wrong. Set it first, for example:\n"
                          f'  $env:LLM_MODELS="groq:openai/gpt-oss-120b"\n  $env:JUDGE_MODELS="groq:qwen/qwen3.8-27b"')
     client = A.make_client()
     chain = A.build_chain(client)
@@ -273,12 +273,12 @@ def main():
                                   indent=1), encoding="utf-8")
 
     budget = a.limit
-    if unjudged:                                         # pehle purane jawabon ka judge
-        print(f"\nJudge: {min(len(unjudged), budget)} purane jawab\n")
+    if unjudged:                                         # judge older answers first
+        print(f"\nJudge: {min(len(unjudged), budget)} older answers\n")
         for d in sorted(unjudged, key=lambda d: int(d["id"][1:]))[:budget]:
             res = judge_llm(judge_chain, client, cache, d)
             if res is None:
-                print("\nModel limit / internet -- judge yahin ruka. Baad mein dobara chalao.")
+                print("\nModel limit / internet -- the judge stopped here. Run again later.")
                 save()
                 report(done, rows)
                 return
@@ -292,7 +292,7 @@ def main():
             report(done, rows)
             return
 
-    print(f"\n{len(todo)} sawal chalenge (pehle se ho chuke: {sum(1 for d in done.values() if d['category'] not in SKIP)})\n")
+    print(f"\n{len(todo)} questions to run (already done: {sum(1 for d in done.values() if d['category'] not in SKIP)})\n")
     for i, row in enumerate(todo, 1):
         entry = A.answer_one(retriever, client, cache, chain, row["question"])
         # The free tier allows about two answers a minute: a busy model is waited for (twice) before the run stops,
@@ -326,7 +326,7 @@ def main():
         print(f"[{i:>3}/{len(todo)}] {row['id']:<5} {mark} {cat:<11} {row['question'][:55]}{jtxt}")
         if cat == "no_model":
             if entry.get("error") == "network":
-                print("\nInternet nahi chal raha. Connection theek karke yahi command dobara chalao -- yahin se shuru hoga.")
+                print("\nNo internet. Fix the connection and run the same command again -- it resumes from here.")
             else:
                 print("\nThe model is still busy after two waits, so its daily limit is probably used up. Run the same "
                       "command later; it continues from here.")
