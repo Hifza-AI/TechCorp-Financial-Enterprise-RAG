@@ -66,7 +66,8 @@ SECTORS = {
 # Words a user may type -> broad sector. Lower-case; matched as whole words. Roman Urdu comes in the query step.
 ALIASES = {
     "Technology": ["tech", "technology", "software", "it", "semiconductor", "semiconductors", "chip", "chips",
-                   "hardware", "internet", "cloud"],
+                   "hardware", "internet", "cloud", "computer", "computers", "laptop", "laptops", "pc", "pcs",
+                   "cybersecurity", "ai"],
     "Payments & Fintech": ["payments", "payment", "fintech", "financial technology"],
     "Media & Entertainment": ["media", "entertainment", "streaming"],
     "Retail & E-commerce": ["retail", "retailer", "retailers", "e-commerce", "ecommerce", "shopping", "stores"],
@@ -76,7 +77,8 @@ ALIASES = {
     "Transportation": ["transport", "transportation", "railroad", "railway", "rail", "airline", "airlines",
                        "logistics"],
     "Energy": ["energy", "oil", "gas", "oil and gas"],
-    "Industrials": ["industrial", "industrials", "manufacturing", "machinery", "equipment"],
+    "Industrials": ["industrial", "industrials", "manufacturing", "machinery", "equipment", "electrical",
+                    "electrical equipment", "pumps", "water technology"],
 }
 
 SCHEMA = """
@@ -97,13 +99,13 @@ def all_sectors():
 
 def find_sectors(text):
     """Every broad sector named in `text` (a question), in the order of ALIASES. Whole words only, so 'it' in
-    'did it grow' does not count; 'it' counts only as 'IT' written in capitals."""
+    'did it grow' does not count; 'it' and 'ai' count only in capitals (IT, AI)."""
     found = []
     low = (text or "").lower()
     for sector, words in ALIASES.items():
         for w in words:
-            if w == "it":
-                hit = re.search(r"\bIT\b", text or "")
+            if w in ("it", "ai"):                         # common words in English / Roman Urdu ("revenue kam ai")
+                hit = re.search(rf"\b{w.upper()}\b", text or "")
             else:
                 hit = re.search(rf"\b{re.escape(w)}\b", low)
             if hit and sector not in found:
