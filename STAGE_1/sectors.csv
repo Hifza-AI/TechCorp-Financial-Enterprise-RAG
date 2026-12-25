@@ -1,0 +1,51 @@
+company,ticker,cik,sector,sic,industry
+3M,MMM,66740,Industrials,3841,Surgical & Medical Instruments & Apparatus
+AMD,AMD,2488,Technology,3674,Semiconductors & Related Devices
+Adobe,ADBE,796343,Technology,7372,Services-Prepackaged Software
+Amazon,AMZN,1018724,Retail & E-commerce,5961,Retail-Catalog & Mail-Order Houses
+Ametek,AME,1037868,Industrials,3823,"Industrial Instruments For Measurement, Display, and Control"
+Apple,AAPL,320193,Technology,3571,Electronic Computers
+Block,XYZ,1512673,Payments & Fintech,7372,Services-Prepackaged Software
+Boeing,BA,12927,Aerospace & Defense,3721,Aircraft
+CHEVRON,CVX,93410,Energy,2911,Petroleum Refining
+Carlisle,CSL,790051,Industrials,3060,"Fabricated Rubber Products, NEC"
+Caterpillar,CAT,18230,Industrials,3531,Construction Machinery & Equip
+Chipotle Mexican Grill,CMG,1058090,Restaurants,5812,Retail-Eating  Places
+Colgate_Palmolive,CL,21665,Consumer Goods,2844,"Perfumes, Cosmetics & Other Toilet Preparations"
+Costco,COST,909832,Retail & E-commerce,5331,Retail-Variety Stores
+Dell,DELL,1571996,Technology,3571,Electronic Computers
+Donaldson,DCI,29644,Industrials,3564,Industrial & Commercial Fans & Blowers & Air Purifing Equip
+Ebay,EBAY,1065088,Retail & E-commerce,7389,"Services-Business Services, NEC"
+Emerson Electric,EMR,32604,Industrials,3600,Electronic & Other Electrical Equipment (No Computer Equip)
+Franklin Electric,FELE,38725,Industrials,3621,Motors & Generators
+Google,GOOGL,1652044,Technology,7370,"Services-Computer Programming, Data Processing, Etc."
+Graco,GGG,42888,Industrials,3561,Pumps & Pumping Equipment
+Home Depot,HD,354950,Retail & E-commerce,5211,Retail-Lumber & Other Building Materials Dealers
+Intel,INTC,50863,Technology,3674,Semiconductors & Related Devices
+Intuit,INTU,896878,Technology,7372,Services-Prepackaged Software
+KENNAMETAL,KMT,55242,Industrials,3541,"Machine Tools, Metal Cutting Types"
+KImberly_Clark,KMB,55785,Consumer Goods,2670,Converted Paper & Paperboard Prods (No Contaners/Boxes)
+Lockheed Martin,LMT,936468,Aerospace & Defense,3760,Guided Missiles & Space Vehicles & Parts
+META,META,1326801,Technology,7370,"Services-Computer Programming, Data Processing, Etc."
+Microsoft,MSFT,789019,Technology,7372,Services-Prepackaged Software
+NORDSON,NDSN,72331,Industrials,3569,"General Industrial Machinery & Equipment, NEC"
+NORTHROP,NOC,1133421,Aerospace & Defense,3812,"Search, Detection, Navigation, Guidance, Aeronautical Sys"
+Netflix,NFLX,1065280,Media & Entertainment,7841,Services-Video Tape Rental
+Nike,NKE,320187,Consumer Goods,3021,Rubber & Plastics Footwear
+Nvidia,NVDA,1045810,Technology,3674,Semiconductors & Related Devices
+Palo Alto Networks,PANW,1327567,Technology,3577,"Computer Peripheral Equipment, NEC"
+Parker Hannifin,PH,76334,Industrials,3490,Miscellaneous Fabricated Metal Products
+Paypal,PYPL,1633917,Payments & Fintech,7389,"Services-Business Services, NEC"
+Pentair plc,PNR,77360,Industrials,3550,Special Industry Machinery (No Metalworking Machinery)
+Rockwell Auomation,ROK,1024478,Industrials,3829,"Measuring & Controlling Devices, NEC"
+Roper Technologies,ROP,882835,Industrials,3823,"Industrial Instruments For Measurement, Display, and Control"
+SalesForce,CRM,1108524,Technology,7372,Services-Prepackaged Software
+ServiceNow,NOW,1373715,Technology,7372,Services-Prepackaged Software
+Southwest,LUV,92380,Transportation,4512,"Air Transportation, Scheduled"
+Starbucks,SBUX,829224,Restaurants,5810,Retail-Eating & Drinking Places
+Union Pacific,UNP,100885,Transportation,4011,"Railroads, Line-Haul Operating"
+WATTS WATER TECHNOLOGIES,WTS,795403,Industrials,3490,Miscellaneous Fabricated Metal Products
+Walmart,WMT,104169,Retail & E-commerce,5331,Retail-Variety Stores
+Woodward Inc,WWD,108312,Aerospace & Defense,3620,Electrical Industrial Apparatus
+Workday,WDAY,1327811,Technology,7374,Services-Computer Processing & Data Preparation
+Xylem Inc,XYL,1524472,Industrials,3561,Pumps & Pumping Equipment
