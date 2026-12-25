@@ -153,6 +153,27 @@ def prior_in_filing(con, comp, accn, concept, metric, end=None):
     return None
 
 
+def filings_without_metrics(con):
+    """{(company, fiscal_year): file_name} for filings whose tables were parsed but gave the curated layer no
+    metric at all (Palo Alto 2023-2025). Without this, such a year had no row in financials, not even the SEC
+    number. The fiscal year follows the company's own rule seen in its other files (fiscal year minus the year
+    in the file name, the most common difference); a company with no curated file at all is skipped."""
+    have = set(r[0] for r in con.execute("SELECT DISTINCT file_name FROM metrics"))
+    shift = {}
+    for comp, fy, year in con.execute(
+            "SELECT DISTINCT m.company, m.fiscal_year, t.year FROM metrics m JOIN tables t "
+            "ON t.file_name = m.file_name AND t.company = m.company"):
+        shift.setdefault(comp, []).append(fy - year)
+    out = {}
+    for comp, year, fname in con.execute(
+            "SELECT company, year, MIN(file_name) FROM tables GROUP BY company, file_name"):
+        if fname in have or comp not in shift or year is None:
+            continue
+        diffs = shift[comp]
+        out.setdefault((comp, year + max(set(diffs), key=diffs.count)), fname)
+    return out
+
+
 def build(db):
     t0 = time.time()
     con = sqlite3.connect(db)
@@ -165,6 +186,8 @@ def build(db):
     # for SEC rows: that year's PDF file (document citation)
     files = {(c, fy): f for c, fy, f in con.execute(
         "SELECT company, fiscal_year, MIN(file_name) FROM metrics GROUP BY company, fiscal_year")}
+    for key, fname in filings_without_metrics(con).items():     # these years get their numbers from the SEC fallback
+        files.setdefault(key, fname)
 
     rows = {}
     own_accn = {}          # key -> the accn the number came from (prior_value comes from the same filing)
