@@ -1,0 +1,420 @@
+"""
+summarize.py  -  reads each 10-K ONCE (offline) and writes a structured summary of it: what the company does, what
+happened that year and why, big events, where the money went, the main risks (and which are new), what management
+expects, and the competition. This is the system's "understanding" of every filing; the agent uses it to explain
+WHY numbers moved, and to describe a company in its own words.
+
+Rules the summaries follow:
+  * Only from the filing's own text (Item 1 Business, Item 1A Risk Factors, Item 3 Legal, Item 7 MD&A).
+  * No financial totals: revenue / profit / cash come from the SEC-checked financials table, never from a summary.
+    Percentages or amounts appear only when they explain a cause ("sales rose 12% on data-center demand").
+  * Every point cites the passages it came from, so each point carries its PAGE numbers.
+  * Validated with Pydantic; a broken reply is retried once, then the filing is skipped (and reported).
+
+Output: STAGE_1/summaries/<company>/<file>.json  (one per filing; existing ones are skipped, so a run can resume)
+
+Commands (repo root):
+    python STAGE_1/summarize.py plan                         how many filings, tokens and dollars (no model call)
+    python STAGE_1/summarize.py one Woodward 2025            one filing, printed (a test before the big run)
+    python STAGE_1/summarize.py run --limit 5                the next 5 filings without a summary
+    python STAGE_1/summarize.py run --company Boeing         all years of one company, oldest first
+    python STAGE_1/summarize.py show Woodward 2025           print a saved summary
+
+Models: SUMMARY_MODELS in .env, e.g.  SUMMARY_MODELS=or:openai/gpt-oss-120b,groq:openai/gpt-oss-120b
+(default: OpenRouter first if OPENROUTER_API_KEY is set, then the free Groq / Gemini models).
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+from typing import List
+
+from pydantic import BaseModel, Field, ValidationError
+
+HERE = Path(__file__).resolve().parent
+CHUNKS = HERE / "chunks"
+OUT = HERE / "summaries"
+SCHEMA_VERSION = 1
+
+# which part of the 10-K a chunk belongs to, from its section path
+PARTS = {
+    # "Business" only as the top heading (not "Business Combinations" in the notes)
+    "business": re.compile(r"\bitem\s*1\b(?!\s*[ab0-9])|^\s*(?:part\s+i\s*>\s*)?business\s*(?:>|$)", re.I),
+    "risks": re.compile(r"\bitem\s*1a\b|\brisk factors\b", re.I),
+    "legal": re.compile(r"\bitem\s*3\b(?![0-9])|\blegal proceedings\b", re.I),
+    "mdna": re.compile(r"\bitem\s*7\b(?!\s*a)|management'?s discussion", re.I),
+}
+# characters of text sent per part (about 4 characters per token); long parts are summarised in pieces
+BUDGET = {"business": 30_000, "risks": 40_000, "legal": 8_000, "mdna": 60_000}
+PIECE = 30_000
+USD_PER_M = {"input": 0.04, "output": 0.17}       # OpenRouter gpt-oss-120b list price (check before a big run)
+
+
+# ---------- schema ----------
+
+class Point(BaseModel):
+    text: str
+    c: List[int] = Field(default_factory=list)     # passage ids [C#] it came from -> pages
+
+
+class Segment(BaseModel):
+    name: str
+    note: str = ""
+    c: List[int] = Field(default_factory=list)
+
+
+class Summary(BaseModel):
+    business: List[Point] = Field(default_factory=list)          # what it does, products, customers, markets
+    segments: List[Segment] = Field(default_factory=list)
+    year_story: List[Point] = Field(default_factory=list)        # what happened this year and WHY
+    events: List[Point] = Field(default_factory=list)            # acquisitions, layoffs, restructuring, lawsuits
+    capital: List[Point] = Field(default_factory=list)           # buybacks, dividends, debt, investment
+    risks: List[Point] = Field(default_factory=list)             # the main risks, most important first
+    outlook: List[Point] = Field(default_factory=list)           # what management expects
+    competition: List[Point] = Field(default_factory=list)
+
+
+# ---------- reading chunks ----------
+
+def chunk_files():
+    return sorted(CHUNKS.rglob("*_chunks.json"))
+
+
+def filing_id(path):
+    return Path(path).name.replace("_chunks.json", "")
+
+
+def find_filing(company, year):
+    want = re.sub(r"[^a-z0-9]", "", company.lower())
+    for f in chunk_files():
+        name = filing_id(f)
+        if want in re.sub(r"[^a-z0-9]", "", name.lower()) and re.search(rf"_{year}_", name + "_"):
+            return f
+    return None
+
+
+def section_of(c):
+    s = c.get("section_path", "")
+    return " > ".join(s) if isinstance(s, list) else str(s or "")
+
+
+def part_of(c):
+    sec = section_of(c)
+    for part in ("risks", "legal", "mdna", "business"):           # 1A before 1 (Item 1A also says "Business")
+        if PARTS[part].search(sec):
+            return part
+    return None
+
+
+def passages(path):
+    """{part: [(id, pages, text)]} from one filing's chunks: text chunks only (tables are numbers), document order."""
+    chunks = json.load(open(path, encoding="utf-8"))
+    out, cid = {p: [] for p in PARTS}, 0
+    for c in chunks:
+        if c.get("chunk_type") != "text":
+            continue
+        part = part_of(c)
+        if not part:
+            continue
+        cid += 1
+        pages = [int(p) for p in (c.get("page_numbers") or []) if str(p).isdigit()]
+        out[part].append((cid, pages, " ".join(str(c.get("text", "")).split())))
+    meta = {"company": chunks[0].get("company") if chunks else "", "year": chunks[0].get("year") if chunks else ""}
+    return out, meta
+
+
+def pieces(items, budget, piece=PIECE):
+    """Passages of one part, up to `budget` characters, cut into pieces of about `piece` characters."""
+    sel, total = [], 0
+    for it in items:
+        if total + len(it[2]) > budget:
+            break
+        sel.append(it)
+        total += len(it[2])
+    out, cur, n = [], [], 0
+    for it in sel:
+        if cur and n + len(it[2]) > piece:
+            out.append(cur)
+            cur, n = [], 0
+        cur.append(it)
+        n += len(it[2])
+    if cur:
+        out.append(cur)
+    return out
+
+
+def render(items):
+    return "\n\n".join(f"[C{cid}] (page {', '.join(map(str, pages)) or '?'}) {text}" for cid, pages, text in items)
+
+
+# ---------- prompts ----------
+
+SYSTEM = """You are a careful financial analyst. You summarise one company's 10-K annual report from the passages
+given. Use ONLY these passages. Every point must cite the passage ids it came from, e.g. "c": [12, 14].
+Do not state financial totals (total revenue, net income, total cash); those come from another source. Mention a
+percentage or amount only when it explains a cause. Write short, plain English sentences. Reply with JSON only."""
+
+FIELDS = """  "business": what the company does, main products / services, customers, markets (3-6 points)
+  "segments": [{"name": ..., "note": what it does and how it did this year, "c": [...]}]
+  "year_story": what happened this year and WHY: drivers of sales, costs and profit (3-8 points)
+  "events": acquisitions, divestitures, layoffs, restructuring, big lawsuits, new products (0-6 points)
+  "capital": buybacks, dividends, debt raised or repaid, big investments (0-5 points)
+  "risks": the most important risks, most important first (3-8 points)
+  "outlook": what management expects or plans (0-5 points)
+  "competition": who it competes with and on what (0-3 points)
+Each point: {"text": "...", "c": [passage ids]}. Leave a list empty if the passages say nothing about it."""
+
+
+def piece_prompt(company, year, part, text):
+    return f"""Company: {company}, 10-K for fiscal year {year}. Part of the report: {part}.
+
+Passages:
+{text}
+
+Summarise these passages into JSON with any of these keys that the passages cover:
+{FIELDS}"""
+
+
+def merge_prompt(company, year, partial, prior_risks):
+    prior = ("\nLast year's risks were:\n" + "\n".join(f"- {r}" for r in prior_risks) +
+             "\nStart a risk's text with \"NEW: \" if it is not in last year's list.") if prior_risks else ""
+    return f"""Company: {company}, 10-K for fiscal year {year}.
+
+Below are partial summaries of different parts of this report (JSON). Merge them into ONE summary: remove
+repeats, keep the most important points, keep every point's passage ids.{prior}
+
+Partial summaries:
+{json.dumps(partial, ensure_ascii=False)}
+
+Reply with ONE JSON object with exactly these keys:
+{FIELDS}"""
+
+
+# ---------- model ----------
+
+def parse(text):
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        return None
+    try:
+        raw = json.loads(m.group(0))
+        return Summary(**{k: v for k, v in raw.items() if k in Summary.model_fields})
+    except (json.JSONDecodeError, ValidationError, TypeError):
+        return None
+
+
+def default_chain():
+    import answer as A
+    A.load_env()
+    clients = A.make_client()
+    if not os.environ.get("SUMMARY_MODELS"):
+        default = (["or:openai/gpt-oss-120b"] if clients.openrouter_key else []) + \
+                  (["groq:openai/gpt-oss-120b"] if clients.groq_key else []) + \
+                  (["gemini-2.5-flash", "gemini-2.5-flash-lite"] if clients.gemini is not None else [])
+        os.environ["SUMMARY_MODELS"] = ",".join(default)
+    chain = A.build_chain(clients, env_name="SUMMARY_MODELS")
+    chain.max_tokens, chain.timeout = 4000, 120
+    return clients, chain
+
+
+class Usage:
+    def __init__(self):
+        self.calls, self.chars_in, self.chars_out, self.models = 0, 0, 0, set()
+
+    def add(self, model, prompt, text):
+        self.calls += 1
+        self.chars_in += len(prompt) + len(SYSTEM)
+        self.chars_out += len(text or "")
+        self.models.add(model)
+
+    def dollars(self):
+        return (self.chars_in / 4 / 1e6) * USD_PER_M["input"] + (self.chars_out / 4 / 1e6) * USD_PER_M["output"]
+
+
+def ask(llm, prompt, usage, tries=2):
+    """llm(prompt, system) -> (model, text). A reply that is not valid JSON is retried once."""
+    for _ in range(tries):
+        model, text = llm(prompt, SYSTEM)
+        usage.add(model, prompt, text)
+        s = parse(text)
+        if s is not None:
+            return model, s
+    return None, None
+
+
+# ---------- one filing ----------
+
+def pages_of(points, page_map):
+    out = []
+    for p in points:
+        d = p.model_dump()
+        d["pages"] = sorted({pg for cid in d.pop("c", []) for pg in page_map.get(cid, [])})
+        out.append(d)
+    return out
+
+
+def prior_risks(company_dir, year):
+    prev = sorted(company_dir.glob(f"*_{int(year) - 1}_*.json")) if str(year).isdigit() else []
+    if not prev:
+        return []
+    try:
+        return [r["text"].replace("NEW: ", "") for r in json.load(open(prev[0], encoding="utf-8"))["risks"]][:10]
+    except (KeyError, json.JSONDecodeError, OSError):
+        return []
+
+
+def summarize_filing(path, llm, usage=None, out_dir=OUT):
+    usage = usage or Usage()
+    parts, meta = passages(path)
+    company, year = meta["company"] or filing_id(path), meta["year"]
+    page_map = {cid: pages for items in parts.values() for cid, pages, _ in items}
+    partial, models = [], set()
+    for part, items in parts.items():
+        for piece in pieces(items, BUDGET[part]):
+            model, s = ask(llm, piece_prompt(company, year, part, render(piece)), usage)
+            if s is None:
+                raise RuntimeError(f"no valid JSON for {part} of {filing_id(path)}")
+            models.add(model)
+            partial.append(s.model_dump(exclude_defaults=True))
+    if not partial:
+        raise RuntimeError(f"no Business / Risk / MD&A text found in {filing_id(path)}")
+    company_dir = out_dir / re.sub(r"[^\w .&-]", "_", str(company))
+    if len(partial) == 1:
+        final = Summary(**partial[0])
+    else:
+        model, final = ask(llm, merge_prompt(company, year, partial, prior_risks(company_dir, year)), usage)
+        if final is None:
+            raise RuntimeError(f"no valid JSON when merging {filing_id(path)}")
+        models.add(model)
+    result = {"schema": SCHEMA_VERSION, "company": company, "fiscal_year": year, "file": filing_id(path),
+              "models": sorted(models), "created": time.strftime("%Y-%m-%d %H:%M"),
+              "passages": {p: len(v) for p, v in parts.items()}}
+    for key in Summary.model_fields:
+        result[key] = pages_of(getattr(final, key), page_map)
+    company_dir.mkdir(parents=True, exist_ok=True)
+    out = company_dir / f"{filing_id(path)}.json"
+    out.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    return out, result
+
+
+def load_summary(company, year, out_dir=OUT):
+    want = re.sub(r"[^a-z0-9]", "", company.lower())
+    for f in sorted(out_dir.rglob("*.json")):
+        if want in re.sub(r"[^a-z0-9]", "", f.stem.lower()) and f"_{year}_" in f.stem + "_":
+            return json.load(open(f, encoding="utf-8"))
+    return None
+
+
+# ---------- commands ----------
+
+def print_summary(s):
+    print(f"\n{s['company']}  FY{s['fiscal_year']}   ({', '.join(s['models'])})")
+    for key in Summary.model_fields:
+        items = s.get(key) or []
+        if not items:
+            continue
+        print(f"\n  {key}")
+        for p in items:
+            label = f"{p['name']}: {p.get('note', '')}" if "name" in p else p["text"]
+            print(f"    - {label}  (p. {', '.join(map(str, p['pages'])) or '?'})")
+
+
+def make_llm(clients, chain):
+    def llm(prompt, system):
+        return chain.generate(clients, prompt, system=system, log=lambda *a: None)
+    return llm
+
+
+def cmd_plan(_):
+    files = chunk_files()
+    if not files:
+        raise SystemExit(f"No *_chunks.json under {CHUNKS}")
+    done = sum(1 for f in files if any(OUT.rglob(f"{filing_id(f)}.json")))
+    chars, calls = 0, 0
+    for f in files:
+        parts, _ = passages(f)
+        n = 0
+        for part, items in parts.items():
+            for piece in pieces(items, BUDGET[part]):
+                chars += sum(len(t) for _, _, t in piece) + 1500
+                n += 1
+        calls += n + (1 if n > 1 else 0)
+        chars += 12_000 if n > 1 else 0                        # merge prompt
+    tok_in, tok_out = chars / 4, calls * 900
+    usd = tok_in / 1e6 * USD_PER_M["input"] + tok_out / 1e6 * USD_PER_M["output"]
+    print(f"{len(files)} filings ({done} already summarised), about {calls:,} model calls")
+    print(f"about {tok_in / 1e6:.1f}M input + {tok_out / 1e6:.1f}M output tokens -> about ${usd:.2f} "
+          f"at ${USD_PER_M['input']}/${USD_PER_M['output']} per million (OpenRouter gpt-oss-120b)")
+
+
+def cmd_one(a):
+    path = find_filing(a.company, a.year)
+    if not path:
+        raise SystemExit(f"No chunks file for {a.company} {a.year}")
+    clients, chain = default_chain()
+    usage = Usage()
+    t0 = time.time()
+    out, result = summarize_filing(path, make_llm(clients, chain), usage)
+    print_summary(result)
+    print(f"\n-> {out}\n{usage.calls} calls, {time.time() - t0:.0f} s, about ${usage.dollars():.3f} "
+          f"if paid ({', '.join(sorted(usage.models))})")
+
+
+def cmd_run(a):
+    files = chunk_files()
+    if a.company:
+        want = re.sub(r"[^a-z0-9]", "", a.company.lower())
+        files = [f for f in files if want in re.sub(r"[^a-z0-9]", "", filing_id(f).lower())]
+    files.sort(key=lambda f: (re.sub(r"_\d{4}_.*", "", filing_id(f)), filing_id(f)))   # company, then year
+    todo = [f for f in files if not any(OUT.rglob(f"{filing_id(f)}.json"))]
+    if a.limit:
+        todo = todo[:a.limit]
+    print(f"{len(todo)} filings to summarise")
+    clients, chain = default_chain()
+    llm, usage, failed = make_llm(clients, chain), Usage(), []
+    import answer as A
+    for i, f in enumerate(todo, 1):
+        t0 = time.time()
+        try:
+            summarize_filing(f, llm, usage)
+            print(f"[{i}/{len(todo)}] {filing_id(f):<45} {time.time() - t0:5.0f} s   total about ${usage.dollars():.2f}")
+        except A.DailyQuota:
+            print("All models are at their limit (or out of credits) -- stopping; run again later to continue.")
+            break
+        except Exception as e:                                    # noqa: BLE001  one bad filing must not stop the run
+            failed.append(filing_id(f))
+            print(f"[{i}/{len(todo)}] {filing_id(f):<45} FAILED: {str(e)[:120]}")
+    print(f"\n{usage.calls} calls, about ${usage.dollars():.2f} if paid; failed: {', '.join(failed) or 'none'}")
+
+
+def cmd_show(a):
+    s = load_summary(a.company, a.year)
+    if not s:
+        raise SystemExit(f"No summary for {a.company} {a.year}")
+    print_summary(s)
+
+
+def main():
+    try:
+        sys.stdout.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+    ap = argparse.ArgumentParser(description="One structured summary per 10-K")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("plan")
+    for name in ("one", "show"):
+        p = sub.add_parser(name)
+        p.add_argument("company")
+        p.add_argument("year", type=int)
+    p = sub.add_parser("run")
+    p.add_argument("--limit", type=int)
+    p.add_argument("--company")
+    a = ap.parse_args()
+    {"plan": cmd_plan, "one": cmd_one, "run": cmd_run, "show": cmd_show}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
