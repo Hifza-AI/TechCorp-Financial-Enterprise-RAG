@@ -11,12 +11,15 @@ def test_every_ticker_has_a_sector():
         assert any(S.sector_for_ticker(t) for t in tickers), f"{name} ({tickers}) has no sector"
 
 
-def test_fifty_companies_in_ten_sectors():
+def test_every_sector_has_at_least_ten_companies():
     seen = {}
     for name, tickers in X.TICKERS.items():
         seen[tickers[0]] = S.sector_for_ticker(tickers[0])     # aliases (google/alphabet) share a ticker
-    assert len(seen) == 50
-    assert len(set(seen.values())) == 10
+    assert len(seen) == 110
+    per = {}
+    for sector in seen.values():
+        per[sector] = per.get(sector, 0) + 1
+    assert len(per) == 10 and min(per.values()) >= 10
 
 
 def test_every_sector_has_aliases():
@@ -29,12 +32,16 @@ def test_find_sectors_from_questions():
     assert S.find_sectors("compare airlines and railroads") == ["Transportation"]
     assert S.find_sectors("Retail vs restaurants margins") == ["Retail & E-commerce", "Restaurants"]
     assert S.find_sectors("How is the IT sector doing") == ["Technology"]
+    assert S.find_sectors("top companies in the power sector") == ["Energy"]
+    assert S.find_sectors("best beverage companies") == ["Consumer Goods"]
 
 
 def test_find_sectors_ignores_lookalike_words():
     assert S.find_sectors("did it grow in 2024?") == []
     assert S.find_sectors("What was Apple's revenue?") == []
     assert S.find_sectors("Kitchen items") == []                # 'it' inside a word is not 'IT'
+    assert S.find_sectors("Does Apple have pricing power?") == []
+    assert S.find_sectors("Boeing delivery delays and Apple news") == []
 
 
 def test_load_and_companies_in(tmp_path, monkeypatch):

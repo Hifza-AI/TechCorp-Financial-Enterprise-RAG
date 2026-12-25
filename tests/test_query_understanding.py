@@ -126,9 +126,9 @@ def test_any_five_in_technology(aliases):
 
 
 def test_sector_we_do_not_cover_is_named(aliases):
-    p = plan("Tell me about any five companies whose revenue increases recent year in power sector", aliases)
-    assert p.intent == "sector_rank" and p.unknown_sectors == ["power"]
-    assert any("No 'power' sector" in n for n in p.notes)
+    p = plan("Tell me about any five companies whose revenue increases recent year in crypto sector", aliases)
+    assert p.intent == "sector_rank" and p.unknown_sectors == ["crypto"]
+    assert any("No 'crypto' sector" in n for n in p.notes)
 
 
 def test_dividends_of_computers(aliases):
@@ -159,6 +159,6 @@ def test_ai_only_in_capitals(aliases):
 
 def test_llm_closest_sector_is_marked(aliases):
     reply = {"intent": "sector_rank", "sectors": ["Energy"], "metrics": ["revenue"], "rewritten": "Energy"}
-    p = Q.understand("any five companies in power sector", llm=fake_llm(reply), aliases=aliases)
-    assert p.sectors == ["Energy"] and p.unknown_sectors == ["power"] and p.source == "llm+rules"
+    p = Q.understand("any five companies in crypto sector", llm=fake_llm(reply), aliases=aliases)
+    assert p.sectors == ["Energy"] and p.unknown_sectors == ["crypto"] and p.source == "llm+rules"
     assert any(n.startswith("Closest sector we have: Energy") for n in p.notes)

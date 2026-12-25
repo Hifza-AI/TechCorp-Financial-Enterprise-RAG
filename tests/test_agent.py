@@ -91,9 +91,9 @@ def test_small_sector_is_honest(agent):
 
 
 def test_unknown_sector_ranks_all(agent):
-    plan, res = run(agent, "top 5 companies in power sector")
+    plan, res = run(agent, "top 5 companies in crypto sector")
     assert res.tool == "sector_rank" and len(res.companies) == 5
-    assert any("No 'power' sector" in n for n in res.notes)
+    assert any("No 'crypto' sector" in n for n in res.notes)
 
 
 def test_company_analysis(agent):
