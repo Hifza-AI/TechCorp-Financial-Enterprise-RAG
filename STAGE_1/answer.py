@@ -49,6 +49,10 @@ FALLBACK_MODELS = ["gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flas
 # .env:  GROQ_API_KEY=...   and optionally  GROQ_MODELS=openai/gpt-oss-120b,llama-3.3-70b-versatile
 GROQ_URL = "https://api.groq.com/openai/v1"
 GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+# OpenRouter (third provider: paid per token, same OpenAI-style API). Marked with "or:" in the chain; it is used
+# only where a chain names it (LLM_MODELS / SUMMARY_MODELS / QUERY_MODELS), never added on its own.
+# .env:  OPENROUTER_API_KEY=...
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
 # Poori tarteeb khud tay karni ho:  LLM_MODELS=groq:openai/gpt-oss-120b,gemini-2.5-flash,...
 NOT_STATED = "Not stated in the provided filings."
 TRUNCATED = "[answer was too long and was cut here]"
@@ -147,8 +151,8 @@ def load_env():
 class Clients:
     """Each provider's client / key. A provider without a key is None (its models are left out of the chain)."""
 
-    def __init__(self, gemini=None, groq_key=None):
-        self.gemini, self.groq_key = gemini, groq_key
+    def __init__(self, gemini=None, groq_key=None, openrouter_key=None):
+        self.gemini, self.groq_key, self.openrouter_key = gemini, groq_key, openrouter_key
 
 
 def _gemini_client(key):
@@ -173,10 +177,11 @@ def _gemini_client(key):
 def make_client():
     gkey = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     qkey = os.environ.get("GROQ_API_KEY")
-    if not gkey and not qkey:
-        raise SystemExit("No API key found. Add  GEMINI_API_KEY=...  and/or  "
-                         "GROQ_API_KEY=...  to the .env file in the repo root (and keep .env in .gitignore).")
-    return Clients(gemini=_gemini_client(gkey) if gkey else None, groq_key=qkey or None)
+    okey = os.environ.get("OPENROUTER_API_KEY")
+    if not gkey and not qkey and not okey:
+        raise SystemExit("No API key found. Add  GEMINI_API_KEY=...,  GROQ_API_KEY=...  and/or  OPENROUTER_API_KEY=...  "
+                         "to the .env file in the repo root (and keep .env in .gitignore).")
+    return Clients(gemini=_gemini_client(gkey) if gkey else None, groq_key=qkey or None, openrouter_key=okey or None)
 
 
 def _env_list(name):
@@ -197,7 +202,8 @@ def build_chain(clients, first=None, env_name="LLM_MODELS"):
     elif first:
         models = [first] + models
     models = [m for m in models if (m.startswith("groq:") and clients.groq_key)
-              or (not m.startswith("groq:") and clients.gemini is not None)]
+              or (m.startswith("or:") and getattr(clients, "openrouter_key", None))
+              or (not m.startswith(("groq:", "or:")) and clients.gemini is not None)]
     if not models:
         raise SystemExit("No model in the chain (check the keys).")
     return ModelChain(models)
@@ -421,17 +427,24 @@ def _shrink_on_too_large(model, prompt, msg):
     return True
 
 
-def _groq_request(key, model, prompt, system, stream):
+def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None):
+    """One chat request to an OpenAI-style API: Groq (default) or OpenRouter (base=OPENROUTER_URL)."""
     import urllib.request
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
-    body = {"model": model, "messages": msgs, "temperature": 0.1, "stream": stream,
-            "max_completion_tokens": _GROQ_MAX.get((model, hash(prompt)), 2048)}
-    if model.startswith("openai/gpt-oss"):
-        body["reasoning_effort"] = "low"     # answering from sources needs no long reasoning
-    elif "qwen" in model:
-        body["reasoning_format"] = "hidden"  # keep <think> reasoning out of the answer
+    budget = max_tokens or _GROQ_MAX.get((model, hash(prompt)), 2048)
+    body = {"model": model, "messages": msgs, "temperature": 0.1, "stream": stream}
+    if base == OPENROUTER_URL:
+        body["max_tokens"] = budget
+        if model.startswith("openai/gpt-oss"):
+            body["reasoning"] = {"effort": "low", "exclude": True}
+    else:
+        body["max_completion_tokens"] = budget
+        if model.startswith("openai/gpt-oss"):
+            body["reasoning_effort"] = "low"     # answering from sources needs no long reasoning
+        elif "qwen" in model:
+            body["reasoning_format"] = "hidden"  # keep <think> reasoning out of the answer
     return urllib.request.Request(
-        GROQ_URL + "/chat/completions", data=json.dumps(body).encode("utf-8"), method="POST",
+        base + "/chat/completions", data=json.dumps(body).encode("utf-8"), method="POST",
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
                  "User-Agent": "techcorp-rag/1.0"})
 
@@ -445,54 +458,57 @@ def _groq_msg(body):
     return " ".join(str(msg).split())[:220]
 
 
-def _groq_open(key, model, prompt, system, stream):
+def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None, timeout=None):
     """Send the request; on an error raise our type (DailyQuota / Busy / LookupError / NetworkDown)."""
     import http.client
     import socket
     import urllib.error
     import urllib.request
+    tag = "or:" if base == OPENROUTER_URL else "groq:"
     try:
-        return urllib.request.urlopen(_groq_request(key, model, prompt, system, stream),
-                                      timeout=REQUEST_TIMEOUT_MS / 1000)
+        return urllib.request.urlopen(_groq_request(key, model, prompt, system, stream, base, max_tokens),
+                                      timeout=timeout or REQUEST_TIMEOUT_MS / 1000)
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
         code, low = e.code, body.lower()
+        if code == 402:                                       # OpenRouter: no credits left -> next model
+            raise DailyQuota(tag + model)
         if code == 429:
             if "per day" in low or "(tpd)" in low or "(rpd)" in low:
-                raise DailyQuota("groq:" + model)
+                raise DailyQuota(tag + model)
             ra = e.headers.get("retry-after")
-            raise Busy("groq:" + model, int(float(ra)) + 1 if ra and ra.replace(".", "").isdigit() else 10,
+            raise Busy(tag + model, int(float(ra)) + 1 if ra and ra.replace(".", "").isdigit() else 10,
                        _groq_msg(body))
         if code == 413 or "request too large" in low:        # prompt + answer budget exceed the minute limit
             if _shrink_on_too_large(model, prompt, _groq_msg(body)):
-                return _groq_open(key, model, prompt, system, stream)   # retry at once with a smaller budget
-            raise Busy("groq:" + model, 60, _groq_msg(body))
+                return _groq_open(key, model, prompt, system, stream, base, max_tokens, timeout)   # retry at once with a smaller budget
+            raise Busy(tag + model, 60, _groq_msg(body))
         if code == 404 or "model_not_found" in low or "decommissioned" in low or "does not exist" in low:
-            raise LookupError("groq:" + model)
+            raise LookupError(tag + model)
         if code == 401:
-            raise SystemExit("GROQ_API_KEY is wrong (401). Check .env.")
+            raise SystemExit(("OPENROUTER_API_KEY" if tag == "or:" else "GROQ_API_KEY") + " is wrong (401). Check .env.")
         if code >= 500:
-            raise Busy("groq:" + model, 10)
-        raise RuntimeError(f"Groq {code}: {body[:200]}")
+            raise Busy(tag + model, 10)
+        raise RuntimeError(f"{tag[:-1]} {code}: {body[:200]}")
     except (socket.timeout, TimeoutError):
-        raise Busy("groq:" + model, 10)
+        raise Busy(tag + model, 10)
     except urllib.error.URLError as e:
         reason = str(e.reason)
         if "timed out" in reason:
-            raise Busy("groq:" + model, 10)
+            raise Busy(tag + model, 10)
         raise NetworkDown(reason[:120])
     except (http.client.HTTPException, ConnectionError):  # the server dropped the connection mid-way: a transient fault
-        raise Busy("groq:" + model, 5)
+        raise Busy(tag + model, 5)
 
 
-def call_groq(key, model, prompt, system=SYSTEM_PROMPT):
+def call_groq(key, model, prompt, system=SYSTEM_PROMPT, base=GROQ_URL, max_tokens=None, timeout=None):
     import http.client
     try:
-        with _groq_open(key, model, prompt, system, stream=False) as r:
+        with _groq_open(key, model, prompt, system, False, base, max_tokens, timeout) as r:
             data = json.loads(r.read().decode("utf-8"))
     except (http.client.HTTPException, ConnectionError, json.JSONDecodeError, TimeoutError):
         # TimeoutError: the connection opened but the reply stopped mid-way (slow network); retry like a busy model
-        raise Busy("groq:" + model, 5)
+        raise Busy(("or:" if base == OPENROUTER_URL else "groq:") + model, 5)
     ch = (data.get("choices") or [{}])[0]
     text = re.sub(r"<think>.*?</think>", "", (ch.get("message") or {}).get("content") or "", flags=re.S).strip()
     if ch.get("finish_reason") == "length":
@@ -537,6 +553,8 @@ class ModelChain:
     def __init__(self, models):
         self.models = [m for i, m in enumerate(models) if m and m not in models[:i]]
         self.dead = set()
+        self.max_tokens = None      # answer budget for Groq / OpenRouter (None = default); summaries need more
+        self.timeout = None         # seconds per request (None = REQUEST_TIMEOUT_MS); long summary prompts need more
 
     def current(self):
         for m in self.models:
@@ -549,7 +567,13 @@ class ModelChain:
         limit for good. If all are busy, wait the shortest time and try the whole line once more.
         Returns (model, text), or with stream=True (model, generator)."""
         def fn(m):
+            if m.startswith("or:"):                        # OpenRouter: no streaming here, the whole text at once
+                text = call_groq(client.openrouter_key, m[3:], prompt, system, OPENROUTER_URL, self.max_tokens,
+                                 self.timeout)
+                return iter([text]) if stream else text
             if m.startswith("groq:"):
+                if not stream and (self.max_tokens or self.timeout):
+                    return call_groq(client.groq_key, m[5:], prompt, system, GROQ_URL, self.max_tokens, self.timeout)
                 return (stream_groq if stream else call_groq)(client.groq_key, m[5:], prompt, system)
             return (stream_gemini if stream else call_gemini)(client.gemini, m, prompt, system)
         for rnd in range(rounds):
