@@ -85,6 +85,7 @@ DETAILS = re.compile(r"\b(?:details?|tell me about|batao|bataen|bataiye|profile|
 SECTOR_WORD = re.compile(r"\b([a-z][a-z&-]+) (?:sector|industry|companies)\b", re.I)
 LOSS = re.compile(r"\b(?:nuq?s(?:a|aa)n|nuksaan|nuksan|loss\w*|ghata|ghaata|khasara|losing money)\b", re.I)
 LAST_N = re.compile(r"\b(?:last|past|pichh?le|pichhle|previous) (\d+) (?:fiscal )?(?:years|saal)\b", re.I)
+RECENT = re.compile(r"\b(?:recent|latest|last|most recent|pichh?le|pichhle|is) (?:fiscal )?(?:year|saal)\b", re.I)
 YEAR = re.compile(r"\b(?:fy ?)?((?:19|20)\d{2})\b", re.I)
 
 
@@ -157,7 +158,7 @@ def rules_plan(question, aliases=None):
     mets = find_metrics(question)
     years = sorted({int(y) for y in YEAR.findall(question)})
     m = LAST_N.search(question)
-    period = int(m.group(1)) if m else None
+    period = int(m.group(1)) if m else (1 if RECENT.search(question) else None)
 
     known_words = {w for words in S.ALIASES.values() for w in words}
     unknown = [w.lower() for w in SECTOR_WORD.findall(question)
