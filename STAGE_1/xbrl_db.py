@@ -44,7 +44,30 @@ TICKERS = {
     "roper": ["ROP"], "salesforce": ["CRM"], "servicenow": ["NOW"], "southwest": ["LUV"], "starbucks": ["SBUX"],
     "union pacific": ["UNP"], "walmart": ["WMT"], "watts": ["WTS"], "woodward": ["WWD"], "workday": ["WDAY"],
     "xylem": ["XYL"],
+    # added to bring every sector to 10 companies (add_companies.py)
+    "target": ["TGT"], "lowes": ["LOW"], "tjx": ["TJX"], "best buy": ["BBY"], "dollar general": ["DG"],
+    "general dynamics": ["GD"], "rtx": ["RTX"], "raytheon": ["RTX"], "l3harris": ["LHX"], "textron": ["TXT"],
+    "huntington ingalls": ["HII"], "transdigm": ["TDG"],
+    "procter": ["PG"], "coca cola": ["KO"], "pepsico": ["PEP"], "pepsi": ["PEP"], "clorox": ["CLX"],
+    "church & dwight": ["CHD"], "estee lauder": ["EL"], "hershey": ["HSY"],
+    "visa": ["V"], "mastercard": ["MA"], "american express": ["AXP"], "amex": ["AXP"], "fiserv": ["FISV", "FI"],
+    "fidelity national": ["FIS"], "global payments": ["GPN"], "jack henry": ["JKHY"], "western union": ["WU"],
+    "mcdonalds": ["MCD"], "yum": ["YUM"], "darden": ["DRI"], "dominos": ["DPZ"], "wendys": ["WEN"],
+    "texas roadhouse": ["TXRH"], "papa johns": ["PZZA"], "cracker barrel": ["CBRL"],
+    "delta": ["DAL"], "united airlines": ["UAL"], "fedex": ["FDX"], "united parcel": ["UPS"], "csx": ["CSX"],
+    "norfolk southern": ["NSC"], "jb hunt": ["JBHT"], "old dominion": ["ODFL"],
+    "exxon": ["XOM"], "conocophillips": ["COP"], "eog": ["EOG"], "schlumberger": ["SLB"], "slb": ["SLB"],
+    "occidental": ["OXY"], "marathon petroleum": ["MPC"], "valero": ["VLO"], "nextera": ["NEE"],
+    "duke energy": ["DUK"],
+    "walt disney": ["DIS"], "disney": ["DIS"], "comcast": ["CMCSA"], "warner bros": ["WBD"],
+    "charter communications": ["CHTR"], "electronic arts": ["EA"], "take two": ["TTWO"], "live nation": ["LYV"],
+    "omnicom": ["OMC"], "new york times": ["NYT"],
 }
+
+# Tickers whose companyfacts must come from a fixed CIK: no longer in the SEC ticker list (taken private / bought),
+# or a new parent company whose CIK holds only recent years (ExxonMobil: the old CIK has the history).
+CIK_OVERRIDE = {"EA": (712515, "ELECTRONIC ARTS INC."), "WBD": (1437107, "Warner Bros. Discovery, Inc."),
+                "XOM": (34088, "EXXON MOBIL CORP")}
 
 SCHEMA = """
 DROP TABLE IF EXISTS xbrl_facts;
@@ -125,6 +148,8 @@ def resolve(db, ua, xdir):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     sec = {v["ticker"].upper(): (int(v["cik_str"]), v["title"]) for v in json.loads(path.read_text()).values()}
+    for t, (cik, title) in CIK_OVERRIDE.items():
+        sec[t] = (cik, title)
     out, missing = {}, []
     for name in our_companies(db):
         hit = next(((t, *sec[t]) for t in (ticker_for(name) or []) if t in sec), None)

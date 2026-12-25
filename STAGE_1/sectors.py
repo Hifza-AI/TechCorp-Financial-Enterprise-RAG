@@ -62,21 +62,32 @@ SECTORS = {
     "DCI": "Industrials", "FELE": "Industrials", "GGG": "Industrials", "KMT": "Industrials",
     "NDSN": "Industrials", "PNR": "Industrials", "WTS": "Industrials", "XYL": "Industrials",
 }
+# the 60 companies added to bring every sector to 10 (add_companies.py keeps the list)
+try:
+    from add_companies import NEW_COMPANIES as _NEW
+    SECTORS.update({t: s for _, t, s in _NEW})
+    SECTORS.setdefault("FISV", "Payments & Fintech")
+except ImportError:                                   # pragma: no cover
+    pass
 
 # Words a user may type -> broad sector. Lower-case; matched as whole words. Roman Urdu comes in the query step.
 ALIASES = {
     "Technology": ["tech", "technology", "software", "it", "semiconductor", "semiconductors", "chip", "chips",
                    "hardware", "internet", "cloud", "computer", "computers", "laptop", "laptops", "pc", "pcs",
                    "cybersecurity", "ai"],
-    "Payments & Fintech": ["payments", "payment", "fintech", "financial technology"],
-    "Media & Entertainment": ["media", "entertainment", "streaming"],
+    "Payments & Fintech": ["payments", "payment", "fintech", "financial technology", "credit card", "credit cards",
+                           "cards"],
+    "Media & Entertainment": ["media", "entertainment", "streaming", "gaming", "video games", "cable",
+                              "ad agencies", "publishing"],
     "Retail & E-commerce": ["retail", "retailer", "retailers", "e-commerce", "ecommerce", "shopping", "stores"],
-    "Consumer Goods": ["consumer goods", "consumer products", "household", "apparel"],
+    "Consumer Goods": ["consumer goods", "consumer products", "household", "apparel", "beverage", "beverages",
+                       "drinks", "soft drinks", "snacks", "cosmetics"],
     "Restaurants": ["restaurant", "restaurants", "food service", "coffee"],
     "Aerospace & Defense": ["aerospace", "defense", "defence", "aviation", "aircraft"],
     "Transportation": ["transport", "transportation", "railroad", "railway", "rail", "airline", "airlines",
-                       "logistics"],
-    "Energy": ["energy", "oil", "gas", "oil and gas"],
+                       "logistics", "shipping", "parcel", "trucking", "freight"],
+    "Energy": ["energy", "oil", "gas", "oil and gas", "power sector", "power companies", "electric power",
+               "power generation", "electricity", "utility", "utilities", "refining"],
     "Industrials": ["industrial", "industrials", "manufacturing", "machinery", "equipment", "electrical",
                     "electrical equipment", "pumps", "water technology"],
 }
