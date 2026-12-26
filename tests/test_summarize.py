@@ -100,3 +100,22 @@ def test_load_summary(filing, tmp_path):
     SM.summarize_filing(filing, fake_llm([GOOD]), out_dir=tmp_path / "summaries")
     assert SM.load_summary("Woodward", 2025, out_dir=tmp_path / "summaries")["company"] == "Woodward Inc"
     assert SM.load_summary("Woodward", 2019, out_dir=tmp_path / "summaries") is None
+
+
+def test_curly_apostrophe_mdna():
+    assert SM.part_of(chunk("Management\u2019s Discussion and Analysis", "x", [1])) == "mdna"
+
+
+def test_badly_labelled_filing_gets_parts_from_lower_headings(tmp_path):
+    # McDonald's-style: the heading detector put the whole report under RISK FACTORS
+    chunks = ([chunk("RISK FACTORS > Competition", "x", [3])] * 3 +
+              [chunk("RISK FACTORS > Human capital management", "x", [4])] * 3 +
+              [chunk("RISK FACTORS > STRATEGY AND BRAND", "x", [10])] * 6 +
+              [chunk("RISK FACTORS > Results of operations", "x", [20])] * 4 +
+              [chunk("RISK FACTORS > Liquidity and capital resources", "x", [22])] * 3 +
+              [chunk("RISK FACTORS > Notes to Consolidated Financial Statements", "x", [40])] * 9)
+    p = tmp_path / "McDonalds_2020_10K_chunks.json"
+    p.write_text(json.dumps(chunks), encoding="utf-8")
+    parts, _ = SM.passages(p)
+    assert len(parts["business"]) == 6 and len(parts["mdna"]) == 7
+    assert all(pg != [40] for _, pg, _ in parts["business"] + parts["mdna"])     # notes never become MD&A

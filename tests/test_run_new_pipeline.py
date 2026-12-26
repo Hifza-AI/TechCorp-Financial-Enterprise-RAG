@@ -53,3 +53,38 @@ def test_missing_pdfs_stop_early(tmp_path, monkeypatch):
     monkeypatch.setattr(RP, "HERE", tmp_path)
     with pytest.raises(SystemExit):
         RP.parse(["Nobody"])
+
+
+def test_heading_that_only_points_elsewhere_is_not_found(tmp_path):
+    chunks = ([chunk("Item 1. Business")] * 80 + [chunk("Item 1A. Risk Factors")] * 80 +
+              [chunk("Item 7. Management's Discussion")] * 2 + [chunk("Item 8. Financial Statements")] * 2 +
+              [chunk("Exhibits", "table")] * 25)
+    write(tmp_path / "R_2017_10K_chunks.json", chunks)
+    r = RP.check_file(tmp_path / "R_2017_10K_chunks.json")
+    assert "no mdna" in r["problems"] and "no statements" in r["problems"]
+
+
+def test_curly_apostrophe_in_mdna_heading(tmp_path):
+    chunks = ([chunk("Item 1. Business")] * 40 + [chunk("Item 1A. Risk Factors")] * 40 +
+              [chunk("Management\u2019s Discussion and Analysis of Financial Condition")] * 40 +
+              [chunk("Item 8. Financial Statements", "table")] * 40)
+    write(tmp_path / "U_2017_10K_chunks.json", chunks)
+    assert RP.check_file(tmp_path / "U_2017_10K_chunks.json")["found"]["mdna"]
+
+
+def test_statement_tables_known_by_their_title(tmp_path):
+    t = {"section_path": "Notes > Segment information", "chunk_type": "table", "page_numbers": [50],
+         "text": "Table: Consolidated Statements of Income (in thousands) | 2025 | 2024"}
+    chunks = ([chunk("Item 1. Business")] * 50 + [chunk("Item 1A. Risk Factors")] * 50 +
+              [chunk("Item 7. Management's Discussion")] * 50 + [t] * 25)
+    write(tmp_path / "TJX_2025_10K_chunks.json", chunks)
+    assert RP.check_file(tmp_path / "TJX_2025_10K_chunks.json")["found"]["statements"]
+
+
+def test_mdna_inside_an_exhibit(tmp_path):
+    chunks = ([chunk("Item 1. Business")] * 50 + [chunk("Item 1A. Risk Factors")] * 50 +
+              [chunk("PART IV > Item 15. Exhibits > Results of Operations")] * 30 +
+              [chunk("PART IV > Item 15. Exhibits > Liquidity and Financial Condition")] * 10 +
+              [chunk("Item 8. Financial Statements", "table")] * 30)
+    write(tmp_path / "RTX_2017_10K_chunks.json", chunks)
+    assert RP.check_file(tmp_path / "RTX_2017_10K_chunks.json")["found"]["mdna"]

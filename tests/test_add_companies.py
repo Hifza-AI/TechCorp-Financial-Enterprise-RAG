@@ -43,3 +43,18 @@ def test_early_january_year_end_belongs_to_the_year_before():
     assert AC.fiscal_label("2026-01-30") == 2026        # Dell / Walmart: late January keeps its year
     rows = [("2017-01-01", "a16", "d16", 1), ("2017-12-31", "a17", "d17", 1), ("2018-12-30", "a18", "d18", 1)]
     assert sorted(AC.pick_years(rows)) == [2016, 2017, 2018]
+
+
+def test_exhibit_13_is_found():
+    idx = {"directory": {"item": [{"name": "utx-12312018x10k.htm"}, {"name": "utx-12312018xex13.htm"},
+                                  {"name": "utx-12312018xex21.htm"}, {"name": "R1.htm"}]}}
+    assert AC.exhibit13(idx) == "utx-12312018xex13.htm"
+    assert AC.exhibit13({"directory": {"item": [{"name": "a-10k.htm"}, {"name": "a-ex131.htm"}]}}) is None
+    assert AC.exhibit13({}) is None
+    assert AC.exhibit13({"directory": {"item": [{"name": "a2019-12x3110xkexh13.htm"}]}}) == "a2019-12x3110xkexh13.htm"
+
+
+def test_exhibit_99_only_for_listed_companies():
+    idx = {"directory": {"item": [{"name": "clx-10k.htm"}, {"name": "clx-ex99.htm"}]}}
+    assert AC.exhibit13(idx, "Clorox") == "clx-ex99.htm"
+    assert AC.exhibit13(idx, "Target") is None
