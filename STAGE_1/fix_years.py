@@ -33,6 +33,9 @@ def main():
     ap.add_argument("--apply", action="store_true", help="really change (otherwise only shows)")
     ap.add_argument("--backup", default="STAGE_1/chunks_backup_yearfix")
     ap.add_argument("--log", default="STAGE_1/eval/year_fixes.json")
+    ap.add_argument("--force", nargs="*", default=[], metavar="COMPANY=SHIFT",
+                    help='shift ALL files of a company, e.g. "Lowes=-1": for a company that names its fiscal year by '
+                         'the year it starts (Lowe\'s fiscal 2025 ends Jan 2026) when the data signals are mixed')
     a = ap.parse_args()
 
     root = Path(a.chunks)
@@ -51,13 +54,23 @@ def main():
         info[comp].append(dict(file=f, label=label, data=dy, why=why,
                                off=(dy - label) if dy is not None else None))
 
+    force = {}
+    for item in a.force:
+        name, _, shift = item.rpartition("=")
+        force[name.strip()] = int(shift)
     plan, problems = [], []
     for comp, L in sorted(info.items()):
         offs = Counter(x["off"] for x in L if x["off"] not in (0, None))
+        if comp in force:
+            new = {x["file"]: x["label"] + force[comp] for x in L}
+            rule = f"forced: all files {force[comp]:+d}"
+            offs = offs or Counter({force[comp]: len(L)})
         if not offs:
             continue
         common, k = offs.most_common(1)[0]
-        if k >= 0.7 * len(L):
+        if comp in force:
+            pass
+        elif k >= 0.7 * len(L):
             new = {x["file"]: x["label"] + common for x in L}
             rule = f"company rule: all files {common:+d}"
         else:
@@ -110,7 +123,13 @@ def main():
         tmp.replace(f)
     log = Path(a.log)
     log.parent.mkdir(parents=True, exist_ok=True)
-    log.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+    earlier = []
+    if log.exists():                                   # keep the record of earlier fixes (Home Depot ...)
+        try:
+            earlier = json.loads(log.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            earlier = []
+    log.write_text(json.dumps(earlier + plan, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nHo gaya. Backup: {bk.resolve()}\nLog: {log.resolve()}")
     print("Now run:  python STAGE_1/build_embeddings.py   (only these files are rebuilt)")
 
