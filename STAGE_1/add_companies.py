@@ -32,6 +32,10 @@ CACHE = HERE / "xbrl" / "submissions"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 OLDER_URL = "https://data.sec.gov/submissions/{name}"
 DOC_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{accn}/{doc}"
+INDEX_URL = "https://www.sec.gov/Archives/edgar/data/{cik}/{accn}/index.json"
+# Some older 10-Ks keep MD&A and the financial statements in Exhibit 13 (the annual report to shareholders) and only
+# point to it from the main document (United Technologies / RTX before 2020). Exhibit 13 is added to the same PDF.
+EX13 = re.compile(r"ex(?:h|hibit)?[-_ ]?13(?![0-9])", re.I)
 YEARS = 10
 LAST_YEAR = 2026
 
@@ -121,6 +125,22 @@ def doc_url(cik, accn, doc):
     return DOC_URL.format(cik=int(cik), accn=accn.replace("-", ""), doc=doc)
 
 
+# Clorox keeps MD&A and the financial statements in Exhibit 99 of its 10-K (only for the companies listed here,
+# since Exhibit 99 is something else in most filings).
+EX99 = re.compile(r"ex(?:h|hibit)?[-_ ]?99", re.I)
+EX99_COMPANIES = {"Clorox"}
+
+
+def exhibit13(index_json, company=None):
+    """The annual-report exhibit (Exhibit 13; Exhibit 99 for EX99_COMPANIES) in a filing's index.json, or None."""
+    items = (index_json or {}).get("directory", {}).get("item", [])
+    names = [i.get("name", "") for i in items if str(i.get("name", "")).lower().endswith((".htm", ".html"))]
+    hits = [n for n in names if EX13.search(n)]
+    if not hits and company in EX99_COMPANIES:
+        hits = [n for n in names if EX99.search(n)]
+    return hits[0] if hits else None
+
+
 def safe(name):
     return re.sub(r"[^\w .&-]", "_", name).strip()
 
@@ -197,6 +217,15 @@ async def render_all(jobs, ua):
                     print(f"[{i}/{len(jobs)}] {company} {year}: SEC status {r.status}")
                     continue
                 html = await r.text()
+                base = url.rsplit("/", 1)[0]
+                ix = await req.get(base + "/index.json", timeout=60_000)
+                extra = exhibit13(json.loads(await ix.text()), company) if ix.status == 200 else None
+                if extra:
+                    await asyncio.sleep(0.3)
+                    ex = await req.get(f"{base}/{extra}", timeout=120_000)
+                    if ex.status == 200:
+                        html += '<div style="page-break-before: always"></div>' + await ex.text()
+                        print(f"    + Exhibit 13 ({extra})")
                 await page.set_content(html, wait_until="domcontentloaded", timeout=180_000)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 await page.pdf(path=str(out), format="A4", print_background=True,
@@ -231,8 +260,12 @@ def cmd_download(a):
     rows = plan(ua, a.company)
     if a.limit:
         rows = rows[:a.limit]
+    redo = set()
+    if a.years:
+        lo, _, hi = a.years.partition("-")
+        redo = set(range(int(lo), int(hi or lo) + 1))
     jobs = [(name, y, doc_url(years[y][2] or cik, years[y][0], years[y][1])) for name, _, _, cik, years in rows
-            if cik for y in sorted(years) if not pdf_path(name, y).exists()]
+            if cik for y in sorted(years) if y in redo or not pdf_path(name, y).exists()]
     print(f"{len(jobs)} PDFs to download for {len(rows)} companies")
     t0 = time.time()
     done = asyncio.run(render_all(jobs, ua))
@@ -248,6 +281,7 @@ def main():
     ap.add_argument("cmd", choices=["check", "download"])
     ap.add_argument("--company")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--years", help="download these years again, e.g. 2016-2019 (with --company)")
     a = ap.parse_args()
     X.load_env()
     {"check": cmd_check, "download": cmd_download}[a.cmd](a)

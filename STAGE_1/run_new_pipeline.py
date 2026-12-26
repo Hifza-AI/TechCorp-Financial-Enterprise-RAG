@@ -44,10 +44,16 @@ OUTPUT_DIRS = ["extracted", "cleaned", "heading_detection", "table_analysis", "p
 PARTS = {
     "business": re.compile(r"\bitem\s*1\b(?!\s*[ab0-9])|^\s*(?:part\s+i\s*>\s*)?business\s*(?:>|$)", re.I),
     "risks": re.compile(r"\bitem\s*1a\b|\brisk factors\b", re.I),
-    "mdna": re.compile(r"\bitem\s*7\b(?!\s*a)|management'?s discussion", re.I),
+    # MD&A by its own sub-headings too: in an Exhibit 13 (RTX before 2020) it sits under "Item 15. Exhibits"
+    "mdna": re.compile(r"\bitem\s*7\b(?!\s*a)|management(?:'|\u2019)?s discussion|results of operations|"
+                       r"liquidity and (?:capital resources|financial condition)|critical accounting estimates", re.I),
     "statements": re.compile(r"\bitem\s*8\b|financial statements", re.I),
 }
-MIN_CHUNKS, MIN_TABLES = 150, 20
+MIN_CHUNKS, MIN_TABLES, MIN_PART = 150, 20, 5
+# a statement table is known by its own title too, whatever heading it sits under (TJX)
+STATEMENT_TITLE = re.compile(r"consolidated\s+(?:statements?\s+of\s+(?:income|operations|earnings|cash\s+flows|"
+                             r"comprehensive|financial\s+position)|balance\s+sheets?|income\s+statements?|"
+                             r"cash\s+flow\s+statements?)", re.I)
 
 
 def safe(name):
@@ -117,7 +123,12 @@ def check_file(path):
     chunks = json.load(open(path, encoding="utf-8"))
     text = [c for c in chunks if c.get("chunk_type") == "text"]
     tables = [c for c in chunks if c.get("chunk_type") == "table"]
-    found = {p: any(rx.search(section_of(c)) for c in chunks) for p, rx in PARTS.items()}
+    # a part counts as found only with real text under it -- judged exactly as the summaries will read it
+    from summarize import passages
+    parts, _ = passages(path)
+    found = {p: len(parts[p]) >= MIN_PART for p in ("business", "risks", "mdna")}
+    found["statements"] = sum(1 for c in tables if PARTS["statements"].search(section_of(c))
+                              or STATEMENT_TITLE.search(str(c.get("text", ""))[:400])) >= 3
     pages = {int(p) for c in chunks for p in (c.get("page_numbers") or []) if str(p).isdigit()}
     problems = []
     if len(chunks) < MIN_CHUNKS:
@@ -158,6 +169,9 @@ def main():
     ap.add_argument("--company", nargs="+", help="company folder names, e.g. Target Lowes")
     ap.add_argument("--all", action="store_true", help="every added company (parse: those not parsed yet)")
     ap.add_argument("--keep-work", action="store_true", help="keep the work folder (for debugging)")
+    ap.add_argument("--batch", type=int, default=8,
+                    help="companies per run (default 8): some stages load every report into memory at once, so "
+                         "500 PDFs in one go can fill the RAM and crawl; 8 companies (80 PDFs) take ~13 min")
     a = ap.parse_args()
     if a.company:
         companies = [safe(c) for c in a.company]
@@ -170,7 +184,10 @@ def main():
     if not companies:
         raise SystemExit("Nothing to do.")
     if a.cmd == "parse":
-        parse(companies, a.keep_work)
+        batches = [companies[i:i + a.batch] for i in range(0, len(companies), a.batch)]
+        for b, group in enumerate(batches, 1):
+            print(f"\n=== batch {b}/{len(batches)}: {', '.join(group)}")
+            parse(group, a.keep_work)
     report(companies)
 
 

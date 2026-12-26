@@ -45,7 +45,9 @@ PARTS = {
     "business": re.compile(r"\bitem\s*1\b(?!\s*[ab0-9])|^\s*(?:part\s+i\s*>\s*)?business\s*(?:>|$)", re.I),
     "risks": re.compile(r"\bitem\s*1a\b|\brisk factors\b", re.I),
     "legal": re.compile(r"\bitem\s*3\b(?![0-9])|\blegal proceedings\b", re.I),
-    "mdna": re.compile(r"\bitem\s*7\b(?!\s*a)|management'?s discussion", re.I),
+    # MD&A by its own sub-headings too: in an Exhibit 13 (RTX before 2020) it sits under "Item 15. Exhibits"
+    "mdna": re.compile(r"\bitem\s*7\b(?!\s*a)|management(?:'|\u2019)?s discussion|results of operations|"
+                       r"liquidity and (?:capital resources|financial condition)|critical accounting estimates", re.I),
 }
 # characters of text sent per part (about 4 characters per token); long parts are summarised in pieces
 BUDGET = {"business": 30_000, "risks": 40_000, "legal": 8_000, "mdna": 60_000}
@@ -109,19 +111,48 @@ def part_of(c):
     return None
 
 
+# When a filing's headings were not detected cleanly (the whole report under "RISK FACTORS", Business under
+# "PART I", MD&A under "PART II" or "ITEM 16"), a part is filled from the words in the LOWER headings instead.
+MIN_PART = 5
+FALLBACK = {
+    "business": re.compile(r"\b(?:business|products?|customers?|competition|segments?|human capital|"
+                           r"employees|distribution|raw materials|seasonality|our company|narrative description)\b",
+                           re.I),
+    "mdna": re.compile(r"\b(?:results of operations|net (?:sales|revenues?)|revenues?|operating (?:income|results)|"
+                       r"liquidity|capital resources|cash flows?|outlook|overview|critical accounting|"
+                       r"segment results|consolidated results|gross margin|operating expenses|summary of \d{4} results)"
+                       r"\b", re.I),
+    "risks": re.compile(r"\brisks?\b", re.I),
+}
+NOT_TEXT = re.compile(r"notes? to (?:the )?consolidated|\bnote\s*\d+\b|report of independent|\bexhibit|"
+                      r"signatures|financial statement schedules|accounting firm", re.I)
+
+
 def passages(path):
-    """{part: [(id, pages, text)]} from one filing's chunks: text chunks only (tables are numbers), document order."""
+    """{part: [(id, pages, text)]} from one filing's chunks: text chunks only (tables are numbers), document order.
+    Parts come from the Item headings; a part with fewer than MIN_PART passages is filled by FALLBACK."""
     chunks = json.load(open(path, encoding="utf-8"))
-    out, cid = {p: [] for p in PARTS}, 0
+    rows = []                                                # (id, part or None, lower headings, pages, text)
+    cid = 0
     for c in chunks:
         if c.get("chunk_type") != "text":
             continue
-        part = part_of(c)
-        if not part:
-            continue
         cid += 1
+        sec = section_of(c)
+        lower = " > ".join(sec.split(" > ")[1:])
         pages = [int(p) for p in (c.get("page_numbers") or []) if str(p).isdigit()]
-        out[part].append((cid, pages, " ".join(str(c.get("text", "")).split())))
+        rows.append([cid, part_of(c), lower, pages, " ".join(str(c.get("text", "")).split()), sec])
+    for part in ("business", "mdna", "risks"):
+        if sum(1 for r in rows if r[1] == part) >= MIN_PART:
+            continue
+        for r in rows:
+            if r[1] != part and not NOT_TEXT.search(r[5]) and FALLBACK[part].search(r[2] or r[5]):
+                if r[1] in (None, "risks") or part == "risks":
+                    r[1] = part
+    out = {p: [] for p in PARTS}
+    for cid, part, _, pages, text, _ in rows:
+        if part:
+            out[part].append((cid, pages, text))
     meta = {"company": chunks[0].get("company") if chunks else "", "year": chunks[0].get("year") if chunks else ""}
     return out, meta
 
