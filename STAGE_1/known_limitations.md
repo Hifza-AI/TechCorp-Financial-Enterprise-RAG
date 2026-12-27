@@ -450,6 +450,19 @@ Found while testing the web app: "Roper Technologies: in which year was revenue 
 
 **Fixed after the held-out run: percent change across a loss.** The [D1] source printed "+260.9%" for Watts Water's operating income moving from a loss of 90.1 to a profit of 145.0 (H46). A percent change is not meaningful when either value is negative, so [D1] now states that instead. The held-out answers were not rerun.
 
+## 10. v2 data: 110 companies (found by `data_health.py`, 27 Dec 2026)
+
+The audit runs over every company; after the fixes listed in the README (cash from the SEC total, early-January fiscal years, oil and gas capex, growth from before a one-off dip) 100 of 110 companies have no gap. What remains:
+
+**D1: A core number missing for one to three years** · Impact: Data · Status: Known
+ConocoPhillips capex FY2023-2025 (the cash-flow statement row was not parsed, and Conoco tags it with its own concept, which the SEC's company facts do not carry; free cash flow therefore comes from FY2022, and the answer says so). L3Harris revenue FY2025 (PDF only, not yet matched to the SEC). Capex: NextEra FY2020 and FY2025, Valero FY2025, Roper FY2020, 2021 and 2025, Electronic Arts FY2026, Nvidia FY2017, 2020 and 2021. Duke Energy and NextEra revenue FY2017, Walt Disney total assets and equity FY2017 (Disney changed its SEC registrant in 2019), Yum Brands operating cash flow and capex FY2016. Where the analysis layer uses an older year for free cash flow or cash, the answer names that year.
+
+**D2: Real events that look impossible** · Impact: None (correct data) · Status: Explained
+Live Nation FY2020 revenue fell from $11.55B to $1.86B (concerts stopped during COVID). FIS FY2022 net loss of $16.72B is larger than its $14.53B revenue (goodwill impairment). eBay FY2021 net income of $13.61B is larger than its $10.42B revenue (gain from selling its classifieds business). The audit lists them so they are checked, not changed.
+
+**D3: Filings whose sections were not all found** · Impact: Summaries · Status: Known
+19 of the 600 new filings did not pass the section check in `run_new_pipeline.py report` (mostly Clorox FY2020-2026, where the annual report exhibit was not matched, and four Procter & Gamble years without a risk section; also FedEx FY2017-2018, Exxon Mobil FY2016, Occidental FY2017 and RTX FY2019; the report command prints the full list). Their numbers come from the SEC; only the text summaries of these filings may be thinner.
+
 ---
 
 ## Audit coverage (verified against the PDF)

@@ -2,15 +2,17 @@
 
 [![tests](https://github.com/Hifza-AI/TechCorp-Financial-Enterprise-RAG/actions/workflows/tests.yml/badge.svg)](https://github.com/Hifza-AI/TechCorp-Financial-Enterprise-RAG/actions/workflows/tests.yml)
 
-A local, verifiable Retrieval-Augmented Generation (RAG) knowledge base over **500 SEC 10-K annual reports** (50 US public companies × 10 fiscal years). Every answer is traceable to a company, fiscal year, section and page number in the original filing.
+A local, verifiable Retrieval-Augmented Generation (RAG) knowledge base over **1,100 SEC 10-K annual reports** (110 US public companies × 10 fiscal years, 10 sectors with at least 10 companies each). Every answer is traceable to a company, fiscal year, section and page number in the original filing.
+
+> **Two versions.** `v1.0` (git tag) is the evaluated question-answering system over 50 companies; the evaluation figures below come from it. The current version (v2, in progress) adds 60 companies so that every sector can be compared, and an analysis layer on top: sector rankings, trends, red flags and an agent that chooses the right tool for a question. v2 data quality is measured below; the question-answering evaluation will be rerun on v2.
 
 ![The web app: an answer with citations, and the cited 10-K page with the figures highlighted](docs/screenshot.png)
 
 *Ask in English or Roman Urdu. Every claim carries a source tag; clicking it opens the real 10-K page with the cited figures and sentences highlighted.*
 
-| Held-out accuracy (60 unseen questions, human labels) | Faithfulness (RAGAS, held-out) | Financial facts | PDF figures vs SEC XBRL | Tests |
+| Held-out accuracy (v1.0, 60 unseen questions, human labels) | Faithfulness (RAGAS, v1.0) | PDF figures vs SEC XBRL (v2, 110 companies) | Served numbers backed by the SEC (v2) | Tests |
 |---|---|---|---|---|
-| **88.3%** (91.7% after later fixes) | **97.9%** | **2.3M** (1.0M from PDF tables, 1.3M from SEC XBRL) | **97.9%** | 230+ offline, CI on every push |
+| **88.3%** (91.7% after later fixes) | **97.9%** | **96.8%** (8,168 / 8,440) | **99.3%** (18,079 / 18,202) | 350+ offline, CI on every push |
 
 -----
 
@@ -37,6 +39,15 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 13 | Automated tests (230+, offline) + GitHub Actions CI | ✅ Complete | `tests/`, `.github/workflows/tests.yml` |
 | 14 | Web app: answers with clickable citations, PDF page viewer with highlights, company comparison, trend charts | ✅ Complete | `web/`, `pages.py`, `sec_links.py` (Streamlit prototype: `app.py`) |
 | 15 | Deployment: Docker image, per-visitor rate limit, live demo | 🟡 Docker done, live demo in progress | `Dockerfile`, `docker/start.sh` |
+| **v2** | | | |
+| 16 | 60 more companies (10 per sector): download, Exhibit 13 handling, batch pipeline run | ✅ Complete | `add_companies.py`, `run_new_pipeline.py`, `fix_years.py` |
+| 17 | Sector tags from SEC industry codes, user words → sector | ✅ Complete | `sectors.py` |
+| 18 | Analysis layer: CAGR, margins, free cash flow, leverage, red flags, sector scorecard | ✅ Complete | `analysis.py` |
+| 19 | Query understanding: intent, companies, sectors, metrics, years (rules + LLM, validated) | ✅ Complete | `query_understanding.py` |
+| 20 | Agent: routes a question to sector ranking, company analysis, comparison or advice | ✅ Complete | `agent.py` |
+| 21 | Data health audit of every company (gaps, stale years, impossible numbers) | ✅ Complete | `data_health.py` |
+| 22 | Per-filing summaries (map-reduce, cited) | 🟡 Code done, run pending | `summarize.py` |
+| 23 | Analyst-style answer and new UI (analysis, table, red flags, recommendation, sources) | ⏳ Next | |
 
 ## Architecture
 
@@ -52,11 +63,11 @@ flowchart LR
     LLM --> A["Answer with citations"]
     A --> V["Viewer: real 10-K page, used text highlighted"]
     subgraph OFF["Offline pipeline"]
-        PDF["500 10-K PDFs"] --> EX["Extract, clean, headings, tables"]
-        EX --> CH["40,027 chunks"]
+        PDF["1,100 10-K PDFs"] --> EX["Extract, clean, headings, tables"]
+        EX --> CH["565,088 indexed passages"]
         CH --> EMB["bge-small embeddings, FAISS index"]
-        EX --> FACTS["1.0M PDF table facts"]
-        XBRL["SEC XBRL, 1.3M facts"] --> CHECK["Cross-check"]
+        EX --> FACTS["2.5M PDF table facts"]
+        XBRL["SEC XBRL, 2.8M facts"] --> CHECK["Cross-check"]
         FACTS --> CHECK
     end
     EMB --> RT
@@ -79,14 +90,32 @@ A FastAPI service serves a single-page app (`STAGE_1/web/`, plain HTML, CSS and 
 ## Dataset
 
 - **Source:** SEC EDGAR — original 10-K annual report PDFs (no synthetic data)
-- **Scope:** 50 companies × 10 fiscal years = **500 filings**
-- **Output:** **40,027** retrieval chunks (text + whole-table chunks) and **5,313** parsed tables
+- **Scope:** 110 companies × 10 fiscal years = **1,100 filings** (v1.0: 50 companies, 500 filings)
+- **Sectors:** Technology, Payments & Fintech, Media & Entertainment, Retail & E-commerce, Consumer Goods, Restaurants, Aerospace & Defense, Transportation, Energy, Industrials (at least 10 companies each)
+- **Search index:** **565,088** passages (text and whole-table chunks; 17,874 exhibit lists and boilerplate left out) from **80,364** parsed tables and the filings' text
 - **Structured data (SQL track), in layers:**
-  - **Raw:** every PDF table cell, **1,004,264** facts
-  - **External:** SEC XBRL company facts for all 50 companies, **1,303,114** facts
-  - **Curated:** 12 core metrics per filing, with cross-year and balance checks
-  - **Serving:** one final value per company, fiscal year and metric, **5,389** values for the 12 metrics, **98.9%** backed by SEC XBRL, with the PDF page cited when the PDF value matches; plus **3,178** values of seven lines taken from SEC XBRL only (cost of revenue, inventory, receivables, payables, current assets and liabilities, depreciation), which feed the calculations
+  - **Raw:** every PDF table cell, **2,509,361** facts
+  - **External:** SEC XBRL company facts for all 110 companies, **2,824,446** facts (1,045,315 from 10-Ks)
+  - **Curated:** 12 core metrics per filing, with cross-year and balance checks, **8,844** values
+  - **Serving:** one final value per company, fiscal year and metric, **18,202** values (12 core metrics plus seven SEC-only lines that feed the calculations), **99.3%** backed by SEC XBRL, **7,990** with the PDF page cited because the PDF value matches
 - Year labels are **fiscal** years as stated in each filing (e.g. a company whose fiscal year ends in January files FY2024 in early 2025).
+
+## Data quality (v2, 110 companies)
+
+`data_health.py` audits the serving table for every company at once instead of one company at a time: years whose core number is missing or untrusted, a latest trusted year older than the latest filing, and numbers that cannot be right (net income larger than revenue, revenue changing 5x in a year, equity or cash larger than total assets, capex larger than revenue).
+
+Its first run on the 110 companies found problems in 27 companies. The causes were traced, and the common ones fixed in code, each with a test:
+
+| Found by the audit | Cause | Fix |
+|---|---|---|
+| Free cash flow missing (EOG) | Oil producers tag capex as `PaymentsToAcquireOilAndGasPropertyAndEquipment` | Concept added |
+| Cash missing for whole periods (Chevron, P&G, Emerson, Huntington Ingalls, 3M and others) | From about 2024 many companies tag only "cash + restricted cash" | Cash = that total minus the restricted parts, from the same 10-K and year end; the total alone when no restricted cash is tagged |
+| Cash 1,000x off (Hershey) | PDF unit read as millions instead of thousands | The SEC total is used when the PDF number is far from it |
+| Latest year missing (Textron, L3Harris; also Wendy's, Domino's) | 52/53-week years that end on 1-10 January: the balance sheet says "January 3, 2026", the income statement "2025" | Such a column is the year before, by its date or by the SEC's period end, the rule the SEC itself uses |
+| Growth of +25% a year for oil companies | Measured from FY2020, when revenue fell 30-47% (COVID) | Growth is measured from the year before a one-off dip, with a note |
+| "50 companies" in answers | Hard-coded count | Real count |
+
+After the fixes: **100 of 110 companies have no gap**, PDF-vs-SEC accuracy went from 95.9% to 96.8%, and numbers flagged as suspect from 24 to 6. Three numbers the audit calls impossible are real events and stay: Live Nation's 2020 revenue (concerts stopped), FIS's 2022 net loss larger than its revenue (goodwill impairment) and eBay's 2021 net income larger than its revenue (gain from selling its classifieds business). The remaining gaps are listed in [`known_limitations.md`](STAGE_1/known_limitations.md) (D1-D3); where the analysis layer has to use an older year, the answer names the year.
 
 ## Pipeline
 
@@ -118,9 +147,11 @@ Everything runs locally. No API calls, no data leaves the machine.
 
 ## Evaluation
 
+> The question-answering results in this section were measured on v1.0 (50 companies). The v2 data checks are in [Data quality](#data-quality-v2-110-companies); rerunning these sets on v2 is planned.
+
 | Testing at a glance | How much |
 |---|---|
-| Automated tests (offline, run on every push) | 238 |
+| Automated tests (offline, run on every push) | 350+ |
 | Held-out questions, never used for tuning | 60 |
 | Calculation questions, written before the calculation code | 20 |
 | External benchmark (FinanceBench subset) | 44 |
@@ -146,7 +177,8 @@ Per-feature gains from ablation (v2.3): intent +5, typo +3, tickers +2, words +1
 
 | Check | Result |
 |-------|--------|
-| PDF-extracted metrics vs SEC XBRL | **97.9%** (4,250 / 4,339) |
+| PDF-extracted metrics vs SEC XBRL (v1.0, 50 companies) | **97.9%** (4,250 / 4,339) |
+| PDF-extracted metrics vs SEC XBRL (v2, 110 companies) | **96.8%** (8,168 / 8,440) |
 | Serving values checked by hand against the PDFs | **59/60** after fixes (55/60 at audit) |
 | Question → right company, metric, year and SEC value (fresh held-out set) | **99.3%** (149/150, 95% CI 96.3–99.9) |
 | Non-number questions given structured data by mistake | **0/50** |
@@ -238,7 +270,7 @@ One answer was fixed (ServiceNow 2016 revenue) and none got worse. The gain is s
 
 **Prompt v4 was tested and rejected.** v4 added rules against unstated effects and widened scope. On the same 99 dev questions it scored lower on both measures (correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse, all descriptive answers that became incomplete), so v4 was not used. The decision rule was fixed before the run.
 
-Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A10).
+Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A10, v2 data D1–D3).
 
 ## How to run
 
@@ -254,8 +286,19 @@ python STAGE_1/retriever.py --test
 # 3. Per-feature ablation on the golden set
 python STAGE_1/eval_golden.py --ablation
 
-# 4. Build the facts database from parsed tables
-python STAGE_1/facts_db.py
+# 4. Build the structured data (in this order)
+python STAGE_1/facts_db.py build
+python STAGE_1/metrics_db.py build
+python STAGE_1/xbrl_db.py download     # SEC_USER_AGENT with your email in .env (SEC rule)
+python STAGE_1/xbrl_db.py load
+python STAGE_1/validate_xbrl.py run
+python STAGE_1/financials_db.py build
+python STAGE_1/sectors.py fetch && python STAGE_1/sectors.py load
+
+# 4b. Analysis and the data audit
+python STAGE_1/analysis.py sector Energy
+python STAGE_1/analysis.py company Boeing
+python STAGE_1/data_health.py
 
 # 5. Start the web app and API (app at http://localhost:8000, API docs at /docs)
 python -m uvicorn api:app --app-dir STAGE_1 --port 8000
@@ -333,6 +376,10 @@ STAGE_1/
 ├── retriever.py                hybrid retriever (v2.4.1, frozen)
 ├── eval_golden.py              evaluation + ablation
 ├── facts_db.py … financials_db.py   SQL track (facts, SEC XBRL, validation, serving layer)
+├── sectors.py analysis.py      sectors; trends, red flags and sector scorecard
+├── query_understanding.py agent.py   question → plan → tool (v2)
+├── data_health.py              automatic audit of the serving data
+├── add_companies.py run_new_pipeline.py   adding companies (download, batch pipeline)
 ├── answer.py                   answer layer (model chain, prompt, citations, cache)
 ├── eval_answers.py             answer evaluation with LLM judge
 ├── eval_ragas.py               RAGAS faithfulness and answer relevancy on saved answers
