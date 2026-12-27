@@ -25,3 +25,14 @@ def test_sec_says_the_year_ended_in_early_january():
     assert sec_jan_shift({2026, 2025, 2024, 2023}, 2025, {2021, 2026}) == {2026: 2025}   # Textron FY2025
     assert sec_jan_shift({2025, 2024, 2023}, 2024, set()) == {}                         # Target: Feb 1 year end
     assert sec_jan_shift({2023, 2022}, 2023, {2023}) == {}                              # file year = top: no shift
+
+
+def test_start_year_named_retailer_tables_dated_by_year_end_move_back():
+    from metrics_db import start_year_table_shift as f
+    # Target fiscal 2024 (file Target_2025_10K, year 2024 after fix_years): balance sheet dated "February 1, 2025"
+    assert f("Target_2025_10K", 2024, 2025) == 1
+    assert f("Target_2025_10K", 2024, 2024) == 0          # income statement already says "2024"
+    # a filing whose file name and year agree (CSX, TJX, Walmart): never shifted, whatever a stray column says
+    assert f("CSX_2025_10K", 2025, 2026) == 0
+    assert f("TJX Companies_2025_10K", 2025, 2026) == 0
+    assert f("no_year_here", 2024, 2025) == 0

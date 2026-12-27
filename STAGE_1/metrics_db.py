@@ -155,7 +155,7 @@ def candidates(con, metric):
     args = names + [n + " %" for n in names]
     rows = con.execute(
         f"SELECT t.company, t.year, t.file_name, t.pages, t.title, t.section, t.unit, t.unit_src, f.row_label, "
-        f"f.row_norm, f.col_year, f.value_text, f.value_num, f.col_label FROM facts f JOIN tables t ON t.id = f.table_id "
+        f"f.row_norm, f.col_year, f.value_text, f.value_num, f.col_label, t.id FROM facts f JOIN tables t ON t.id = f.table_id "
         f"WHERE f.value_num IS NOT NULL AND f.pct = 0 AND f.col_year IS NOT NULL AND ({likes})", args).fetchall()
     out = []
     for r in rows:
@@ -174,7 +174,7 @@ def candidates(con, metric):
         out.append({"company": r[0], "filing_year": r[1], "file_name": r[2], "page": r[3], "title": r[4],
                     "unit": r[6], "unit_guess": int(r[7] == "document ka aam unit"), "row_label": r[8],
                     "col_year": fiscal_col(r[10], r[13]), "value_text": r[11], "value": r[12], "rank": rank,
-                    "comprehensive": int(bool(COMPREHENSIVE.search(r[4] or "")))})
+                    "comprehensive": int(bool(COMPREHENSIVE.search(r[4] or ""))), "table_id": r[14]})
     return out
 
 
@@ -221,6 +221,21 @@ def sec_jan_shift(cols, file_year, jan_years):
     return {top: top - 1} if top is not None and file_year == top - 1 and top in jan_years else {}
 
 
+NAME_YEAR = re.compile(r"_(\d{4})_")
+
+
+def start_year_table_shift(file_name, file_year, table_top):
+    """Retailers that name a fiscal year by the year it STARTS (Target, Lowe's, Dollar General): fix_years.py gave
+    such a filing the company's own year (Target_2025_10K -> fiscal 2024, like the search index), so its file name
+    says one year more than its year. In those filings a table whose newest column is that year + 1 is dated by
+    the year END ("February 1, 2025"): all its columns move back one year. Tables already in the company's own
+    naming ("2024") stay. Any other filing is left alone. -> 1 (shift back one year) or 0."""
+    m = NAME_YEAR.search(file_name or "")
+    if not m or file_year is None or table_top is None:
+        return 0
+    return 1 if int(m.group(1)) == file_year + 1 and table_top == file_year + 1 else 0
+
+
 def build(db_path):
     t0 = time.time()
     con = sqlite3.connect(db_path)
@@ -230,12 +245,15 @@ def build(db_path):
 
     # each filing's own fiscal year = the newest column year of its statements (early-January year ends shifted)
     own_fy, remap, cols_of, jan_files = {}, {}, defaultdict(set), set()
-    for comp, fy_file, fname, cy, label in con.execute(
-            "SELECT DISTINCT t.company, t.year, t.file_name, f.col_year, f.col_label FROM facts f "
+    table_top, table_file, table_cols = {}, {}, defaultdict(set)
+    for comp, fy_file, fname, cy, label, tid in con.execute(
+            "SELECT DISTINCT t.company, t.year, t.file_name, f.col_year, f.col_label, t.id FROM facts f "
             "JOIN tables t ON t.id = f.table_id "
             "WHERE t.statement = 1 AND f.col_year BETWEEN 1990 AND 2100 AND f.col_year <= t.year + 1"):
         fc = fiscal_col(cy, label)
-        cols_of[(comp, fy_file, fname)].add(fc)
+        table_top[tid] = max(table_top.get(tid, fc), fc)
+        table_file[tid] = (comp, fy_file, fname)
+        table_cols[tid].add(fc)
         if fc != cy:
             jan_files.add(f"{comp} {fname}")
     # the SEC's own year ends in the first 10 days of January (Textron: "2026" columns that carry only the
@@ -247,12 +265,20 @@ def build(db_path):
                 "AND start IS NOT NULL AND julianday(end) - julianday(start) BETWEEN 300 AND 380 "
                 "AND substr(end, 6, 2) = '01' AND CAST(substr(end, 9, 2) AS INTEGER) <= 10"):
             jan_end[comp].add(int(end[:4]))
+    # start-year retailers: tables dated by the year end move back one year (see start_year_table_shift)
+    table_shift = {tid: 1 for tid, (comp, fy_file, fname) in table_file.items()
+                   if start_year_table_shift(fname, fy_file, table_top[tid])}
+    cols_of = defaultdict(set)
+    for tid, key in table_file.items():
+        cols_of[key] |= {c - table_shift.get(tid, 0) for c in table_cols[tid]}
     for (comp, fy_file, fname), cols in cols_of.items():
         remap[(comp, fname)] = year_remap(cols, fy_file)
         remap[(comp, fname)] = remap[(comp, fname)] or sec_jan_shift(cols, fy_file, jan_end.get(comp, set()))
         top = max(cols)
         own_fy[(comp, fname)] = remap[(comp, fname)].get(top, top)
     shifted = sorted(f"{c} {f}" for (c, f), m in remap.items() if m)
+    start_named = sorted({table_file[t][0] for t in table_shift})
+    start_files = len({table_file[t] for t in table_shift})
 
     # the filing whose own year is FY+1 (for the prior-year column check)
     by_comp_fy = {(c, fy): fname for (c, fname), fy in own_fy.items()}
@@ -266,6 +292,7 @@ def build(db_path):
             if fy is None:
                 continue
             c["col_year"] = remap.get((c["company"], c["file_name"]), {}).get(c["col_year"], c["col_year"])
+            c["col_year"] -= table_shift.get(c["table_id"], 0)
             if c["col_year"] == fy:
                 groups[("own", c["company"], fy)].append(c)
             elif c["col_year"] == fy - 1 and by_comp_fy.get((c["company"], fy)) == c["file_name"]:
@@ -296,11 +323,14 @@ def build(db_path):
     # balance sheet: total assets = total liabilities and equity (same filing, same column)
     lse = defaultdict(list)
     for r in con.execute(
-            "SELECT t.company, t.file_name, f.col_year, f.row_norm, f.value_num, f.value_text, f.col_label FROM facts f "
+            "SELECT t.company, t.file_name, f.col_year, f.row_norm, f.value_num, f.value_text, f.col_label, t.id FROM facts f "
             "JOIN tables t ON t.id = f.table_id WHERE f.value_num IS NOT NULL AND f.row_norm LIKE 'total liabilities%'"):
         if TOTAL_LSE.search(r[3]):
             cy = fiscal_col(r[2], r[6])
-            lse[(r[0], r[1], remap.get((r[0], r[1]), {}).get(cy, cy))].append(r)
+            if cy is None:                                   # a total row in a table without year columns
+                continue
+            cy = remap.get((r[0], r[1]), {}).get(cy, cy) - table_shift.get(r[7], 0)
+            lse[(r[0], r[1], cy)].append(r)
     for (comp, fy, metric), row in picked.items():
         if metric != "total_assets":
             continue
@@ -327,6 +357,9 @@ def build(db_path):
     c = sum(1 for r in rows if r[12] == "conflict")
     print(f"Curated layer ban gayi ({time.time() - t0:.0f} sec): {n:,} metric rows "
           f"(verified {v:,}, conflict {c:,}, unchecked {n - v - c:,}), checks {len(checks):,}")
+    if start_named:
+        print(f"  fiscal years named by their start year, year-end dated tables moved back ({start_files} files): "
+              + ", ".join(start_named))
     if jan_files:
         print(f"  columns dated in early January counted as the year before ({len(jan_files)} files): "
               + ", ".join(sorted(jan_files)[:8]) + (" ..." if len(jan_files) > 8 else ""))
