@@ -1,0 +1,116 @@
+id,question,company,year,answer,type,page,notes
+N001,What was Target's total assets in fiscal 2017?,Target,2017,"37,431",number,35,Retail & E-commerce; total_assets; style 0; revenue had no verified figure in any year
+N002,2021 mein Target ka auditor kaun tha?,Target,2021,Ernst & Young LLP,text,36,Retail & E-commerce; auditor; style 2
+N003,lowes profit 2017,Lowes,2017,"3,093",number,39,Retail & E-commerce; net_income; style 1
+N004,Which firm audited LOW in 2022?,Lowes,2022,Deloitte & Touche LLP,text,41,Retail & E-commerce; auditor; style 3
+N005,2018 mein TJX Companies ke total assets kitne the?,TJX Companies,2018,"$14,058,015",number,56,Retail & E-commerce; total_assets; style 2
+N006,Who audited TJX Companies' financial statements for 2023?,TJX Companies,2023,PricewaterhouseCoopers LLP,text,50,Retail & E-commerce; auditor; style 0
+N007,BBY cash and equivalents FY2019,Best Buy,2019,"1,980",number,42,Retail & E-commerce; cash; style 3; operating_cash_flow had no verified figure in any year
+N008,best buy auditor 2024,Best Buy,2024,Deloitte & Touche LLP,text,37,Retail & E-commerce; auditor; style 1
+N009,What was Dollar General's cash and cash equivalents in fiscal 2020?,Dollar General,2020,"240,320",number,70,Retail & E-commerce; cash; style 0
+N010,2025 mein Dollar General ka auditor kaun tha?,Dollar General,2025,Ernst & Young LLP,text,77,Retail & E-commerce; auditor; style 2
+N011,general dynamics profit 2021,General Dynamics,2021,"3,257",number,53,Aerospace & Defense; net_income; style 1; revenue had no verified figure in any year
+N012,Which firm audited GD in 2021?,General Dynamics,2021,KPMG LLP,text,99,Aerospace & Defense; auditor; style 3; FY2016 had no auditor signature
+N013,2022 mein RTX ke total assets kitne the?,RTX,2022,"158,864",number,66,Aerospace & Defense; total_assets; style 2; net_income had no verified figure in any year
+N014,Who audited RTX's financial statements for 2017?,RTX,2017,PricewaterhouseCoopers LLP,text,35,Aerospace & Defense; auditor; style 0
+N015,LHX total assets FY2023,L3Harris,2023,"41,687",number,57,Aerospace & Defense; total_assets; style 3
+N016,l3harris auditor 2018,L3Harris,2018,Ernst & Young LLP,text,59,Aerospace & Defense; auditor; style 1
+N017,What was Textron's cash from operating activities in fiscal 2024?,Textron,2024,"1,014",number,41,Aerospace & Defense; operating_cash_flow; style 0
+N018,2019 mein Textron ka auditor kaun tha?,Textron,2019,Ernst & Young LLP,text,102,Aerospace & Defense; auditor; style 2
+N019,huntington ingalls profit 2025,Huntington Ingalls,2025,605,number,58,Aerospace & Defense; net_income; style 1; cash had no verified figure in any year
+N020,Which firm audited HII in 2020?,Huntington Ingalls,2020,DELOITTE & TOUCHE LLP,text,69,Aerospace & Defense; auditor; style 3
+N021,2017 mein TransDigm ki revenue kitni thi?,TransDigm,2017,"3,504,286",number,88,Aerospace & Defense; revenue; style 2; FY2016 had no verified figure
+N022,Who audited TransDigm's financial statements for 2021?,TransDigm,2021,Ernst & Young LLP,text,52,Aerospace & Defense; auditor; style 0
+N023,PG total assets FY2017,Procter & Gamble,2017,"120,406",number,40,Consumer Goods; total_assets; style 3; net_income had no verified figure in any year
+N024,What was Coca-Cola's total assets in fiscal 2021?,Coca-Cola,2021,"94,354",number,65,Consumer Goods; total_assets; style 0; FY2018 had no verified figure
+N025,2023 mein Coca-Cola ka auditor kaun tha?,Coca-Cola,2023,Ernst & Young LLP,text,133,Consumer Goods; auditor; style 2
+N026,pepsico operating cash flow 2019,PepsiCo,2019,"9,649",number,95,Consumer Goods; operating_cash_flow; style 1
+N027,Which firm audited PEP in 2024?,PepsiCo,2024,KPMG LLP,text,122,Consumer Goods; auditor; style 3
+N028,2018 mein Clorox ki revenue kitni thi?,Clorox,2018,"6,124",number,65,Consumer Goods; revenue; style 2; cash had no verified figure in any year
+N029,Who audited Clorox's financial statements for 2017?,Clorox,2017,Ernst & Young LLP,text,73,Consumer Goods; auditor; style 0; FY2025 had no auditor signature
+N030,CHD revenue FY2022,Church & Dwight,2022,"5,375.6",number,55,Consumer Goods; revenue; style 3; FY2021 had no verified figure
+N031,church & dwight auditor 2017,Church & Dwight,2017,DELOITTE & TOUCHE LLP,text,45,Consumer Goods; auditor; style 1; FY2016 had no auditor signature
+N032,What was Estee Lauder's net income in fiscal 2022?,Estee Lauder,2022,"2,408",number,80,Consumer Goods; net_income; style 0
+N033,2017 mein Estee Lauder ka auditor kaun tha?,Estee Lauder,2017,KPMG LLP,text,62,Consumer Goods; auditor; style 2
+N034,hershey total assets 2023,Hershey,2023,"11,902,941",number,57,Consumer Goods; total_assets; style 1
+N035,Which firm audited HSY in 2018?,Hershey,2018,ERNST & YOUNG LLP,text,53,Consumer Goods; auditor; style 3
+N036,2024 mein Visa ka operating cash flow kitna tha?,Visa,2024,"19,950",number,67,Payments & Fintech; operating_cash_flow; style 2
+N037,Who audited Visa's financial statements for 2019?,Visa,2019,KPMG LLP,text,56,Payments & Fintech; auditor; style 0
+N038,MA cash and equivalents FY2025,Mastercard,2025,"10,566",number,72,Payments & Fintech; cash; style 3
+N039,mastercard auditor 2020,Mastercard,2020,PricewaterhouseCoopers LLP,text,59,Payments & Fintech; auditor; style 1
+N040,What was American Express' net income in fiscal 2021?,American Express,2021,"8,060",number,158,Payments & Fintech; net_income; style 0; revenue had no verified figure in any year
+N041,2021 mein American Express ka auditor kaun tha?,American Express,2021,PricewaterhouseCoopers LLP,text,96,Payments & Fintech; auditor; style 2
+N042,fiserv profit 2017,Fiserv,2017,"1,246",number,30,Payments & Fintech; net_income; style 1
+N043,Which firm audited FISV in 2022?,Fiserv,2022,Deloitte & Touche LLP,text,99,Payments & Fintech; auditor; style 3
+N044,2018 mein Fidelity National Information Services ke total assets kitne the?,Fidelity National Information Services,2018,"23,770",number,54,Payments & Fintech; total_assets; style 2
+N045,Who audited Fidelity National Information Services' financial statements for 2023?,Fidelity National Information Services,2023,KPMG LLP,text,46,Payments & Fintech; auditor; style 0
+N046,GPN operating cash flow FY2019,Global Payments,2019,"1,391,278",number,52,Payments & Fintech; operating_cash_flow; style 3
+N047,global payments auditor 2024,Global Payments,2024,Deloitte & Touche LLP,text,60,Payments & Fintech; auditor; style 1
+N048,What was Jack Henry's cash and cash equivalents in fiscal 2020?,Jack Henry,2020,"213,345",number,43,Payments & Fintech; cash; style 0
+N049,2025 mein Jack Henry ka auditor kaun tha?,Jack Henry,2025,PricewaterhouseCoopers LLP,text,37,Payments & Fintech; auditor; style 2
+N050,western union revenue 2021,Western Union,2021,"5,070.8",number,78,Payments & Fintech; revenue; style 1
+N051,Which firm audited WU in 2016?,Western Union,2016,Ernst & Young LLP,text,89,Payments & Fintech; auditor; style 3
+N052,2022 mein McDonalds ka net income kitna tha?,McDonalds,2022,"6,177.4",number,37,Restaurants; net_income; style 2
+N053,Who audited McDonalds' financial statements for 2020?,McDonalds,2020,Ernst & Young LLP,text,62,Restaurants; auditor; style 0; FY2017 had no auditor signature
+N054,YUM total assets FY2016,Yum Brands,2016,"5,478",number,57,Restaurants; total_assets; style 3; FY2023 had no verified figure
+N055,yum brands auditor 2018,Yum Brands,2018,KPMG LLP,text,57,Restaurants; auditor; style 1
+N056,What was Darden Restaurants' cash from operating activities in fiscal 2024?,Darden Restaurants,2024,"1,621.7",number,58,Restaurants; operating_cash_flow; style 0
+N057,2019 mein Darden Restaurants ka auditor kaun tha?,Darden Restaurants,2019,KPMG LLP,text,45,Restaurants; auditor; style 2
+N058,dominos pizza how much cash 2025,Dominos Pizza,2025,"125,675",number,56,Restaurants; cash; style 1
+N059,Which firm audited DPZ in 2020?,Dominos Pizza,2020,PricewaterhouseCoopers LLP,text,46,Restaurants; auditor; style 3
+N060,2016 mein Wendys ka net income kitna tha?,Wendys,2016,"129,624",number,64,Restaurants; net_income; style 2; revenue had no verified figure in any year
+N061,Who audited Wendys' financial statements for 2021?,Wendys,2021,Deloitte & Touche LLP,text,59,Restaurants; auditor; style 0
+N062,TXRH net income FY2017,Texas Roadhouse,2017,"131,526",number,98,Restaurants; net_income; style 3
+N063,texas roadhouse auditor 2022,Texas Roadhouse,2022,KPMG LLP,text,98,Restaurants; auditor; style 1
+N064,What was Papa Johns' total assets in fiscal 2018?,Papa Johns,2018,"570,947",number,102,Restaurants; total_assets; style 0
+N065,2023 mein Papa Johns ka auditor kaun tha?,Papa Johns,2023,Ernst & Young LLP,text,68,Restaurants; auditor; style 2
+N066,cracker barrel how much cash 2024,Cracker Barrel,2024,"12,035",number,73,Restaurants; cash; style 1; operating_cash_flow had no verified figure in any year
+N067,Which firm audited CBRL in 2024?,Cracker Barrel,2024,Deloitte & Touche LLP,text,70,Restaurants; auditor; style 3
+N068,2020 mein Delta Air Lines ke paas kitna cash tha?,Delta Air Lines,2020,"8,307",number,70,Transportation; cash; style 2
+N069,Who audited Delta Air Lines' financial statements for 2025?,Delta Air Lines,2025,Ernst & Young LLP,text,58,Transportation; auditor; style 0
+N070,UAL net income FY2021,United Airlines,2021,"1,964",number,60,Transportation; net_income; style 3; revenue had no verified figure in any year
+N071,united airlines auditor 2016,United Airlines,2016,Ernst & Young LLP,text,48,Transportation; auditor; style 1
+N072,What was FedEx's net income in fiscal 2022?,FedEx,2022,"3,826",number,80,Transportation; net_income; style 0
+N073,2017 mein FedEx ka auditor kaun tha?,FedEx,2017,Ernst & Young LLP,text,80,Transportation; auditor; style 2
+N074,united parcel service total assets 2023,United Parcel Service,2023,"70,857",number,69,Transportation; total_assets; style 1
+N075,Which firm audited UPS in 2018?,United Parcel Service,2018,Deloitte & Touche LLP,text,69,Transportation; auditor; style 3
+N076,2024 mein CSX ka operating cash flow kitna tha?,CSX,2024,"5,247",number,58,Transportation; operating_cash_flow; style 2
+N077,Who audited CSX's financial statements for 2019?,CSX,2019,Ernst & Young LLP,text,48,Transportation; auditor; style 0
+N078,NSC cash and equivalents FY2025,Norfolk Southern,2025,"1,530",number,52,Transportation; cash; style 3
+N079,norfolk southern auditor 2020,Norfolk Southern,2020,KPMG LLP,text,38,Transportation; auditor; style 1
+N080,What was JB Hunt's total revenue in fiscal 2016?,JB Hunt,2016,"6,555,459",number,38,Transportation; revenue; style 0
+N081,2021 mein JB Hunt ka auditor kaun tha?,JB Hunt,2021,PricewaterhouseCoopers LLP,text,38,Transportation; auditor; style 2
+N082,old dominion freight line profit 2017,Old Dominion Freight Line,2017,"463,774",number,35,Transportation; net_income; style 1
+N083,Which firm audited ODFL in 2022?,Old Dominion Freight Line,2022,Ernst & Young LLP,text,51,Transportation; auditor; style 3
+N084,2018 mein Exxon Mobil ke total assets kitne the?,Exxon Mobil,2018,"346,196",number,70,Energy; total_assets; style 2
+N085,Who audited Exxon Mobil's financial statements for 2023?,Exxon Mobil,2023,PricewaterhouseCoopers LLP,text,84,Energy; auditor; style 0
+N086,COP operating cash flow FY2019,ConocoPhillips,2019,"11,104",number,86,Energy; operating_cash_flow; style 3
+N087,conocophillips auditor 2024,ConocoPhillips,2024,Ernst & Young LLP,text,77,Energy; auditor; style 1
+N088,What was EOG Resources' cash and cash equivalents in fiscal 2020?,EOG Resources,2020,"3,328,928",number,72,Energy; cash; style 0
+N089,2016 mein EOG Resources ka auditor kaun tha?,EOG Resources,2016,DELOITTE & TOUCHE LLP,text,58,Energy; auditor; style 2; FY2025 had no auditor signature
+N090,schlumberger revenue 2021,Schlumberger,2021,"22,929",number,31,Energy; revenue; style 1
+N091,Which firm audited SLB in 2016?,Schlumberger,2016,PricewaterhouseCoopers LLP,text,65,Energy; auditor; style 3
+N092,2022 mein Occidental Petroleum ka net income kitna tha?,Occidental Petroleum,2022,"13,304",number,69,Energy; net_income; style 2
+N093,Who audited Occidental Petroleum's financial statements for 2017?,Occidental Petroleum,2017,KPMG LLP,text,49,Energy; auditor; style 0
+N094,MPC total assets FY2023,Marathon Petroleum,2023,"85,987",number,83,Energy; total_assets; style 3
+N095,marathon petroleum auditor 2018,Marathon Petroleum,2018,PricewaterhouseCoopers LLP,text,98,Energy; auditor; style 1
+N096,What was Valero Energy's cash from operating activities in fiscal 2024?,Valero Energy,2024,"6,683",number,77,Energy; operating_cash_flow; style 0
+N097,2019 mein Valero Energy ka auditor kaun tha?,Valero Energy,2019,KPMG LLP,text,64,Energy; auditor; style 2
+N098,nextera energy how much cash 2025,NextEra Energy,2025,"2,812",number,77,Energy; cash; style 1
+N099,Who audited Duke Energy's financial statements for 2021?,Duke Energy,2021,Deloitte & Touche LLP,text,79,Energy; auditor; style 0
+N100,DIS total assets FY2018,Walt Disney,2018,"98,598",number,69,Media & Entertainment; total_assets; style 3; net_income had no verified figure in any year
+N101,walt disney auditor 2022,Walt Disney,2022,PricewaterhouseCoopers LLP,text,70,Media & Entertainment; auditor; style 1
+N102,What was Comcast's total assets in fiscal 2020?,Comcast,2020,"273,869",number,85,Media & Entertainment; total_assets; style 0; FY2018 had no verified figure
+N103,2023 mein Comcast ka auditor kaun tha?,Comcast,2023,Deloitte & Touche LLP,text,77,Media & Entertainment; auditor; style 2
+N104,warner bros discovery operating cash flow 2019,Warner Bros Discovery,2019,"3,399",number,71,Media & Entertainment; operating_cash_flow; style 1
+N105,Which firm audited WBD in 2024?,Warner Bros Discovery,2024,PricewaterhouseCoopers LLP,text,58,Media & Entertainment; auditor; style 3
+N106,2020 mein Charter Communications ke paas kitna cash tha?,Charter Communications,2020,998,number,76,Media & Entertainment; cash; style 2
+N107,EA revenue FY2021,Electronic Arts,2021,"5,629",number,67,Media & Entertainment; revenue; style 3
+N108,electronic arts auditor 2017,Electronic Arts,2017,KPMG LLP,text,82,Media & Entertainment; auditor; style 1; FY2016 had no auditor signature
+N109,What was Take-Two Interactive's net income in fiscal 2022?,Take-Two Interactive,2022,"418,022",number,57,Media & Entertainment; net_income; style 0
+N110,2017 mein Take-Two Interactive ka auditor kaun tha?,Take-Two Interactive,2017,Ernst & Young LLP,text,84,Media & Entertainment; auditor; style 2
+N111,live nation total assets 2023,Live Nation,2023,"19,074,045",number,52,Media & Entertainment; total_assets; style 1
+N112,Which firm audited LYV in 2018?,Live Nation,2018,Ernst & Young LLP,text,51,Media & Entertainment; auditor; style 3
+N113,2024 mein Omnicom ka operating cash flow kitna tha?,Omnicom,2024,"1,733.5",number,55,Media & Entertainment; operating_cash_flow; style 2
+N114,Who audited Omnicom's financial statements for 2019?,Omnicom,2019,KPMG LLP,text,48,Media & Entertainment; auditor; style 0
+N115,NYT cash and equivalents FY2025,New York Times,2025,"255,445",number,50,Media & Entertainment; cash; style 3

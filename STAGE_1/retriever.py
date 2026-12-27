@@ -1600,6 +1600,46 @@ def _show(question, response, label="Q", gold=None):
             print("    ✓ AUTO: the gold answer is in this result ->", r["gold_snippet"])
 
 
+def run_question_file(path, store, k=5, out="retriever_questions_results.json"):
+    """Every question of a gold CSV: is the gold answer in the top k (right company + year)? Prints Hit@1 and
+    Hit@k overall and by type, and the misses; writes the details to `out`. Nothing is tuned on these results."""
+    gold = load_gold(path)
+    if not gold:
+        raise SystemExit(f"No questions in {path}")
+    retriever = Retriever(store)
+    log = []
+    for q, row in gold.items():
+        resp = retriever.search(q, top_k=k)
+        ranks = gold_check(retriever, row, resp["results"]) if resp["matched"] else []
+        top = resp["results"][0] if resp["matched"] and resp["results"] else None
+        log.append({"id": row.get("id"), "question": q, "type": row.get("type"), "company": row.get("company"),
+                    "year": row.get("year"), "answer": row.get("answer"), "page": row.get("page"),
+                    "gold_ranks": ranks,
+                    "top1": (f"{top['company_display']} {top['year']} p{min(top['page_numbers'])}"
+                             if top and top.get("page_numbers") else "not found")})
+        print(f"{row.get('id', ''):>5}  {'#' + str(ranks[0]) if ranks else 'miss':>4}  {q[:80]}")
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(log, f, indent=2, ensure_ascii=False)
+
+    def line(name, xs):
+        if not xs:
+            return
+        h1 = sum(1 for x in xs if x["gold_ranks"] and x["gold_ranks"][0] == 1)
+        hk = sum(1 for x in xs if x["gold_ranks"])
+        print(f"  {name:<10} {len(xs):>4} questions   Hit@1 {h1:>4} ({100 * h1 / len(xs):.1f}%)   "
+              f"Hit@{k} {hk:>4} ({100 * hk / len(xs):.1f}%)")
+    print(f"\nRESULT ({path})")
+    line("all", log)
+    for t in sorted({x["type"] for x in log if x["type"]}):
+        line(t, [x for x in log if x["type"] == t])
+    miss = [x for x in log if not x["gold_ranks"]]
+    if miss:
+        print(f"\nMisses ({len(miss)}): expected -> what came first")
+        for x in miss:
+            print(f"  {x['id']}  {x['company']} {x['year']} '{x['answer']}' p{x['page']}  ->  {x['top1']}")
+    print(f"\nDetails: {out}")
+
+
 if __name__ == "__main__":
     try:
         sys.stdout.reconfigure(errors="replace")    # when output goes to a file (> out.txt), do not ✓ / ⚠️ crash on
@@ -1615,7 +1655,12 @@ if __name__ == "__main__":
     ap.add_argument("--off", default="", help="comma-separated features to switch off: " + ",".join(FEATURES))
     ap.add_argument("--test", action="store_true", help="run the TEST_QUESTIONS below (also the default with no question)")
     ap.add_argument("--gold", default="STAGE_1/test_questions.csv", help="CSV with gold answers (for the auto-check)")
+    ap.add_argument("--questions", default=None,
+                    help="run every question of this CSV (id,question,company,year,answer,type,page) and score it")
     a = ap.parse_args()
+    if a.questions:
+        run_question_file(a.questions, a.store, a.k or 5)
+        sys.exit(0)
     if not a.query and not a.test:                  # VS Code's ▷ Run (no arguments) -> test questions
         print('No question given, so running --test.  Your own question: python STAGE_1/retriever.py "..."')
         a.test = True
