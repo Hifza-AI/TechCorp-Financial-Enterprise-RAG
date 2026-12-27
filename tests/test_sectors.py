@@ -62,3 +62,8 @@ def test_load_and_companies_in(tmp_path, monkeypatch):
     assert S.companies_in("Technology", str(db)) == ["Apple", "Microsoft"]
     assert S.companies_in("Transportation", str(db)) == ["Union Pacific"]
     assert S.companies_in("Energy", str(db)) == []
+
+
+def test_company_count_is_the_same_everywhere():
+    import answer
+    assert S.N_COMPANIES == answer.N_COMPANIES == 110

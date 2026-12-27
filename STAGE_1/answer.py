@@ -32,6 +32,8 @@ import sys
 import time
 from pathlib import Path
 
+N_COMPANIES = 110        # companies covered (sectors.N_COMPANIES; kept here so answer.py stays light)
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 try:
@@ -1005,13 +1007,13 @@ def front_door(retriever, question):
                       "\"Compare Apple and Microsoft net income in 2024\" or \"Which year had Nike's highest revenue?\"",
                       "front door")
     if CREATIVE.search(q) or (not comps and OFF_TOPIC.search(q)):
-        return _reply(question, "I only answer questions about the 10-K filings of the 50 companies covered. "
+        return _reply(question, f"I only answer questions about the 10-K filings of the {N_COMPANIES} companies covered. "
                       "Try: \"What was Apple's revenue in 2024?\"", "front door")
     if not comps and FOLLOW_UP.search(q):
         return _reply(question, "Each question is answered on its own, so please name the company and the year, "
                       "for example: \"What was Apple's net income in 2024?\"", "front door")
     if not comps and ACROSS.search(q):
-        return _reply(question, "I compare named companies, up to four at a time, rather than ranking all 50 at once. "
+        return _reply(question, f"I compare named companies, up to four at a time, rather than ranking all {N_COMPANIES} at once. "
                       "Name the companies and the year, for example: \"Compare Walmart, Amazon and Costco revenue in "
                       "2024.\" Open Filings to see the companies covered.", "front door")
     return None
@@ -1052,7 +1054,7 @@ COVER_MAX_LEN = 120
 
 def not_covered(name):
     """Answer for a company that is not in the index, e.g. Tesla."""
-    return (f"{NOT_STATED} {name.strip().title()} is not one of the 50 companies covered, so there is no filing "
+    return (f"{NOT_STATED} {name.strip().title()} is not one of the {N_COMPANIES} companies covered, so there is no filing "
             f"to answer from. Open Filings to see the companies and years that are covered.")
 
 

@@ -69,4 +69,4 @@ def test_company_names_are_shown_cleanly():
 
 def test_a_company_outside_the_index_is_named_plainly():
     text = A.not_covered("tesla")
-    assert text.startswith(A.NOT_STATED) and "Tesla is not one of the 50 companies covered" in text
+    assert text.startswith(A.NOT_STATED) and "Tesla is not one of the 110 companies covered" in text

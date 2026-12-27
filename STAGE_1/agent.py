@@ -4,7 +4,7 @@ facts the answer will be written from. All numbers come from Python (analysis.py
 table); the LLM only writes the final answer from these facts (next step).
 
     plan.intent        tool                what it returns
-    sector_rank   ->   sector_rank         ranking of a sector (or of all 50), focused on what was asked
+    sector_rank   ->   sector_rank         ranking of a sector (or of all companies), focused on what was asked
                                            (overall score, revenue growth, or who is losing money)
     company_analysis   company_analysis    one company's 5-year picture + red flags + rank among its peers
     compare       ->   compare             the named companies side by side (when no single number is asked)
@@ -13,7 +13,7 @@ table); the LLM only writes the final answer from these facts (next step).
                   ->   rag                 the existing pipeline (answer.answer_one), unchanged
 
 Small sectors are handled honestly: a sector with fewer than MIN_PEERS companies says so, shows each company's
-own picture and its rank among all 50 companies instead of a ranking that means nothing.
+own picture and its rank among all companies instead of a ranking that means nothing.
 
 Try it (repo root):
     python STAGE_1/agent.py "tech mein top 5 companies kaun si hain"
@@ -93,9 +93,10 @@ def profile_line(p):
     L = p["latest"]
     lev = "negative equity" if L["negative_equity"] else (f"{L['leverage']:.1f}x" if L["leverage"] else "n/a")
     return (f"{p['company']} (FY{p['last_year']}): revenue {money(L['revenue'])}, growth per year "
-            f"{pct(p['revenue_cagr'])} over FY{p['first_year']}-FY{p['last_year']}, last-year growth {pct(yoy(p))}, "
+            f"{pct(p['revenue_cagr'])} over FY{p.get('growth_base', p['first_year'])}-FY{p['last_year']}, last-year growth {pct(yoy(p))}, "
             f"net income {money(L['net_income'])} (margin {pct(L['net_margin'])}), free cash flow {money(L['fcf'])}, "
-            f"liabilities/equity {lev}. Red flags: {'; '.join(p['red_flags']) or 'none'}.")
+            f"liabilities/equity {lev}. Red flags: {'; '.join(p['red_flags']) or 'none'}."
+            + "".join(f" Note: {n}." for n in p.get("notes", [])))
 
 
 def row(p, extra=None):
@@ -142,7 +143,7 @@ class Agent:
         return plan.period_years if plan.period_years and plan.period_years > 1 else 5
 
     def rank_in_all(self, company, years):
-        """Rank of one company among all 50 by the overall score -> (rank, total)."""
+        """Rank of one company among all companies by the overall score -> (rank, total)."""
         card = AN.scorecard(self.panel(), self.all_companies(), years)
         names = [r["company"] for r in card["ranking"]]
         return (names.index(company) + 1, len(names)) if company in names else (None, len(names))
@@ -155,9 +156,10 @@ class Agent:
             comps = sorted({c for s in plan.sectors for c in S.companies_in(s, self.db)})
             group = " and ".join(plan.sectors)
         else:
-            comps, group = self.all_companies(), "all 50 companies"
+            comps = self.all_companies()
+            group = f"all {len(comps)} companies"
             if plan.unknown_sectors:
-                res.notes.append(f"Ranked across all 50 companies instead of the '{plan.unknown_sectors[0]}' sector")
+                res.notes.append(f"Ranked across {group} instead of the '{plan.unknown_sectors[0]}' sector")
         if plan.sectors and len(comps) < MIN_PEERS:
             return self.small_sector(plan, comps, group, years, res)
 
@@ -197,8 +199,9 @@ class Agent:
 
     def small_sector(self, plan, comps, group, years, res):
         res.title = f"{group}: only {len(comps)} compan{'y' if len(comps) == 1 else 'ies'} in our data"
-        res.notes.append(f"{group} has only {len(comps)} of our 50 companies, so a sector ranking is not meaningful; "
-                         f"each company is shown with its rank among all 50 companies instead")
+        total = len(self.all_companies())
+        res.notes.append(f"{group} has only {len(comps)} of our {total} companies, so a sector ranking is not "
+                         f"meaningful; each company is shown with its rank among all {total} companies instead")
         for c in comps:
             p = AN.profile(self.panel(), c, years)
             if not p:

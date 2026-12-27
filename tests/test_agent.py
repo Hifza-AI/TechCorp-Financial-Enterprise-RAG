@@ -86,7 +86,7 @@ def test_recent_year_revenue_growth_across_all(agent):
 def test_small_sector_is_honest(agent):
     plan, res = run(agent, "energy sector ki top companies batao")
     assert res.companies == ["CHEVRON"]
-    assert any("only 1 of our 50 companies" in n for n in res.notes)
+    assert any("only 1 of our 7 companies" in n for n in res.notes)
     assert "Rank among all 7 companies" in res.lines[0]
 
 

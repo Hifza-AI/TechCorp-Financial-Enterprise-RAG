@@ -1,5 +1,5 @@
 """
-sectors.py  -  which sector each of our 50 companies belongs to.
+sectors.py  -  which sector each of our 110 companies belongs to.
 
 Why: questions like "top 5 tech companies" or "who is losing money in transportation" need ALL companies of a
 sector. Retrieval alone returns only the few passages that score highest, so it misses companies. With a sector
@@ -69,6 +69,8 @@ try:
     SECTORS.setdefault("FISV", "Payments & Fintech")
 except ImportError:                                   # pragma: no cover
     pass
+
+N_COMPANIES = 110        # 50 original + 60 added (add_companies.py); tests check it against sectors.csv
 
 # Words a user may type -> broad sector. Lower-case; matched as whole words. Roman Urdu comes in the query step.
 ALIASES = {

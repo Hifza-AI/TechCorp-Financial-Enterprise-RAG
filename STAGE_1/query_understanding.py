@@ -39,13 +39,13 @@ INTENT_HELP = {
     "lookup": "one fact or number from a filing (what was X's revenue in 2023)",
     "trend": "how one metric of one company moved over several years",
     "compare": "two or more named companies side by side",
-    "sector_rank": "rank or screen companies, of one sector or of all 50 (top 5 tech, any five companies whose "
+    "sector_rank": "rank or screen companies, of one sector or of all of them (top 5 tech, any five companies whose "
                    "revenue grew, who is losing money in transport)",
     "company_analysis": "overall picture of one company: how it is doing, what is going on",
     "why": "the reasons behind a change (why did revenue fall)",
     "advice": "should I invest / which company is better to invest in",
     "about": "about this assistant itself: who are you, who built you, where do your answers come from",
-    "out_of_scope": "not about our 50 companies' filings (weather, other companies like Tesla, general chat)",
+    "out_of_scope": "not about our companies' filings (weather, other companies like Tesla, general chat)",
 }
 # Our metric keys (financials_db.METRIC_LABELS) and the words people use for them.
 METRICS = ("revenue", "net_income", "operating_income", "gross_profit", "eps_diluted", "rnd", "total_assets",
@@ -191,7 +191,7 @@ def rules_plan(question, aliases=None):
         mets.append("net_income")
     notes = [f"FY{y} is outside the filings we have (FY2016-FY2026)" for y in years if y not in COVERED_YEARS]
     if unknown:
-        notes.append(f"No '{unknown[0]}' sector in our 50 companies; sectors covered: {', '.join(S.all_sectors())}")
+        notes.append(f"No '{unknown[0]}' sector in our {S.N_COMPANIES} companies; sectors covered: {', '.join(S.all_sectors())}")
     return QueryPlan(intent=intent, companies=comps, sectors=secs, metrics=mets, years=years, period_years=period,
                      rewritten=question.strip(), unknown_sectors=unknown, notes=notes, source="rules")
 
