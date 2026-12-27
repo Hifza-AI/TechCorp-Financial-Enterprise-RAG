@@ -1,0 +1,45 @@
+id,question,company,year,answer,type,page,notes
+V01,Compare General Dynamics' and L3Harris' net income in 2017.,General Dynamics|L3Harris,2017,"2,912|553",compare,General Dynamics p55; L3Harris p65,"Aerospace & Defense; two companies, one year"
+V02,Textron vs TransDigm revenue 2018,Textron|TransDigm,2018,"13,972|3,811,126",compare,Textron p38; TransDigm p85,"Aerospace & Defense; two companies, one year"
+V03,Compare Procter & Gamble's and PepsiCo's revenue in 2019.,Procter & Gamble|PepsiCo,2019,"67,684|67,161",compare,Procter & Gamble p38; PepsiCo p93,"Consumer Goods; two companies, one year"
+V04,Church & Dwight vs Estee Lauder total assets 2020,Church & Dwight|Estee Lauder,2020,"7,414.5|17,781",compare,Church & Dwight p52; Estee Lauder p90,"Consumer Goods; two companies, one year"
+V05,Compare Exxon Mobil's and ConocoPhillips' total assets in 2021.,Exxon Mobil|ConocoPhillips,2021,"338,923|90,661",compare,Exxon Mobil p86; ConocoPhillips p86,"Energy; two companies, one year"
+V06,Schlumberger vs Occidental Petroleum operating cash flow 2022,Schlumberger|Occidental Petroleum,2022,"3,720|16,810",compare,Schlumberger p32; Occidental Petroleum p72,"Energy; two companies, one year"
+V07,Compare Walt Disney's and Comcast's operating cash flow in 2023.,Walt Disney|Comcast,2023,"9,866|28,501",compare,Walt Disney p88; Comcast p80,"Media & Entertainment; two companies, one year"
+V08,Charter Communications vs Electronic Arts net income 2024,Charter Communications|Electronic Arts,2024,"5,083|1,273",compare,Charter Communications p124; Electronic Arts p56,"Media & Entertainment; two companies, one year"
+V09,Compare Visa's and Mastercard's net income in 2025.,Visa|Mastercard,2025,"20,058|14,968",compare,Visa p62; Mastercard p70,"Payments & Fintech; two companies, one year"
+V10,Fiserv vs Global Payments revenue 2017,Fiserv|Global Payments,2017,"5,696|3,975,163",compare,Fiserv p30; Global Payments p52,"Payments & Fintech; two companies, one year"
+V11,Compare McDonalds' and Yum Brands' revenue in 2018.,McDonalds|Yum Brands,2018,"21,025.2|5,688",compare,McDonalds p43; Yum Brands p58,"Restaurants; two companies, one year"
+V12,Dominos Pizza vs Wendys total assets 2019,Dominos Pizza|Wendys,2019,"1,382,092|4,994,529",compare,Dominos Pizza p46; Wendys p62,"Restaurants; two companies, one year"
+V13,Compare Target's and Lowes' total assets in 2020.,Target|Lowes,2020,"51,248|46,735",compare,Target p40; Lowes p43,"Retail & E-commerce; two companies, one year"
+V14,Dollar General vs Target operating cash flow 2021,Dollar General|Target,2021,"2,865,811|8,625",compare,Dollar General p80; Target p42,"Retail & E-commerce; two companies, one year"
+V15,Compare Delta Air Lines' and United Airlines' operating cash flow in 2022.,Delta Air Lines|United Airlines,2022,"6,363|6,066",compare,Delta Air Lines p69; United Airlines p66,"Transportation; two companies, one year"
+V16,United Parcel Service vs CSX net income 2023,United Parcel Service|CSX,2023,"6,708|3,715",compare,United Parcel Service p70; CSX p53,"Transportation; two companies, one year"
+V17,What was Target's net profit margin in 2017?,Target,2017,"2,934|71,879",calc,p37; p36,Retail & E-commerce; needs net income and revenue
+V18,2017 mein Visa ka net margin kitna tha?,Visa,2017,"6,699|18,358",calc,p57; p57,Payments & Fintech; needs net income and revenue
+V19,What was Jack Henry's net profit margin in 2023?,Jack Henry,2023,"366,646|2,077,702",calc,p37; p37,Payments & Fintech; needs net income and revenue
+V20,What was FedEx's net profit margin in 2022?,FedEx,2022,"3,826|93,512",calc,p80; p80,Transportation; needs net income and revenue
+V21,2017 mein Charter Communications ka net margin kitna tha?,Charter Communications,2017,"9,895|41,581",calc,p81; p81,Media & Entertainment; needs net income and revenue
+V22,What is Lowes' latest total assets?,Lowes,2025,"54,144",latest,42,Retail & E-commerce; newest fiscal year (FY2025)
+V23,What are Dollar General's current cash and cash equivalents?,Dollar General,2025,"1,138,501",latest,77,Retail & E-commerce; newest fiscal year (FY2025)
+V24,What is TransDigm's latest total assets?,TransDigm,2026,"28,014",latest,26,Aerospace & Defense; newest fiscal year (FY2026)
+V25,What are PepsiCo's current cash and cash equivalents?,PepsiCo,2025,"9,159",latest,115,Consumer Goods; newest fiscal year (FY2025)
+V26,estee lauder revenue,Estee Lauder,2026,"15,049",latest,86,Consumer Goods; newest fiscal year (FY2026)
+V27,What is Mastercard's latest total assets?,Mastercard,2025,"54,157",latest,72,Payments & Fintech; newest fiscal year (FY2025)
+V28,What are Fidelity National Information Services' current cash and cash equivalents?,Fidelity National Information Services,2025,599,latest,54,Payments & Fintech; newest fiscal year (FY2025)
+V29,western union revenue,Western Union,2025,"4,050.7",latest,69,Payments & Fintech; newest fiscal year (FY2025)
+V30,What is Darden Restaurants' latest total assets?,Darden Restaurants,2026,"12,862.4",latest,55,Restaurants; newest fiscal year (FY2026)
+V31,What is United Parcel Service's latest total assets?,United Parcel Service,2025,"73,090",latest,68,Transportation; newest fiscal year (FY2025)
+V32,What are JB Hunt's current cash and cash equivalents?,JB Hunt,2025,"17,284",latest,41,Transportation; newest fiscal year (FY2025)
+V33,conocophillips revenue,ConocoPhillips,2025,"58,944",latest,42,Energy; newest fiscal year (FY2025)
+V34,What is Occidental Petroleum's latest total assets?,Occidental Petroleum,2025,"84,186",latest,61,Energy; newest fiscal year (FY2025)
+V35,What are NextEra Energy's current cash and cash equivalents?,NextEra Energy,2025,"2,812",latest,77,Energy; newest fiscal year (FY2025)
+V36,comcast revenue,Comcast,2025,"123,707",latest,71,Media & Entertainment; newest fiscal year (FY2025)
+V37,What is Electronic Arts' latest total assets?,Electronic Arts,2026,"13,131",latest,56,Media & Entertainment; newest fiscal year (FY2026)
+V38,What are Omnicom's current cash and cash equivalents?,Omnicom,2025,"6,881.1",latest,48,Media & Entertainment; newest fiscal year (FY2025)
+V39,What was Visa's revenue in 2031?,,,NOT_FOUND,out_of_scope,,"added company, future year"
+V40,Coca-Cola net income 2012,,,NOT_FOUND,out_of_scope,,"added company, year before the data"
+V41,What were Kroger's total assets in 2023?,,,NOT_FOUND,out_of_scope,,"grocer, not in the index"
+V42,ford motor revenue 2022,,,NOT_FOUND,out_of_scope,,"car maker, not in the index, lower case"
+V43,Who audited Tesla in 2021?,,,NOT_FOUND,out_of_scope,,not in the index
+V44,UNH net income 2024,,,NOT_FOUND,out_of_scope,,ticker of a company not in the index
