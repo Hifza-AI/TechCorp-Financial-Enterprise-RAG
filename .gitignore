@@ -33,3 +33,4 @@ STAGE_1/logs/archive/local/
 STAGE_1/logs/
 retriever_test_results.json
 STAGE_1/models/
+STAGE_1/data_health.csv
