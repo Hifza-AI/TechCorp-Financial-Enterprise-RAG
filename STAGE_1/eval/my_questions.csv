@@ -1,0 +1,31 @@
+id,question,company,year,answer,type,page,notes
+M001,,PepsiCo,2016,,number,20,Consumer Goods; random page; seed 2027
+M002,,Charter Communications,2016,,number,4,Media & Entertainment; random page; seed 2027
+M003,,EOG Resources,2021,,compare,85,Energy; vs Valero Energy 2021 page 69; seed 2027
+M004,,TJX Companies,2021,,number,68,Retail & E-commerce; random page; seed 2027
+M005,,ConocoPhillips,2022,,compare,127,Energy; vs Marathon Petroleum 2022 page 30; seed 2027
+M006,,Take-Two Interactive,2023,,text,63,Media & Entertainment; random page; seed 2027
+M007,,Huntington Ingalls,2018,,text,65,Aerospace & Defense; random page; seed 2027
+M008,,Occidental Petroleum,2020,,text,65,Energy; random page; seed 2027
+M009,,United Airlines,2025,,text,7,Transportation; random page; seed 2027
+M010,,Church & Dwight,2023,,compare,93,Consumer Goods; vs Clorox 2023 page 85; seed 2027
+M011,,Textron,2025,,number,75,Aerospace & Defense; random page; seed 2027
+M012,,United Parcel Service,2018,,text,58,Transportation; random page; seed 2027
+M013,,NextEra Energy,2021,,number,99,Energy; random page; seed 2027
+M014,,Exxon Mobil,2019,,text,16,Energy; random page; seed 2027
+M015,,Lowes,2018,,compare,43,Retail & E-commerce; vs Best Buy 2018 page 58; seed 2027
+M016,,New York Times,2018,,text,89,Media & Entertainment; random page; seed 2027
+M017,,Omnicom,2020,,text,32,Media & Entertainment; random page; seed 2027
+M018,,Delta Air Lines,2018,,text,36,Transportation; random page; seed 2027
+M019,,Wendys,2025,,text,58,Restaurants; random page; seed 2027
+M020,,Live Nation,2020,,text,49,Media & Entertainment; random page; seed 2027
+M021,,Jack Henry,2020,,number,56,Payments & Fintech; random page; seed 2027
+M022,,Cracker Barrel,2025,,compare,7,Restaurants; vs Papa Johns 2025 page 29; seed 2027
+M023,,Coca-Cola,2023,,number,21,Consumer Goods; random page; seed 2027
+M024,,L3Harris,2020,,number,114,Aerospace & Defense; random page; seed 2027
+M025,,Schlumberger,2018,,number,13,Energy; random page; seed 2027
+M026,,McDonalds,2022,,number,41,Restaurants; random page; seed 2027
+M027,,Texas Roadhouse,2020,,number,30,Restaurants; random page; seed 2027
+M028,,Darden Restaurants,2021,,number,49,Restaurants; random page; seed 2027
+M029,,Global Payments,2025,,compare,28,Payments & Fintech; vs Fidelity National Information Services 2025 page 53; seed 2027
+M030,,TransDigm,2021,,text,91,Aerospace & Defense; random page; seed 2027
