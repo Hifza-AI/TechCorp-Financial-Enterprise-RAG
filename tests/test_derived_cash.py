@@ -22,13 +22,15 @@ def test_total_minus_restricted_parts():
                    # the next 10-K repeats FY2024 as its prior year: the first report wins
                    (F.TOTAL_CASH, 7.1e9, "2024-12-31", "A25", "2026-02-20"),
                    ("RestrictedCashCurrent", 0.5e9, "2024-12-31", "A25", "2026-02-20")])
-    v, accn, end = F.derived_cash(con, "CHEVRON", 2024)
-    assert v == 5.5e9 and accn == "A24" and end.year == 2024
+    v, accn, end, parts = F.derived_cash(con, "CHEVRON", 2024)
+    assert v == 5.5e9 and accn == "A24" and end.year == 2024 and parts
 
 
-def test_no_restricted_part_means_no_guess():
+def test_total_alone_is_used_and_marked():
+    # no restricted cash tagged (most companies with none): the total is the cash, and the result says so
     con = db_with([(F.TOTAL_CASH, 7.0e9, "2024-12-31", "A24", "2025-02-20")])
-    assert F.derived_cash(con, "CHEVRON", 2024) is None
+    v, accn, end, parts = F.derived_cash(con, "CHEVRON", 2024)
+    assert v == 7.0e9 and not parts
 
 
 def test_other_years_are_not_used():

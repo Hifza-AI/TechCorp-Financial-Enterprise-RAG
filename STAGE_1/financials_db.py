@@ -133,10 +133,10 @@ DERIVED_CASH = f"{TOTAL_CASH} minus restricted cash"
 
 
 def derived_cash(con, comp, fy, off=0):
-    """Cash & equivalents when a company stops tagging it on its own (Chevron from 2024 tags only "cash +
-    restricted cash" and the restricted parts): total minus the restricted parts, all from the same 10-K and
-    the same year-end. Only when at least one restricted part is tagged; otherwise the total may include
-    restricted cash we cannot take out. -> (value, accn, end) or None."""
+    """Cash & equivalents when a company does not tag it on its own. From the same 10-K and the same year-end:
+        total cash incl. restricted cash  minus  the restricted parts        (Chevron 2024+)
+        total cash incl. restricted cash, when no restricted part is tagged  (most companies with none)
+    -> (value, accn, end, restricted_tagged) or None. The first-reported 10-K wins."""
     got = {}
     for concept, value, e, filed, accn in con.execute(
             f"SELECT concept, value, end, filed, accn FROM xbrl_facts WHERE company=? AND unit='USD' "
@@ -147,12 +147,12 @@ def derived_cash(con, comp, fy, off=0):
             got.setdefault((accn, e), {}).setdefault(concept, (value, filed or ""))
     best = None
     for (accn, e), cs in got.items():
-        if TOTAL_CASH not in cs or not any(r in cs for r in RESTRICTED):
+        if TOTAL_CASH not in cs:
             continue
         filed = cs[TOTAL_CASH][1]
-        if best is None or filed < best[0]:                   # as first reported
-            restricted = sum(cs[r][0] for r in RESTRICTED if r in cs)
-            best = (filed, cs[TOTAL_CASH][0] - restricted, accn, e)
+        if best is None or filed < best[0]:
+            parts = [cs[r][0] for r in RESTRICTED if r in cs]
+            best = (filed, cs[TOTAL_CASH][0] - sum(parts), accn, e, bool(parts))
     return best[1:] if best and best[1] >= 0 else None
 
 
@@ -303,17 +303,29 @@ def build(db):
                 rows[(comp, fy, metric)] = (v, "sec_only", "sec", files[(comp, fy)], None, None, None, None, c,
                                             sec_url(cik.get(comp), a), f"no PDF row; SEC value from {where}")
 
-    # cash & equivalents still missing: total cash minus restricted cash, from the SEC (Chevron 2024+)
+    # cash & equivalents missing or only from the PDF without an SEC check: computed from the SEC's cash total
     for comp, fy in files:
-        if (comp, fy, "cash") in rows:
+        cur = rows.get((comp, fy, "cash"))
+        if cur is not None and cur[1] in ("sec_verified", "sec_only"):
             continue
         dc = derived_cash(con, comp, fy, offs.get(comp, 0))
-        if dc:
-            v, a, e = dc
-            fallback_n += 1
+        if not dc:
+            continue
+        v, a, e, parts = dc
+        if (not parts and cur is not None and cur[1] == "pdf_verified" and cur[0] and v
+                and not matches(cur[0], v, "cash") and 0.8 <= abs(cur[0]) / v <= 1.0):
+            continue    # a little below the total = cash without the restricted part: the self-checked PDF number
+            #             is kept. Far away (Hershey: thousands read as millions) -> the SEC total is used.
+        fallback_n += 1
+        concept = DERIVED_CASH if parts else TOTAL_CASH
+        how = ("cash + restricted cash, minus restricted cash" if parts else
+               "the SEC tags only cash incl. restricted cash (no restricted cash tagged)")
+        if cur is not None and cur[0] is not None and matches(cur[0], v, "cash"):
+            rows[(comp, fy, "cash")] = (v, "sec_verified", "pdf+sec") + cur[3:8] + (
+                concept, sec_url(cik.get(comp), a), f"PDF matches the SEC: {how}")
+        else:
             rows[(comp, fy, "cash")] = (v, "sec_only", "sec", files[(comp, fy)], None, None, None, None,
-                                        DERIVED_CASH, sec_url(cik.get(comp), a),
-                                        "computed from the SEC: cash + restricted cash, minus restricted cash")
+                                        concept, sec_url(cik.get(comp), a), f"computed from the SEC: {how}")
 
     # sanity guard: a PDF-only number more than 5x away from the company's SEC numbers (same metric) -> pdf_suspect
     # (e.g. Boeing "total assets" taken from a small segment balance sheet, which passes its own checks)
