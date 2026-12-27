@@ -32,7 +32,7 @@ import time
 from pathlib import Path
 from typing import List
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 HERE = Path(__file__).resolve().parent
 CHUNKS = HERE / "chunks"
@@ -57,15 +57,31 @@ USD_PER_M = {"input": 0.04, "output": 0.17}       # OpenRouter gpt-oss-120b list
 
 # ---------- schema ----------
 
+def _ids(v):
+    """Passage ids as the model wrote them: [12, 14], ["C12", "14"], "C12" or 12 -> [12, 14]."""
+    if v is None:
+        return []
+    out = []
+    for x in v if isinstance(v, (list, tuple)) else [v]:
+        m = re.search(r"\d+", str(x))
+        if m:
+            out.append(int(m.group(0)))
+    return out
+
+
 class Point(BaseModel):
     text: str
     c: List[int] = Field(default_factory=list)     # passage ids [C#] it came from -> pages
+
+    _fix_c = field_validator("c", mode="before")(lambda cls, v: _ids(v))
 
 
 class Segment(BaseModel):
     name: str
     note: str = ""
     c: List[int] = Field(default_factory=list)
+
+    _fix_c = field_validator("c", mode="before")(lambda cls, v: _ids(v))
 
 
 class Summary(BaseModel):
@@ -185,8 +201,9 @@ def render(items):
 
 SYSTEM = """You are a careful financial analyst. You summarise one company's 10-K annual report from the passages
 given. Use ONLY these passages. Every point must cite the passage ids it came from, e.g. "c": [12, 14].
-Do not state financial totals (total revenue, net income, total cash); those come from another source. Mention a
-percentage or amount only when it explains a cause. Write short, plain English sentences. Reply with JSON only."""
+Never write a dollar amount: 10-Ks often give amounts in thousands without saying so next to the number, so a
+copied amount can be 1,000 times off. Dollar figures come from the SEC-checked table instead. Explain with
+percentages ("sales rose 14%") or words (rose, fell, doubled, halved). Write short, plain English sentences. Reply with JSON only."""
 
 FIELDS = """  "business": what the company does, main products / services, customers, markets (3-6 points)
   "segments": [{"name": ..., "note": what it does and how it did this year, "c": [...]}]
@@ -226,14 +243,29 @@ Reply with ONE JSON object with exactly these keys:
 
 # ---------- model ----------
 
+def _shape(key, v):
+    """Small slips in a reply's shape: one point instead of a list, a plain sentence instead of {"text": ...}."""
+    if isinstance(v, (dict, str)):
+        v = [v]
+    if not isinstance(v, list):
+        return []
+    out = []
+    for x in v:
+        if isinstance(x, str) and x.strip():
+            x = {"name": x, "note": ""} if key == "segments" else {"text": x}
+        if isinstance(x, dict):
+            out.append(x)
+    return out
+
+
 def parse(text):
     m = re.search(r"\{.*\}", text or "", re.S)
     if not m:
         return None
     try:
         raw = json.loads(m.group(0))
-        return Summary(**{k: v for k, v in raw.items() if k in Summary.model_fields})
-    except (json.JSONDecodeError, ValidationError, TypeError):
+        return Summary(**{k: _shape(k, v) for k, v in raw.items() if k in Summary.model_fields})
+    except (json.JSONDecodeError, ValidationError, TypeError, AttributeError):
         return None
 
 
@@ -254,12 +286,14 @@ def default_chain():
 class Usage:
     def __init__(self):
         self.calls, self.chars_in, self.chars_out, self.models = 0, 0, 0, set()
+        self.last = ("", "")                         # (model, text) of the last reply, to explain a failure
 
     def add(self, model, prompt, text):
         self.calls += 1
         self.chars_in += len(prompt) + len(SYSTEM)
         self.chars_out += len(text or "")
         self.models.add(model)
+        self.last = (model, text or "")
 
     def dollars(self):
         return (self.chars_in / 4 / 1e6) * USD_PER_M["input"] + (self.chars_out / 4 / 1e6) * USD_PER_M["output"]
@@ -277,6 +311,59 @@ def ask(llm, prompt, usage, tries=2):
 
 
 # ---------- one filing ----------
+
+LOGS = HERE / "logs"
+
+
+def failed_reply(usage, path, part):
+    """Save the last reply that was not valid JSON (STAGE_1/logs, not in git) and say what it looked like."""
+    model, text = usage.last
+    note = (f"\n  model: {model or '?'}, reply length: {len(text)} characters"
+            + (", CUT at the token limit" if "too long and was cut" in text else "")
+            + (", EMPTY reply" if not text.strip() else ""))
+    try:
+        LOGS.mkdir(parents=True, exist_ok=True)
+        f = LOGS / f"summary_fail_{re.sub(r'[^\w.-]', '_', filing_id(path))}_{part}.txt"
+        f.write_text(f"model: {model}\n\n{text}", encoding="utf-8")
+        note += f"\n  the reply is saved in {f}"
+    except OSError:
+        pass
+    return note
+
+# Tested on Woodward FY2025: even when told not to, the model copied "$172,857" (really $172.9 million), wrote
+# "$172 K", and once "$327 billion" for $327 million. A wrong unit cannot be caught, so no dollar amount is kept.
+DOLLAR = re.compile(r"\$\s?\d")
+CLAUSE = re.compile(r"(?<=[.;])\s+")
+
+
+def strip_amounts(text):
+    """(text without the sentences / clauses that carry a dollar amount, removed parts)."""
+    keep, gone = [], []
+    for part in CLAUSE.split(text or ""):
+        (gone if DOLLAR.search(part) else keep).append(part)
+    out = " ".join(keep).strip()
+    if out and out[-1] == ";":
+        out = out[:-1] + "."
+    if gone and out:
+        out = out[0].upper() + out[1:]
+    return out, gone
+
+
+def remove_amounts(result):
+    """Takes every dollar amount out of a summary; returns what was removed (kept in the file for review)."""
+    removed = []
+    for key in Summary.model_fields:
+        kept = []
+        for p in result.get(key) or []:
+            field = "note" if key == "segments" else "text"
+            text, gone = strip_amounts(p.get(field, ""))
+            removed += [f"{key}: {g}" for g in gone]
+            if text or key == "segments":
+                p[field] = text
+                kept.append(p)
+        result[key] = kept
+    return removed
+
 
 def pages_of(points, page_map):
     out = []
@@ -307,7 +394,7 @@ def summarize_filing(path, llm, usage=None, out_dir=OUT):
         for piece in pieces(items, BUDGET[part]):
             model, s = ask(llm, piece_prompt(company, year, part, render(piece)), usage)
             if s is None:
-                raise RuntimeError(f"no valid JSON for {part} of {filing_id(path)}")
+                raise RuntimeError(f"no valid JSON for {part} of {filing_id(path)}" + failed_reply(usage, path, part))
             models.add(model)
             partial.append(s.model_dump(exclude_defaults=True))
     if not partial:
@@ -318,13 +405,14 @@ def summarize_filing(path, llm, usage=None, out_dir=OUT):
     else:
         model, final = ask(llm, merge_prompt(company, year, partial, prior_risks(company_dir, year)), usage)
         if final is None:
-            raise RuntimeError(f"no valid JSON when merging {filing_id(path)}")
+            raise RuntimeError(f"no valid JSON when merging {filing_id(path)}" + failed_reply(usage, path, "merge"))
         models.add(model)
     result = {"schema": SCHEMA_VERSION, "company": company, "fiscal_year": year, "file": filing_id(path),
               "models": sorted(models), "created": time.strftime("%Y-%m-%d %H:%M"),
               "passages": {p: len(v) for p, v in parts.items()}}
     for key in Summary.model_fields:
         result[key] = pages_of(getattr(final, key), page_map)
+    result["removed_amounts"] = remove_amounts(result)
     company_dir.mkdir(parents=True, exist_ok=True)
     out = company_dir / f"{filing_id(path)}.json"
     out.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -353,9 +441,9 @@ def print_summary(s):
             print(f"    - {label}  (p. {', '.join(map(str, p['pages'])) or '?'})")
 
 
-def make_llm(clients, chain):
+def make_llm(clients, chain, log=lambda *a: None):
     def llm(prompt, system):
-        return chain.generate(clients, prompt, system=system, log=lambda *a: None)
+        return chain.generate(clients, prompt, system=system, log=log)
     return llm
 
 
@@ -388,8 +476,13 @@ def cmd_one(a):
     clients, chain = default_chain()
     usage = Usage()
     t0 = time.time()
-    out, result = summarize_filing(path, make_llm(clients, chain), usage)
+    print(f"models in order: {', '.join(chain.models)}")
+    out, result = summarize_filing(path, make_llm(clients, chain, log=print), usage)
     print_summary(result)
+    if result.get("removed_amounts"):
+        print("\n  REMOVED (dollar amounts; the unit cannot be trusted):")
+        for w in result["removed_amounts"]:
+            print(f"    - {w}")
     print(f"\n-> {out}\n{usage.calls} calls, {time.time() - t0:.0f} s, about ${usage.dollars():.3f} "
           f"if paid ({', '.join(sorted(usage.models))})")
 
@@ -410,8 +503,9 @@ def cmd_run(a):
     for i, f in enumerate(todo, 1):
         t0 = time.time()
         try:
-            summarize_filing(f, llm, usage)
-            print(f"[{i}/{len(todo)}] {filing_id(f):<45} {time.time() - t0:5.0f} s   total about ${usage.dollars():.2f}")
+            _, res = summarize_filing(f, llm, usage)
+            warn = f"   {len(res['removed_amounts'])} amount(s) removed" if res.get("removed_amounts") else ""
+            print(f"[{i}/{len(todo)}] {filing_id(f):<45} {time.time() - t0:5.0f} s   total about ${usage.dollars():.2f}{warn}")
         except A.DailyQuota:
             print("All models are at their limit (or out of credits) -- stopping; run again later to continue.")
             break

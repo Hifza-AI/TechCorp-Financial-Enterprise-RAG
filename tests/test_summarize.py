@@ -119,3 +119,58 @@ def test_badly_labelled_filing_gets_parts_from_lower_headings(tmp_path):
     parts, _ = SM.passages(p)
     assert len(parts["business"]) == 6 and len(parts["mdna"]) == 7
     assert all(pg != [40] for _, pg, _ in parts["business"] + parts["mdna"])     # notes never become MD&A
+
+
+def test_ids_written_as_strings_are_read():
+    s = SM.parse('{"business": [{"text": "Makes valves.", "c": ["C12", "14"]}], '
+                 '"segments": [{"name": "Aero", "note": "Grew.", "c": "C3"}]}')
+    assert s.business[0].c == [12, 14] and s.segments[0].c == [3]
+
+
+def test_small_shape_slips_are_accepted():
+    s = SM.parse('```json\n{"business": "Makes valves.", "risks": ["Supply chain.", {"text": "Debt.", "c": [2]}], '
+                 '"segments": ["Aerospace"]}\n```')
+    assert s.business[0].text == "Makes valves." and s.business[0].c == []
+    assert [r.text for r in s.risks] == ["Supply chain.", "Debt."]
+    assert s.segments[0].name == "Aerospace"
+
+
+def test_failure_says_what_came_back_and_saves_it(filing, tmp_path, monkeypatch):
+    monkeypatch.setattr(SM, "LOGS", tmp_path / "logs")
+    with pytest.raises(RuntimeError) as e:
+        SM.summarize_filing(filing, fake_llm(["I cannot help with that."]), out_dir=tmp_path / "summaries")
+    msg = str(e.value)
+    assert "model: fake" in msg and "reply length: 24" in msg
+    saved = list((tmp_path / "logs").glob("summary_fail_*.txt"))
+    assert saved and "I cannot help" in saved[0].read_text(encoding="utf-8")
+
+
+def test_empty_reply_is_named(filing, tmp_path, monkeypatch):
+    monkeypatch.setattr(SM, "LOGS", tmp_path / "logs")
+    with pytest.raises(RuntimeError, match="EMPTY reply"):
+        SM.summarize_filing(filing, fake_llm([""]), out_dir=tmp_path / "summaries")
+
+
+def test_dollar_amounts_are_removed_percentages_kept():
+    res = {"capital": [{"text": "Repurchased $172,857 of common stock.", "pages": [54]},
+                       {"text": "Total debt was $702 M; the company repaid notes.", "pages": [53]}],
+           "segments": [{"name": "Aero", "note": "Sales rose 14%. Capex was $12.5 million.", "pages": [5]}],
+           "risks": [{"text": "Cash was $327 billion at year-end.", "pages": [9]},
+                     {"text": "Prices rose 14%.", "pages": [9]}]}
+    gone = SM.remove_amounts(res)
+    assert [p["text"] for p in res["capital"]] == ["The company repaid notes."]
+    assert res["segments"][0]["note"] == "Sales rose 14%."
+    assert [p["text"] for p in res["risks"]] == ["Prices rose 14%."]
+    assert len(gone) == 4 and any("$327 billion" in g for g in gone)
+
+
+def test_summary_records_removed_amounts(filing, tmp_path):
+    bad = json.dumps({"capital": [{"text": "Repurchased $172,857 of stock.", "c": [5]},
+                                  {"text": "Dividends rose 10%.", "c": [5]}]})
+    _, s = SM.summarize_filing(filing, fake_llm([bad]), out_dir=tmp_path / "summaries")
+    assert [p["text"] for p in s["capital"]] == ["Dividends rose 10%."]
+    assert "$172,857" in s["removed_amounts"][0]
+
+
+def test_prompt_forbids_dollar_amounts():
+    assert "Never write a dollar amount" in SM.SYSTEM and "thousands" in SM.SYSTEM
