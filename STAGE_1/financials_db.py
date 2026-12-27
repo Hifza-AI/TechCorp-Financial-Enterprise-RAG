@@ -127,6 +127,35 @@ def sec_fallback(con, comp, fy, metric, off=0):
     return None
 
 
+TOTAL_CASH = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+RESTRICTED = ("RestrictedCashCurrent", "RestrictedCashNoncurrent", "RestrictedCashAndCashEquivalentsAtCarryingValue")
+DERIVED_CASH = f"{TOTAL_CASH} minus restricted cash"
+
+
+def derived_cash(con, comp, fy, off=0):
+    """Cash & equivalents when a company stops tagging it on its own (Chevron from 2024 tags only "cash +
+    restricted cash" and the restricted parts): total minus the restricted parts, all from the same 10-K and
+    the same year-end. Only when at least one restricted part is tagged; otherwise the total may include
+    restricted cash we cannot take out. -> (value, accn, end) or None."""
+    got = {}
+    for concept, value, e, filed, accn in con.execute(
+            f"SELECT concept, value, end, filed, accn FROM xbrl_facts WHERE company=? AND unit='USD' "
+            f"AND form LIKE '10-K%' AND start IS NULL AND concept IN ({','.join('?' * (1 + len(RESTRICTED)))}) "
+            f"AND substr(end, 1, 4) IN (?, ?)", (comp, TOTAL_CASH, *RESTRICTED, str(fy + off), str(fy + off + 1))):
+        e = d(e)
+        if e and fy_of(e) == fy + off:
+            got.setdefault((accn, e), {}).setdefault(concept, (value, filed or ""))
+    best = None
+    for (accn, e), cs in got.items():
+        if TOTAL_CASH not in cs or not any(r in cs for r in RESTRICTED):
+            continue
+        filed = cs[TOTAL_CASH][1]
+        if best is None or filed < best[0]:                   # as first reported
+            restricted = sum(cs[r][0] for r in RESTRICTED if r in cs)
+            best = (filed, cs[TOTAL_CASH][0] - restricted, accn, e)
+    return best[1:] if best and best[1] >= 0 else None
+
+
 def prior_in_filing(con, comp, accn, concept, metric, end=None):
     """The prior year's number in this same filing (accn): same concept, period ending ~1 year earlier. If the
     company changed its accounting (e.g. ASC 606) this is the restated number, so year-on-year change is right."""
@@ -273,6 +302,18 @@ def build(db):
                 where = "this year's own 10-K" if own and own[0] == a else "a later 10-K"
                 rows[(comp, fy, metric)] = (v, "sec_only", "sec", files[(comp, fy)], None, None, None, None, c,
                                             sec_url(cik.get(comp), a), f"no PDF row; SEC value from {where}")
+
+    # cash & equivalents still missing: total cash minus restricted cash, from the SEC (Chevron 2024+)
+    for comp, fy in files:
+        if (comp, fy, "cash") in rows:
+            continue
+        dc = derived_cash(con, comp, fy, offs.get(comp, 0))
+        if dc:
+            v, a, e = dc
+            fallback_n += 1
+            rows[(comp, fy, "cash")] = (v, "sec_only", "sec", files[(comp, fy)], None, None, None, None,
+                                        DERIVED_CASH, sec_url(cik.get(comp), a),
+                                        "computed from the SEC: cash + restricted cash, minus restricted cash")
 
     # sanity guard: a PDF-only number more than 5x away from the company's SEC numbers (same metric) -> pdf_suspect
     # (e.g. Boeing "total assets" taken from a small segment balance sheet, which passes its own checks)
