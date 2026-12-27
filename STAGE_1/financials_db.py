@@ -156,6 +156,19 @@ def derived_cash(con, comp, fy, off=0):
     return best[1:] if best and best[1] >= 0 else None
 
 
+def unit_fix(value, median):
+    """A PDF-only figure exactly 1,000 times off the company's own SEC figures for the same metric, so that x1000
+    (or /1000) puts it within half to twice their median, was read in the wrong unit (thousands vs millions).
+    -> the corrected value, or None when no such correction fits."""
+    if not value or not median:
+        return None
+    for f in (1000.0, 0.001):
+        v = value * f
+        if median / 2 <= abs(v) <= median * 2:
+            return v
+    return None
+
+
 def prior_in_filing(con, comp, accn, concept, metric, end=None):
     """The prior year's number in this same filing (accn): same concept, period ending ~1 year earlier. If the
     company changed its accounting (e.g. ASC 606) this is the restated number, so year-on-year change is right."""
@@ -329,7 +342,7 @@ def build(db):
 
     # sanity guard: a PDF-only number more than 5x away from the company's SEC numbers (same metric) -> pdf_suspect
     # (e.g. Boeing "total assets" taken from a small segment balance sheet, which passes its own checks)
-    suspect = 0
+    suspect = unit_fixed = 0
     sec_vals = {}
     for (comp, fy, metric), r in rows.items():
         if r[2] != "pdf" and r[0]:
@@ -340,6 +353,13 @@ def build(db):
         if r[2] != "pdf" or not r[0] or not ref or metric == "eps_diluted":
             continue
         med = ref[len(ref) // 2]
+        fixed = unit_fix(r[0], med)
+        if fixed is not None:            # the PDF unit was misread (Clorox FY2026: "6,720" read as thousands)
+            unit_fixed += 1
+            rows[key] = (fixed, "pdf_unchecked") + r[2:10] + (
+                f"unit corrected: the PDF figure was read in the wrong unit (x{fixed / r[0]:g}); "
+                f"no SEC figure for this year to check it",)
+            continue
         if not (med / 5 <= abs(r[0]) <= med * 5):
             suspect += 1
             rows[key] = (r[0], "pdf_suspect") + r[2:10] + (
@@ -357,7 +377,8 @@ def build(db):
     con.commit()
     con.close()
     print(f"Serving layer built ({time.time() - t0:.0f} sec): {len(rows):,} rows "
-          f"(SEC fallback {fallback_n}, pdf_suspect {suspect}, prior-year comparatives {priors}, "
+          f"(SEC fallback {fallback_n}, pdf_suspect {suspect}, unit corrected {unit_fixed}, "
+          f"prior-year comparatives {priors}, "
           f"PDF row differs from the standard concept {standard_differs})")
     report(db)
 

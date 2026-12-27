@@ -37,3 +37,10 @@ def test_other_years_are_not_used():
     con = db_with([(F.TOTAL_CASH, 7.0e9, "2023-12-31", "A23", "2024-02-20"),
                    ("RestrictedCashCurrent", 0.5e9, "2023-12-31", "A23", "2024-02-20")])
     assert F.derived_cash(con, "CHEVRON", 2024) is None
+
+
+def test_unit_fix_only_for_an_exact_thousand_factor():
+    assert F.unit_fix(6.72e6, 7.0e9) == 6.72e9            # Clorox FY2026 net sales read as thousands
+    assert F.unit_fix(7.1e12, 7.0e9) == 7.1e9             # the other way round
+    assert F.unit_fix(4.455e9, 1.3e11) is None            # Boeing segment assets: 30x off, not a unit error
+    assert F.unit_fix(7.0e9, 7.0e9) is None
