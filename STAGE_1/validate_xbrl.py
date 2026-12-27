@@ -50,7 +50,9 @@ CONCEPTS = {
     "operating_cash_flow": ["NetCashProvidedByUsedInOperatingActivities",
                             "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"],
     "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
-              "PaymentsForCapitalImprovements", "PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets"],
+              "PaymentsForCapitalImprovements", "PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets",
+              # oil & gas producers (EOG) report their spending on wells and fields under these
+              "PaymentsToAcquireOilAndGasPropertyAndEquipment", "PaymentsToAcquireOilAndGasProperty"],
 }
 INSTANT = {"total_assets", "total_liabilities", "equity", "cash"}
 SCALES = {1.0: None, 1e3: "thousands", 1e6: "millions", 1e9: "billions"}
