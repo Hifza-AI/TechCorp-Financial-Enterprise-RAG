@@ -500,6 +500,22 @@ TICKER_NAMES = {"ph": "parker hannifin", "now": "servicenow", "crm": "salesforce
                 "cl": "colgate palmolive", "ba": "boeing", "ame": "ametek", "sq": "block", "xyz": "block"}
 
 
+def new_company_tickers():
+    """{ticker (lower case): clean company name} for the 60 companies added in v2 (add_companies.py).
+    Found by the v2 test set (27 Dec 2026): 16 of its 26 misses were ticker questions ("Which firm audited LOW
+    in 2022?") because only the first 50 companies' tickers were known."""
+    try:
+        from add_companies import NEW_COMPANIES
+    except Exception:                                            # noqa: BLE001  (file missing -> no extra tickers)
+        return {}
+    out = {}
+    for name, ticker, _ in NEW_COMPANIES:
+        clean = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9& ]+", " ", re.sub(r"\(.*?\)", "", name).lower())).strip()
+        for t in {ticker, "FI" if ticker == "FISV" else ticker}:
+            out[t.lower()] = clean
+    return out
+
+
 # v2.2 "stem": word stem (employees -> employ). Keyword search only, on the query side; the index is unchanged.
 _SUFFIXES = ("ations", "ation", "ments", "ment", "ings", "ing", "ers", "ees", "ed", "es", "er", "ee", "s", "ly")
 
@@ -897,6 +913,13 @@ class Retriever:
         # v2.3 "tickers": common-word tickers in CAPITALS only (not in the fuzzy / compact list)
         self._upper_only = set()
         for t, nm in TICKER_NAMES.items():
+            ns = self.aliases.get(nm)
+            if ns and t not in self.aliases:
+                self.aliases[t] = set(ns)
+                self._upper_only.add(t)
+        # v2 (110 companies): the tickers of the 60 added companies. Many are also words (LOW, UPS, MA, V, DIS,
+        # COP, EA, YUM), so all of them count only in CAPITALS, like TICKER_NAMES above.
+        for t, nm in new_company_tickers().items():
             ns = self.aliases.get(nm)
             if ns and t not in self.aliases:
                 self.aliases[t] = set(ns)
