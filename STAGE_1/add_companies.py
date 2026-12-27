@@ -127,7 +127,7 @@ def doc_url(cik, accn, doc):
 
 # Clorox keeps MD&A and the financial statements in Exhibit 99 of its 10-K (only for the companies listed here,
 # since Exhibit 99 is something else in most filings).
-EX99 = re.compile(r"ex(?:h|hibit)?[-_ ]?99", re.I)
+EX99 = re.compile(r"ex(?:h|hibit)?[-_ ]?99[-_.]?1(?![0-9])", re.I)     # 99.1, never 99.2 (Clorox's reconciliation)
 EX99_COMPANIES = {"Clorox"}
 
 
@@ -139,6 +139,29 @@ def exhibit13(index_json, company=None):
     if not hits and company in EX99_COMPANIES:
         hits = [n for n in names if EX99.search(n)]
     return hits[0] if hits else None
+
+
+def exhibits_by_type(index_html, company=None):
+    """Annual-report exhibits found by their TYPE in the filing's index page ("...-index.htm"), for filings whose
+    file names do not say "ex13" / "ex99": United Technologies FY2019 files its Exhibit 13 as "utx-20191231.htm",
+    Clorox FY2020+ its Exhibit 99.1 (MD&A and financial statements) as "clx-20220630_d2.htm".
+    Exhibit 13 for every company; Exhibit 99.1 only for EX99_COMPANIES. -> list of file names."""
+    out = []
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", index_html or "", re.S | re.I):
+        cells = [re.sub(r"<[^>]+>", " ", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S | re.I)]
+        link = re.search(r'href="[^"]*?([^"/=]+\.html?)"', row, re.I)
+        if len(cells) < 4 or not link:
+            continue
+        typ = re.sub(r"\s+", "", cells[3]).upper()
+        if typ.startswith("EX-13") or (company in EX99_COMPANIES and typ == "EX-99.1"):
+            out.append(link.group(1))
+    return out
+
+
+def accession_index_url(base):
+    """'.../data/21076/000002107622000026' -> '.../000002107622000026/0000021076-22-000026-index.htm'"""
+    acc = base.rstrip("/").rsplit("/", 1)[-1]
+    return f"{base}/{acc[:10]}-{acc[10:12]}-{acc[12:]}-index.htm"
 
 
 def safe(name):
@@ -219,13 +242,22 @@ async def render_all(jobs, ua):
                 html = await r.text()
                 base = url.rsplit("/", 1)[0]
                 ix = await req.get(base + "/index.json", timeout=60_000)
-                extra = exhibit13(json.loads(await ix.text()), company) if ix.status == 200 else None
-                if extra:
+                extra = None
+                if company not in EX99_COMPANIES:    # Clorox: the TYPE decides (its file names hide 99.1 vs 99.2)
+                    extra = exhibit13(json.loads(await ix.text()), company) if ix.status == 200 else None
+                extras = [extra] if extra else []
+                if not extras:                       # names say nothing: look the exhibit up by its type
+                    await asyncio.sleep(0.3)
+                    page_ix = await req.get(accession_index_url(base), timeout=60_000)
+                    if page_ix.status == 200:
+                        main_doc = url.rsplit("/", 1)[-1]
+                        extras = [e for e in exhibits_by_type(await page_ix.text(), company) if e != main_doc]
+                for extra in extras:
                     await asyncio.sleep(0.3)
                     ex = await req.get(f"{base}/{extra}", timeout=120_000)
                     if ex.status == 200:
                         html += '<div style="page-break-before: always"></div>' + await ex.text()
-                        print(f"    + Exhibit 13 ({extra})")
+                        print(f"    + annual report exhibit ({extra})")
                 await page.set_content(html, wait_until="domcontentloaded", timeout=180_000)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 await page.pdf(path=str(out), format="A4", print_background=True,

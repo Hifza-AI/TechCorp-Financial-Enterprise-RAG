@@ -55,6 +55,34 @@ def test_exhibit_13_is_found():
 
 
 def test_exhibit_99_only_for_listed_companies():
-    idx = {"directory": {"item": [{"name": "clx-10k.htm"}, {"name": "clx-ex99.htm"}]}}
-    assert AC.exhibit13(idx, "Clorox") == "clx-ex99.htm"
+    idx = {"directory": {"item": [{"name": "clx-10k.htm"}, {"name": "clx-ex991.htm"}]}}
+    assert AC.exhibit13(idx, "Clorox") == "clx-ex991.htm"
     assert AC.exhibit13(idx, "Target") is None
+
+
+INDEX_UTX_2019 = """<table class="tableFile" summary="Document Format Files">
+<tr><th>Seq</th><th>Description</th><th>Document</th><th>Type</th><th>Size</th></tr>
+<tr><td>1</td><td>10-K</td><td><a href="/ix?doc=/Archives/edgar/data/101829/000010182920000013/utx-20191231_d2.htm">utx-20191231_d2.htm</a> <span>iXBRL</span></td><td>10-K</td><td>696490</td></tr>
+<tr><td>7</td><td>EX-13</td><td><a href="/ix?doc=/Archives/edgar/data/101829/000010182920000013/utx-20191231.htm">utx-20191231.htm</a></td><td>EX-13</td><td>5712013</td></tr>
+<tr><td>8</td><td>EX-21</td><td><a href="/Archives/edgar/data/101829/000010182920000013/a2019-12x3110xkexhibit3.htm">a2019-12x3110xkexhibit3.htm</a></td><td>EX-21</td><td>135809</td></tr>
+</table>"""
+
+INDEX_CLX_2022 = """<table><tr><td>1</td><td>10-K</td><td><a href="/ix?doc=/Archives/edgar/data/21076/000002107622000026/clx-20220630.htm">x</a></td><td>10-K</td></tr>
+<tr><td>7</td><td>EX-99.1</td><td><a href="/ix?doc=/Archives/edgar/data/21076/000002107622000026/clx-20220630_d2.htm">x</a></td><td>EX-99.1</td></tr>
+<tr><td>8</td><td>EX-99.2</td><td><a href="/Archives/edgar/data/21076/000002107622000026/fy22clxex992reconofeconomi.htm">x</a></td><td>EX-99.2</td></tr></table>"""
+
+
+def test_exhibits_found_by_type():
+    assert AC.exhibits_by_type(INDEX_UTX_2019, "RTX") == ["utx-20191231.htm"]
+    assert AC.exhibits_by_type(INDEX_CLX_2022, "Clorox") == ["clx-20220630_d2.htm"]
+    assert AC.exhibits_by_type(INDEX_CLX_2022, "Visa") == []            # Exhibit 99.1 only for EX99_COMPANIES
+
+
+def test_accession_index_url():
+    base = "https://www.sec.gov/Archives/edgar/data/21076/000002107622000026"
+    assert AC.accession_index_url(base) == base + "/0000021076-22-000026-index.htm"
+
+
+def test_exhibit_99_name_rule_takes_99_1_only():
+    assert AC.EX99.search("fy19clxex991annualreport.htm")
+    assert not AC.EX99.search("fy22clxex992reconofeconomi.htm")
