@@ -87,6 +87,29 @@ def _runs_down(values):
 
 # ---------- company profile ----------
 
+DIP = 0.20          # a base year whose revenue fell 20%+ from the year before is a one-off dip (e.g. FY2020, COVID)
+
+
+def growth_base(by_year, first):
+    """The year growth is measured from. If the first year of the period is a one-off dip, the year before it is
+    used instead, so a recovery from a crash does not look like real growth. Returns (base_year, note)."""
+    cur = (by_year.get(first) or {}).get("revenue")
+    prev = (by_year.get(first - 1) or {}).get("revenue")
+    if cur is not None and prev and prev > 0 and cur < (1 - DIP) * prev:
+        drop = 100 * (prev - cur) / prev
+        return first - 1, (f"Growth is measured from FY{first - 1}, because FY{first} revenue was a one-off dip "
+                           f"({drop:.0f}% below FY{first - 1}); starting from the dip would overstate growth")
+    return first, None
+
+
+def _latest_known(rows, span, key):
+    """(year, value) of the newest year in the period that has this number, or (None, None)."""
+    for fy in reversed(span):
+        if rows[fy][key] is not None:
+            return fy, rows[fy][key]
+    return None, None
+
+
 def profile(panel, company, years=5):
     """Trend summary of one company over its last `years` fiscal years (+1 base year for growth)."""
     by_year = panel.get(company) or {}
@@ -97,14 +120,29 @@ def profile(panel, company, years=5):
     span = [fy for fy in with_rev if fy >= end - years]
     rows = {fy: year_row(by_year[fy]) for fy in span}
     first, last = span[0], end
+    base, base_note = growth_base(by_year, first)
+    base_rev = by_year[base]["revenue"] if base != first else rows[first]["revenue"]
+    base_ni = by_year[base].get("net_income") if base != first else rows[first]["net_income"]
     n = last - first
     margins = [rows[fy]["net_margin"] for fy in span if rows[fy]["net_margin"] is not None]
+    # the newest year sometimes lacks one number (e.g. capex not yet checked against the SEC): use the newest
+    # year that has it, and say which year it is
+    latest = dict(rows[last])
+    fcf_year, _ = _latest_known(rows, span, "fcf")
+    cash_year, latest["cash"] = _latest_known(rows, span, "cash")
+    if fcf_year is not None:
+        latest["fcf"], latest["fcf_margin"] = rows[fcf_year]["fcf"], rows[fcf_year]["fcf_margin"]
+    notes = [base_note] if base_note else []
+    for name, fy in (("Free cash flow", fcf_year), ("Cash", cash_year)):
+        if fy is not None and fy != last:
+            notes.append(f"{name} is from FY{fy}, the latest year with a trusted number")
     p = {
         "company": company, "first_year": first, "last_year": last, "years": n, "rows": rows,
-        "revenue_cagr": cagr(rows[first]["revenue"], rows[last]["revenue"], n),
-        "net_income_cagr": cagr(rows[first]["net_income"], rows[last]["net_income"], n),
+        "growth_base": base, "fcf_year": fcf_year, "cash_year": cash_year, "notes": notes,
+        "revenue_cagr": cagr(base_rev, rows[last]["revenue"], last - base),
+        "net_income_cagr": cagr(base_ni, rows[last]["net_income"], last - base),
         "avg_net_margin": sum(margins) / len(margins) if margins else None,
-        "latest": rows[last],
+        "latest": latest,
         "loss_years": [fy for fy in span if (rows[fy]["net_income"] or 0) < 0],
     }
     p["red_flags"] = red_flags(p, span)
@@ -126,7 +164,7 @@ def red_flags(p, span):
     if cash_down >= 3:
         flags.append(f"Cash fell {cash_down} years in a row")
     if latest["fcf"] is not None and latest["fcf"] < 0:
-        flags.append(f"Negative free cash flow in FY{last}")
+        flags.append(f"Negative free cash flow in FY{p.get('fcf_year') or last}")
     if latest["negative_equity"]:
         flags.append("Shareholders' equity is negative (liabilities exceed assets)")
     elif latest["leverage"] is not None and latest["leverage"] > 3:
@@ -210,12 +248,17 @@ def print_profile(p):
     lev = ("negative equity" if L["negative_equity"]
            else f"{L['leverage']:.1f}x" if L["leverage"] is not None else "n/a")
     print(f"\n{p['company']}  FY{p['first_year']}-FY{p['last_year']}")
-    print(f"  Revenue FY{p['last_year']}: {money(L['revenue'])}   growth per year (CAGR): {pct(p['revenue_cagr'])}")
+    since = f" since FY{p['growth_base']}" if p.get("growth_base", p["first_year"]) != p["first_year"] else ""
+    print(f"  Revenue FY{p['last_year']}: {money(L['revenue'])}   growth per year (CAGR){since}: "
+          f"{pct(p['revenue_cagr'])}")
     print(f"  Net income: {money(L['net_income'])}   net margin {pct(L['net_margin'])}   "
           f"average margin {pct(p['avg_net_margin'])}")
-    print(f"  Free cash flow: {money(L['fcf'])}   cash: {money(L['cash'])}   "
-          f"leverage: {lev}")
+    fy_of = lambda y: f" (FY{y})" if y not in (None, p["last_year"]) else ""
+    print(f"  Free cash flow{fy_of(p.get('fcf_year'))}: {money(L['fcf'])}   "
+          f"cash{fy_of(p.get('cash_year'))}: {money(L['cash'])}   leverage: {lev}")
     print("  Red flags: " + ("; ".join(p["red_flags"]) if p["red_flags"] else "none"))
+    for note in p.get("notes", []):
+        print(f"  Note: {note}")
 
 
 def print_scorecard(sector, card):

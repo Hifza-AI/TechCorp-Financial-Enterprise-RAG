@@ -120,3 +120,33 @@ def test_old_data_is_flagged_in_a_scorecard(tmp_path):
     assert old["profile"].get("stale") and "FY2022" in old["profile"]["red_flags"][0]
     fresh = next(r for r in card["ranking"] if r["company"] == "Fresh")
     assert not fresh["profile"].get("stale")
+
+
+def test_growth_is_measured_from_before_a_one_off_dip(tmp_path):
+    # FY2020 revenue crashed 50% (COVID-style dip), then recovered: growth must not start from the dip
+    rows = company("Oil", [40, 20, 35, 45, 50, 48, 50], [3, -2, 2, 5, 6, 5, 5], start=2019)
+    p = A.profile(A.load_panel(make_db(tmp_path, rows)), "Oil", years=5)
+    assert p["first_year"] == 2020 and p["growth_base"] == 2019
+    assert p["revenue_cagr"] == pytest.approx((50 / 40) ** (1 / 6) - 1)
+    assert any("one-off dip" in n for n in p["notes"])
+
+
+def test_no_dip_keeps_the_first_year_as_base(db):
+    p = A.profile(A.load_panel(db), "Strong", years=5)
+    assert p["growth_base"] == p["first_year"] and p["notes"] == []
+
+
+def test_free_cash_flow_comes_from_the_latest_year_that_has_it(tmp_path):
+    # capex of the newest year is missing (not yet trusted): free cash flow comes from the year before, labelled
+    rows = company("Utility", [10, 11, 12, 13, 14, 15], [1] * 6, cash=[2, 2, 2, 2, 2, None],
+                   ocf=[3] * 6, capex=[-1, -1, -1, -1, -2, None], liab=[5] * 6, equity=[10] * 6)
+    p = A.profile(A.load_panel(make_db(tmp_path, rows)), "Utility", years=5)
+    assert p["last_year"] == 2025 and p["fcf_year"] == 2024 and p["cash_year"] == 2024
+    assert p["latest"]["fcf"] == pytest.approx(1 * B)
+    assert p["latest"]["fcf_margin"] == pytest.approx(1 / 14)
+    assert any("Free cash flow is from FY2024" in n for n in p["notes"])
+
+
+def test_oil_and_gas_capex_concept_is_known():
+    import validate_xbrl as V
+    assert "PaymentsToAcquireOilAndGasPropertyAndEquipment" in V.CONCEPTS["capex"]
