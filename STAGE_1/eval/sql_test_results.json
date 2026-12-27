@@ -1216,10 +1216,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": true,
-  "value": true,
-  "pass": true,
-  "why": ""
+  "years": false,
+  "value": false,
+  "pass": false,
+  "why": "Home Depot/revenue years [2023, 2024, 2025] (expected [2023, 2024, 2025, 2026], allowed [2022, 2023, 2024, 2025, 2026]); Home Depot/revenue/FY2023: hamara 152,669,000,000.00 vs SEC 157,403,000,000.00 (sec_verified); Home Depot/revenue/FY2024: hamara 159,514,000,000.00 vs SEC 152,669,000,000.00 (sec_verified); Home Depot/revenue/FY2025: hamara 164,683,000,000.00 vs SEC 159,514,000,000.00 (sec_verified)"
  },
  {
   "id": "X095",
@@ -1282,9 +1282,9 @@
   "company": true,
   "metric": true,
   "years": true,
-  "value": true,
-  "pass": true,
-  "why": ""
+  "value": false,
+  "pass": false,
+  "why": "Home Depot/total_liabilities/FY2022: hamara 74,883,000,000.00 vs SEC 73,572,000,000.00 (sec_verified); Home Depot/total_liabilities/FY2023: hamara 75,486,000,000.00 vs SEC 74,883,000,000.00 (sec_verified); Home Depot/total_liabilities/FY2024: hamara 89,479,000,000.00 vs SEC 75,486,000,000.00 (sec_verified); Home Depot/total_liabilities/FY2025: hamara 92,282,000,000.00 vs SEC 89,479,000,000.00 (sec_verified)"
  },
  {
   "id": "X100",
@@ -1437,10 +1437,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
-  "value": false,
-  "pass": false,
-  "why": "Colgate_Palmolive/total_liabilities saal [2023, 2024, 2025] (chahiye [2020], ijazat [2019, 2020]); KENNAMETAL/total_liabilities saal [2024, 2025, 2026] (chahiye [2020], ijazat [2019, 2020])"
+  "years": true,
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X112",
@@ -1463,10 +1463,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
-  "value": false,
-  "pass": false,
-  "why": "Intuit/net_income saal [2024, 2025, 2026] (chahiye [2022], ijazat [2021, 2022]); NORTHROP/net_income saal [2023, 2024, 2025] (chahiye [2022], ijazat [2021, 2022])"
+  "years": true,
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X114",
@@ -1489,10 +1489,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
-  "value": false,
-  "pass": false,
-  "why": "Costco/operating_cash_flow saal [2023, 2024, 2025] (chahiye [2021], ijazat [2020, 2021]); KImberly_Clark/operating_cash_flow saal [2023, 2024, 2025] (chahiye [2021], ijazat [2020, 2021])"
+  "years": true,
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X116",
@@ -1528,10 +1528,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
-  "value": false,
-  "pass": false,
-  "why": "Paypal/capex saal [2023, 2024, 2025] (chahiye [2021], ijazat [2020, 2021]); Block/capex saal [2023, 2024, 2025] (chahiye [2021], ijazat [2020, 2021])"
+  "years": true,
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X119",
@@ -1541,10 +1541,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
-  "value": false,
-  "pass": false,
-  "why": "Adobe/gross_profit saal [2023, 2024, 2025] (chahiye [2016], ijazat [2015, 2016]); Emerson Electric/gross_profit saal [2023, 2024, 2025] (chahiye [2016], ijazat [2015, 2016])"
+  "years": true,
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X120",
@@ -1580,10 +1580,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
-  "value": false,
-  "pass": false,
-  "why": "NORTHROP/revenue saal [2023, 2024, 2025] (chahiye [2017], ijazat [2016, 2017]); Emerson Electric/revenue saal [2023, 2024, 2025] (chahiye [2017], ijazat [2016, 2017])"
+  "years": true,
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X123",
@@ -1593,10 +1593,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
+  "years": true,
   "value": true,
-  "pass": false,
-  "why": "META/total_assets saal [2023, 2024, 2025] (chahiye [2023], ijazat [2022, 2023]); Xylem Inc/total_assets saal [2023, 2024, 2025] (chahiye [2023], ijazat [2022, 2023])"
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X124",
@@ -1620,9 +1620,9 @@
   "company": true,
   "metric": true,
   "years": true,
-  "value": true,
-  "pass": true,
-  "why": ""
+  "value": false,
+  "pass": false,
+  "why": "Home Depot/operating_income/FY2019: hamara 15,843,000,000.00 vs SEC 15,530,000,000.00 (sec_verified)"
  },
  {
   "id": "X126",
@@ -2251,18 +2251,18 @@
   "kind": "unknown_company",
   "question": "Coca-Cola total assets 2021",
   "expect": false,
-  "triggered": false,
-  "pass": true,
-  "why": ""
+  "triggered": true,
+  "pass": false,
+  "why": "[D1] built when it should not have been: Coca-Cola/total_assets"
  },
  {
   "id": "X185",
   "kind": "unknown_company",
   "question": "Coca-Cola total assets 2024",
   "expect": false,
-  "triggered": false,
-  "pass": true,
-  "why": ""
+  "triggered": true,
+  "pass": false,
+  "why": "[D1] built when it should not have been: Coca-Cola/total_assets"
  },
  {
   "id": "X186",
@@ -2287,18 +2287,18 @@
   "kind": "unsupported_metric",
   "question": "What was NDSN's inventory turnover in 2019?",
   "expect": false,
-  "triggered": false,
-  "pass": true,
-  "why": ""
+  "triggered": true,
+  "pass": false,
+  "why": "[D1] built when it should not have been: NORDSON/cost_of_revenue, NORDSON/inventory"
  },
  {
   "id": "X189",
   "kind": "unsupported_metric",
   "question": "What was kimberly-clark's inventory turnover in 2021?",
   "expect": false,
-  "triggered": false,
-  "pass": true,
-  "why": ""
+  "triggered": true,
+  "pass": false,
+  "why": "[D1] built when it should not have been: KImberly_Clark/cost_of_revenue, KImberly_Clark/inventory"
  },
  {
   "id": "X190",
@@ -2350,9 +2350,9 @@
   "kind": "unsupported_metric",
   "question": "What was Apple's inventory turnover in 2024?",
   "expect": false,
-  "triggered": false,
-  "pass": true,
-  "why": ""
+  "triggered": true,
+  "pass": false,
+  "why": "[D1] built when it should not have been: Apple/cost_of_revenue, Apple/inventory"
  },
  {
   "id": "X196",
