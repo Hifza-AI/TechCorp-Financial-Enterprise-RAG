@@ -97,7 +97,7 @@ A FastAPI service serves a single-page app (`STAGE_1/web/`, plain HTML, CSS and 
   - **Raw:** every PDF table cell, **2,509,361** facts
   - **External:** SEC XBRL company facts for all 110 companies, **2,824,446** facts (1,045,315 from 10-Ks)
   - **Curated:** 12 core metrics per filing, with cross-year and balance checks, **8,844** values
-  - **Serving:** one final value per company, fiscal year and metric, **18,202** values (12 core metrics plus seven SEC-only lines that feed the calculations), **99.3%** backed by SEC XBRL, **7,990** with the PDF page cited because the PDF value matches
+  - **Serving:** one final value per company, fiscal year and metric, **18,227** values (12 core metrics plus seven SEC-only lines that feed the calculations), **99.3%** backed by SEC XBRL, **7,990** with the PDF page cited because the PDF value matches
 - Year labels are **fiscal** years as stated in each filing (e.g. a company whose fiscal year ends in January files FY2024 in early 2025).
 
 ## Data quality (v2, 110 companies)
@@ -114,8 +114,11 @@ Its first run on the 110 companies found problems in 27 companies. The causes we
 | Latest year missing (Textron, L3Harris; also Wendy's, Domino's) | 52/53-week years that end on 1-10 January: the balance sheet says "January 3, 2026", the income statement "2025" | Such a column is the year before, by its date or by the SEC's period end, the rule the SEC itself uses |
 | Growth of +25% a year for oil companies | Measured from FY2020, when revenue fell 30-47% (COVID) | Growth is measured from the year before a one-off dip, with a note |
 | "50 companies" in answers | Hard-coded count | Real count |
+| Year one off for Target, Lowe's, Dollar General, Home Depot | These retailers name a fiscal year by the year it starts in (the year ending January 2021 is "fiscal 2020") | Tables in those filings take the company's own year name; a test checks the rule on the full build |
+| Clorox text missing FY2020-2026; United Technologies FY2019 | The annual-report exhibit was picked by file name, which gave Clorox's EX-99.2 | Exhibits are found by their type in the SEC filing index (EX-13, or EX-99.1 for Clorox) |
+| 8 PDF numbers exactly 1,000x off | Unit read wrongly (thousands vs millions) | Multiplied by 1,000 or 0.001 when that brings the number in line with the company's other years; marked "unit corrected" |
 
-After the fixes: **100 of 110 companies have no gap**, PDF-vs-SEC accuracy went from 95.9% to 96.8%, and numbers flagged as suspect from 24 to 6. Three numbers the audit calls impossible are real events and stay: Live Nation's 2020 revenue (concerts stopped), FIS's 2022 net loss larger than its revenue (goodwill impairment) and eBay's 2021 net income larger than its revenue (gain from selling its classifieds business). The remaining gaps are listed in [`known_limitations.md`](STAGE_1/known_limitations.md) (D1-D3); where the analysis layer has to use an older year, the answer names the year.
+After the fixes: **100 of 110 companies have no gap**, PDF-vs-SEC accuracy went from 95.9% to 96.8% (8,331 / 8,607), and numbers flagged as suspect from 24 to 7. Three numbers the audit calls impossible are real events and stay: Live Nation's 2020 revenue (concerts stopped), FIS's 2022 net loss larger than its revenue (goodwill impairment) and eBay's 2021 net income larger than its revenue (gain from selling its classifieds business). The remaining gaps are listed in [`known_limitations.md`](STAGE_1/known_limitations.md) (D1-D3); where the analysis layer has to use an older year, the answer names the year.
 
 ## Pipeline
 
@@ -147,7 +150,7 @@ Everything runs locally. No API calls, no data leaves the machine.
 
 ## Evaluation
 
-> The question-answering results in this section were measured on v1.0 (50 companies). The v2 data checks are in [Data quality](#data-quality-v2-110-companies); rerunning these sets on v2 is planned.
+> The tables below were measured on v1.0 (50 companies). The rerun on v2 (110 companies) is in [Rerun on v2](#rerun-on-v2-110-companies-27-dec-2026).
 
 | Testing at a glance | How much |
 |---|---|
@@ -173,12 +176,30 @@ Per-feature gains from ablation (v2.3): intent +5, typo +3, tickers +2, words +1
 
 > The v2.3 fixes were designed from this set's misses, so 90/100 is an in-sample figure. The unbiased number is 80/100. The retriever is frozen at v2.4.1; its final figure comes from the held-out set below.
 
+### Rerun on v2 (110 companies, 27 Dec 2026)
+
+Two new test sets were built from the data and **committed before they were run**: 115 questions on the 60 new companies (`STAGE_1/eval/new_company_questions.csv`, `make_new_tests.py`) and 44 hard questions (`golden_v2_new.csv`: 16 comparisons, 5 calculations, 17 "latest year", 6 out of scope).
+
+| Test | v1 (50 companies) | v2 (110 companies) |
+|---|---|---|
+| Fair test, 100 questions: right chunk in top 5 | 90 | **90** |
+| New companies, 115 questions: right chunk in top 5 | — | 77.4% on the first run, **93.9%** after adding tickers for the new companies |
+| Golden set, old 56 questions | 85.4% | 84.1% |
+| Golden set, new 44 questions | — | 68.4% (comparisons 68.8%, latest 82.4%, calculations 1/5) |
+| SQL track, 150 number questions | 150/150 | 147/150 |
+| Answers, first 30 of the 115 new questions (gpt-oss-120b) | — | **30/30** correct after reading each answer; the automatic check said 23/30 |
+
+- **New-company misses:** 16 of the 26 first-run misses had one cause: the retriever did not know the new companies' tickers. The 7 left still find the right company and year, but not the exact page.
+- **SQL 147/150:** the 3 misses are Home Depot questions whose gold was written with the old year names. Home Depot now uses its own fiscal-year names (see the data quality table).
+- **Answers 30/30:** of the 7 the automatic check marked wrong, 5 were right but rounded ("$3.26 billion" for 3,257), and 2 were right where the gold was a year off (Lowe's, Dollar General; errata below). Ten answers, including Dollar General's, were also checked **by hand against the PDF pages: 10/10 correct**.
+- **Errata:** in the frozen 115-question set, the gold of N001, N003 and N009 (Target, Lowe's, Dollar General) is one year off. It was written before the year-name fix. The file stays frozen and the errata are listed here.
+
 ### SQL track (number questions)
 
 | Check | Result |
 |-------|--------|
 | PDF-extracted metrics vs SEC XBRL (v1.0, 50 companies) | **97.9%** (4,250 / 4,339) |
-| PDF-extracted metrics vs SEC XBRL (v2, 110 companies) | **96.8%** (8,168 / 8,440) |
+| PDF-extracted metrics vs SEC XBRL (v2, 110 companies) | **96.8%** (8,331 / 8,607) |
 | Serving values checked by hand against the PDFs | **59/60** after fixes (55/60 at audit) |
 | Question → right company, metric, year and SEC value (fresh held-out set) | **99.3%** (149/150, 95% CI 96.3–99.9) |
 | Non-number questions given structured data by mistake | **0/50** |

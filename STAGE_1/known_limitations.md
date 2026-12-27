@@ -461,7 +461,16 @@ ConocoPhillips capex FY2023-2025 (the cash-flow statement row was not parsed, an
 Live Nation FY2020 revenue fell from $11.55B to $1.86B (concerts stopped during COVID). FIS FY2022 net loss of $16.72B is larger than its $14.53B revenue (goodwill impairment). eBay FY2021 net income of $13.61B is larger than its $10.42B revenue (gain from selling its classifieds business). The audit lists them so they are checked, not changed.
 
 **D3: Filings whose sections were not all found** · Impact: Summaries · Status: Known
-19 of the 600 new filings did not pass the section check in `run_new_pipeline.py report` (mostly Clorox FY2020-2026, where the annual report exhibit was not matched, and four Procter & Gamble years without a risk section; also FedEx FY2017-2018, Exxon Mobil FY2016, Occidental FY2017 and RTX FY2019; the report command prints the full list). Their numbers come from the SEC; only the text summaries of these filings may be thinner.
+Some of the 600 new filings do not pass the section check in `run_new_pipeline.py report`: four Procter & Gamble years without a risk section, FedEx FY2017-2018, Exxon Mobil FY2016 and Occidental FY2017 (the report command prints the full list). Clorox FY2020-2026 and RTX FY2019 were fixed by finding the annual-report exhibit by its type. Clorox's MD&A is now found, but its filings are still flagged "no statements": the balance sheet is there (total assets 6,158 in FY2022), but its table is titled "The Clorox Company", which the check does not recognise. Numbers come from the SEC; only the text summaries of these filings may be thinner.
+
+**D4: Clorox FY2026 not verified** · Impact: Data · Status: Known
+The SEC company facts do not yet carry Clorox's FY2026 annual figures, and the PDF figures needed a unit correction, so every FY2026 number is "pdf_unchecked". The analysis layer stops at FY2025 for Clorox. Clorox's leverage flag (15.8x) is real: buybacks pushed its equity close to zero.
+
+**D5: "Fiscal 2020" can mean two years for some retailers** · Impact: Answers · Status: Open
+Target, Lowe's, Dollar General and Home Depot name a year by the year it starts in: Dollar General's "fiscal 2020" ended on 29 January 2021. The system follows the company's own name, so "Dollar General cash fiscal 2020" gives $1.38B (checked by hand on the PDF), not the $240M at 31 January 2020. A user who means the calendar year could be misread. Fix (planned for the new answer format): state the year-end date with each figure, for example "fiscal 2020 (ended 29 Jan 2021)".
+
+**D6: The automatic answer check misses rounded numbers** · Impact: Evaluation · Status: Known
+`eval_answers.py` looks for the gold number in the answer, so "$3.26 billion" does not match 3,257, and "$41.687 billion" does not match 41,687. On the first 30 new questions it reported 23/30; reading the answers gave 30/30. Reported figures use the hand-checked count, and the option `--judge` checks by meaning.
 
 ---
 
