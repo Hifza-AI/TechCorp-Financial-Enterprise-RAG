@@ -3,49 +3,109 @@ company,ticker,cik,sector,sic,industry
 AMD,AMD,2488,Technology,3674,Semiconductors & Related Devices
 Adobe,ADBE,796343,Technology,7372,Services-Prepackaged Software
 Amazon,AMZN,1018724,Retail & E-commerce,5961,Retail-Catalog & Mail-Order Houses
+American Express,AXP,4962,Payments & Fintech,6199,Finance Services
 Ametek,AME,1037868,Industrials,3823,"Industrial Instruments For Measurement, Display, and Control"
 Apple,AAPL,320193,Technology,3571,Electronic Computers
+Best Buy,BBY,764478,Retail & E-commerce,5731,"Retail-Radio, Tv & Consumer Electronics Stores"
 Block,XYZ,1512673,Payments & Fintech,7372,Services-Prepackaged Software
 Boeing,BA,12927,Aerospace & Defense,3721,Aircraft
 CHEVRON,CVX,93410,Energy,2911,Petroleum Refining
+CSX,CSX,277948,Transportation,4011,"Railroads, Line-Haul Operating"
 Carlisle,CSL,790051,Industrials,3060,"Fabricated Rubber Products, NEC"
 Caterpillar,CAT,18230,Industrials,3531,Construction Machinery & Equip
+Charter Communications,CHTR,1091667,Media & Entertainment,4841,Cable & Other Pay Television Services
 Chipotle Mexican Grill,CMG,1058090,Restaurants,5812,Retail-Eating  Places
+Church & Dwight,CHD,313927,Consumer Goods,2840,"Soap, Detergents, Cleang Preparations, Perfumes, Cosmetics"
+Clorox,CLX,21076,Consumer Goods,2842,"Specialty Cleaning, Polishing and Sanitation Preparations"
+Coca-Cola,KO,21344,Consumer Goods,2080,Beverages
 Colgate_Palmolive,CL,21665,Consumer Goods,2844,"Perfumes, Cosmetics & Other Toilet Preparations"
+Comcast,CMCSA,1166691,Media & Entertainment,4841,Cable & Other Pay Television Services
+ConocoPhillips,COP,1163165,Energy,2911,Petroleum Refining
 Costco,COST,909832,Retail & E-commerce,5331,Retail-Variety Stores
+Cracker Barrel,CBRL,1067294,Restaurants,5812,Retail-Eating  Places
+Darden Restaurants,DRI,940944,Restaurants,5812,Retail-Eating  Places
 Dell,DELL,1571996,Technology,3571,Electronic Computers
+Delta Air Lines,DAL,27904,Transportation,4512,"Air Transportation, Scheduled"
+Dollar General,DG,29534,Retail & E-commerce,5331,Retail-Variety Stores
+Dominos Pizza,DPZ,1286681,Restaurants,5140,Wholesale-Groceries & Related Products
 Donaldson,DCI,29644,Industrials,3564,Industrial & Commercial Fans & Blowers & Air Purifing Equip
+Duke Energy,DUK,1326160,Energy,4931,Electric & Other Services Combined
+EOG Resources,EOG,821189,Energy,1311,Crude Petroleum & Natural Gas
 Ebay,EBAY,1065088,Retail & E-commerce,7389,"Services-Business Services, NEC"
+Electronic Arts,EA,712515,Media & Entertainment,7372,Services-Prepackaged Software
 Emerson Electric,EMR,32604,Industrials,3600,Electronic & Other Electrical Equipment (No Computer Equip)
+Estee Lauder,EL,1001250,Consumer Goods,2844,"Perfumes, Cosmetics & Other Toilet Preparations"
+Exxon Mobil,XOM,34088,Energy,2911,Petroleum Refining
+FedEx,FDX,1048911,Transportation,4513,Air Courier Services
+Fidelity National Information Services,FIS,1136893,Payments & Fintech,7389,"Services-Business Services, NEC"
+Fiserv,FISV,798354,Payments & Fintech,7389,"Services-Business Services, NEC"
 Franklin Electric,FELE,38725,Industrials,3621,Motors & Generators
+General Dynamics,GD,40533,Aerospace & Defense,3730,Ship & Boat Building & Repairing
+Global Payments,GPN,1123360,Payments & Fintech,7389,"Services-Business Services, NEC"
 Google,GOOGL,1652044,Technology,7370,"Services-Computer Programming, Data Processing, Etc."
 Graco,GGG,42888,Industrials,3561,Pumps & Pumping Equipment
+Hershey,HSY,47111,Consumer Goods,2060,Sugar & Confectionery Products
 Home Depot,HD,354950,Retail & E-commerce,5211,Retail-Lumber & Other Building Materials Dealers
+Huntington Ingalls,HII,1501585,Aerospace & Defense,3730,Ship & Boat Building & Repairing
 Intel,INTC,50863,Technology,3674,Semiconductors & Related Devices
 Intuit,INTU,896878,Technology,7372,Services-Prepackaged Software
+JB Hunt,JBHT,728535,Transportation,4213,Trucking (No Local)
+Jack Henry,JKHY,779152,Payments & Fintech,7373,Services-Computer Integrated Systems Design
 KENNAMETAL,KMT,55242,Industrials,3541,"Machine Tools, Metal Cutting Types"
 KImberly_Clark,KMB,55785,Consumer Goods,2670,Converted Paper & Paperboard Prods (No Contaners/Boxes)
+L3Harris,LHX,202058,Aerospace & Defense,3812,"Search, Detection, Navigation, Guidance, Aeronautical Sys"
+Live Nation,LYV,1335258,Media & Entertainment,7900,Services-Amusement & Recreation Services
 Lockheed Martin,LMT,936468,Aerospace & Defense,3760,Guided Missiles & Space Vehicles & Parts
+Lowes,LOW,60667,Retail & E-commerce,5211,Retail-Lumber & Other Building Materials Dealers
 META,META,1326801,Technology,7370,"Services-Computer Programming, Data Processing, Etc."
+Marathon Petroleum,MPC,1510295,Energy,2911,Petroleum Refining
+Mastercard,MA,1141391,Payments & Fintech,7389,"Services-Business Services, NEC"
+McDonalds,MCD,63908,Restaurants,5812,Retail-Eating  Places
 Microsoft,MSFT,789019,Technology,7372,Services-Prepackaged Software
 NORDSON,NDSN,72331,Industrials,3569,"General Industrial Machinery & Equipment, NEC"
 NORTHROP,NOC,1133421,Aerospace & Defense,3812,"Search, Detection, Navigation, Guidance, Aeronautical Sys"
 Netflix,NFLX,1065280,Media & Entertainment,7841,Services-Video Tape Rental
+New York Times,NYT,71691,Media & Entertainment,2711,Newspapers: Publishing or  Publishing & Printing
+NextEra Energy,NEE,753308,Energy,4911,Electric Services
 Nike,NKE,320187,Consumer Goods,3021,Rubber & Plastics Footwear
+Norfolk Southern,NSC,702165,Transportation,4011,"Railroads, Line-Haul Operating"
 Nvidia,NVDA,1045810,Technology,3674,Semiconductors & Related Devices
+Occidental Petroleum,OXY,797468,Energy,1311,Crude Petroleum & Natural Gas
+Old Dominion Freight Line,ODFL,878927,Transportation,4213,Trucking (No Local)
+Omnicom,OMC,29989,Media & Entertainment,7311,Services-Advertising Agencies
 Palo Alto Networks,PANW,1327567,Technology,3577,"Computer Peripheral Equipment, NEC"
+Papa Johns,PZZA,901491,Restaurants,5812,Retail-Eating  Places
 Parker Hannifin,PH,76334,Industrials,3490,Miscellaneous Fabricated Metal Products
 Paypal,PYPL,1633917,Payments & Fintech,7389,"Services-Business Services, NEC"
 Pentair plc,PNR,77360,Industrials,3550,Special Industry Machinery (No Metalworking Machinery)
+PepsiCo,PEP,77476,Consumer Goods,2080,Beverages
+Procter & Gamble,PG,80424,Consumer Goods,2840,"Soap, Detergents, Cleang Preparations, Perfumes, Cosmetics"
+RTX,RTX,101829,Aerospace & Defense,3724,Aircraft Engines & Engine Parts
 Rockwell Auomation,ROK,1024478,Industrials,3829,"Measuring & Controlling Devices, NEC"
 Roper Technologies,ROP,882835,Industrials,3823,"Industrial Instruments For Measurement, Display, and Control"
 SalesForce,CRM,1108524,Technology,7372,Services-Prepackaged Software
+Schlumberger,SLB,87347,Energy,1389,"Oil & Gas Field Services, NEC"
 ServiceNow,NOW,1373715,Technology,7372,Services-Prepackaged Software
 Southwest,LUV,92380,Transportation,4512,"Air Transportation, Scheduled"
 Starbucks,SBUX,829224,Restaurants,5810,Retail-Eating & Drinking Places
+TJX Companies,TJX,109198,Retail & E-commerce,5651,Retail-Family Clothing Stores
+Take-Two Interactive,TTWO,946581,Media & Entertainment,7372,Services-Prepackaged Software
+Target,TGT,27419,Retail & E-commerce,5331,Retail-Variety Stores
+Texas Roadhouse,TXRH,1289460,Restaurants,5812,Retail-Eating  Places
+Textron,TXT,217346,Aerospace & Defense,3720,Aircraft & Parts
+TransDigm,TDG,1260221,Aerospace & Defense,3728,"Aircraft Parts & Auxiliary Equipment, NEC"
 Union Pacific,UNP,100885,Transportation,4011,"Railroads, Line-Haul Operating"
+United Airlines,UAL,100517,Transportation,4512,"Air Transportation, Scheduled"
+United Parcel Service,UPS,1090727,Transportation,4210,Trucking & Courier Services (No Air)
+Valero Energy,VLO,1035002,Energy,2911,Petroleum Refining
+Visa,V,1403161,Payments & Fintech,7389,"Services-Business Services, NEC"
 WATTS WATER TECHNOLOGIES,WTS,795403,Industrials,3490,Miscellaneous Fabricated Metal Products
 Walmart,WMT,104169,Retail & E-commerce,5331,Retail-Variety Stores
+Walt Disney,DIS,1744489,Media & Entertainment,7990,Services-Miscellaneous Amusement & Recreation
+Warner Bros Discovery,WBD,1437107,Media & Entertainment,4841,Cable & Other Pay Television Services
+Wendys,WEN,30697,Restaurants,5810,Retail-Eating & Drinking Places
+Western Union,WU,1365135,Payments & Fintech,7389,"Services-Business Services, NEC"
 Woodward Inc,WWD,108312,Aerospace & Defense,3620,Electrical Industrial Apparatus
 Workday,WDAY,1327811,Technology,7374,Services-Computer Processing & Data Preparation
 Xylem Inc,XYL,1524472,Industrials,3561,Pumps & Pumping Equipment
+Yum Brands,YUM,1041061,Restaurants,5812,Retail-Eating  Places
