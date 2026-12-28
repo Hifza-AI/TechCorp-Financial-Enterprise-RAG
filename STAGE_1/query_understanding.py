@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 import sectors as S
 import xbrl_db as X
+import company_names as CN
 
 HERE = Path(__file__).resolve().parent
 
@@ -123,17 +124,50 @@ def company_aliases(csv_path=S.CSV_PATH):
         for t in tickers:
             if t in by_ticker:
                 out.setdefault(alias.lower(), by_ticker[t])
+    known = set(by_ticker.values())
+    for alias, company in CN.ALIASES.items():          # everyday names: Wendy's, ExxonMobil, P&G, Take-Two
+        if company in known:
+            out.setdefault(alias, company)
     return out
 
 
-def find_companies(question, aliases):
-    """Company names in the question: aliases as whole words (longest first), tickers only in capitals."""
-    found, low = {}, question.lower()
-    for alias in sorted(aliases, key=len, reverse=True):
-        m = re.search(rf"\b{re.escape(alias)}(?:'s)?\b", low)
-        if m and aliases[alias] not in found:
-            found[aliases[alias]] = m.start()
-            low = low[:m.start()] + " " * (m.end() - m.start()) + low[m.end():]   # 'palo alto networks' != 'alto'
+def company_caps(csv_path=S.CSV_PATH):
+    """{name in capitals: company}: every ticker (LOW, UPS, MA) plus NYT, FIS ... -- counted only in capitals."""
+    out = {}
+    if Path(csv_path).exists():
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("ticker"):
+                    out[r["ticker"].upper()] = r["company"]
+    known = set(out.values())
+    out.update({c: n for c, n in CN.CAPS.items() if n in known})
+    if "Fiserv" in known:
+        out.setdefault("FI", "Fiserv")
+    return out
+
+
+_CAPS = None
+
+
+def find_companies(question, aliases, caps=None):
+    """Company names in the question: aliases as whole words (longest first) in both normalized forms of the
+    question (apostrophes dropped: Wendy's -> wendys; possessive dropped: Nike's -> nike), tickers only in capitals."""
+    global _CAPS
+    if caps is None:
+        if _CAPS is None:
+            _CAPS = company_caps()
+        caps = _CAPS
+    found = {}
+    for low in CN.normalize(question):
+        for alias in sorted(aliases, key=len, reverse=True):
+            m = re.search(rf"(?<![a-z0-9&]){re.escape(alias)}(?![a-z0-9&])", low)
+            if m and aliases[alias] not in found:
+                found[aliases[alias]] = m.start()
+                low = low[:m.start()] + " " * (m.end() - m.start()) + low[m.end():]   # 'palo alto networks' != 'alto'
+    for c, company in caps.items():
+        m = re.search(rf"(?<![A-Za-z0-9&]){re.escape(c)}(?![A-Za-z0-9&])", question)
+        if m and company not in found:
+            found[company] = m.start()
     return sorted(found, key=found.get)                                           # in the order they were named
 
 

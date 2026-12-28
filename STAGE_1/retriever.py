@@ -90,6 +90,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from build_embeddings import EmbeddingIndexBuilder, tok, section_str, INC_REF, EXHIBIT_REF, FORM_REF
+import company_names as CN
 
 # Each feature on/off. eval_retriever.py --ablation / eval_golden.py --ablation toggle them to measure each one.
 OLD_FEATURES = ["guard", "clutter", "strip", "stmt", "dedup"]                          # v2 / v2.1
@@ -898,7 +899,7 @@ class Retriever:
             m = re.search(r"\((.*?)\)", n)
             if m and len(m.group(1)) >= 2:
                 self.aliases[m.group(1).lower()] = {n}
-        for a, target in EXTRA_ALIASES.items():
+        for a, target in {**CN.ALIASES, **EXTRA_ALIASES}.items():     # everyday names: Wendy's, ExxonMobil, P&G
             if target in self.known_companies:
                 self.aliases[a] = self.aliases.get(a, set()) | {target}
         for n, dn in DISPLAY_NAMES.items():              # "Kimberly-Clark", "Watts Water Technologies" ...
@@ -924,13 +925,20 @@ class Retriever:
             if ns and t not in self.aliases:
                 self.aliases[t] = set(ns)
                 self._upper_only.add(t)
+        for c, target in CN.CAPS.items():                  # NYT, FIS, UPS, SLB: only in capitals
+            t = c.lower()
+            if target in self.known_companies and t not in self.aliases:
+                self.aliases[t] = {target}
+                self._upper_only.add(t)
 
     def _detect_companies(self, query):
-        q = " " + re.sub(r"[^a-z0-9&]+", " ", query.lower()) + " "
+        # two forms of the question: apostrophes dropped ("Wendy's" -> wendys, as the data spells it) and the
+        # possessive dropped ("Nike's" -> nike); accents removed ("Estée" -> estee). See company_names.py.
+        qs = [f" {v} " for v in CN.normalize(query)]
         tick = self.features.get("tickers", True)
         found = set()
         for a, ns in self.aliases.items():
-            if a and re.search(r"\b" + re.escape(a) + r"\b", q):
+            if a and any(re.search(r"\b" + re.escape(a) + r"\b", q) for q in qs):
                 if a in getattr(self, "_upper_only", ()):           # "PH" yes, "ph" / "Ph" no
                     if not tick or not re.search(r"(?<![A-Za-z0-9])" + re.escape(a.upper()) + r"(?![A-Za-z0-9])", query):
                         continue
