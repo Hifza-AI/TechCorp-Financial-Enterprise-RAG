@@ -51,6 +51,21 @@ def test_one_year_rule_moves_company_named_columns_forward(tmp_path):
               [("Net earnings", "2024", 2024, 4091), ("Net earnings", "2023", 2023, 4138)])
     add_table(con, 4, "Target", 2025, "Target_2025_10K", "Consolidated Statements of Financial Position",
               [("Total assets", "February 1, 2025", 2025, 57769), ("Total assets", "February 3, 2024", 2024, 55356)])
+    # TJX names its years by the end: same table shapes, but its SEC "fy" equals the year-end year -> not moved
+    add_table(con, 5, "TJX", 2025, "TJX_2025_10K", "Consolidated Statements of Income",
+              [("Net income", "Fiscal 2024", 2024, 4474)])
+    add_table(con, 6, "TJX", 2025, "TJX_2025_10K", "Consolidated Balance Sheets",
+              [("Total assets", "February 1, 2025", 2025, 31749)])
+    import xbrl_db
+    con.executescript(xbrl_db.SCHEMA) if hasattr(xbrl_db, "SCHEMA") else None
+    con.execute("CREATE TABLE IF NOT EXISTS xbrl_facts(company TEXT, taxonomy TEXT, concept TEXT, label TEXT, "
+                "unit TEXT, value REAL, start TEXT, end TEXT, fy INTEGER, fp TEXT, form TEXT, filed TEXT, accn TEXT, "
+                "frame TEXT)")
+    for comp, fy in (("Target", 2024), ("TJX", 2025), ("CSX", 2025)):
+        end = "2025-02-01" if comp != "CSX" else "2025-12-31"
+        start = "2024-02-04" if comp != "CSX" else "2025-01-01"
+        con.execute("INSERT INTO xbrl_facts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (comp, "us-gaap", "Revenues", "", "USD", 1.0, start, end, fy, "FY", "10-K", "", f"a-{comp}", ""))
     con.commit()
     con.close()
     metrics_db.build(str(db))
@@ -61,3 +76,16 @@ def test_one_year_rule_moves_company_named_columns_forward(tmp_path):
     assert got[("Target", 2025, "total_assets")] == 57769
     assert ("Target", 2024, "net_income") not in got
     assert got[("CSX", 2025, "net_income")] == 3000            # a normal company is not moved
+    assert ("TJX", 2025, "net_income") not in got              # TJX's "Fiscal 2024" stays 2024 (end-named)
+
+
+def test_start_named_from_sec():
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE xbrl_facts(company TEXT, taxonomy TEXT, concept TEXT, label TEXT, unit TEXT, value REAL, "
+                "start TEXT, end TEXT, fy INTEGER, fp TEXT, form TEXT, filed TEXT, accn TEXT, frame TEXT)")
+    rows = [("Target", "2020-02-02", "2021-01-30", 2020, "t1"), ("TJX", "2020-02-02", "2021-01-30", 2021, "j1"),
+            ("L3Harris", "2020-01-04", "2021-01-01", 2020, "l1"), ("Chevron", "2020-01-01", "2020-12-31", 2020, "c1")]
+    for comp, st, en, fy, accn in rows:
+        con.execute("INSERT INTO xbrl_facts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (comp, "us-gaap", "Revenues", "", "USD", 1.0, st, en, fy, "FY", "10-K", "", accn, ""))
+    assert metrics_db.start_named_companies(con) == {"Target"}

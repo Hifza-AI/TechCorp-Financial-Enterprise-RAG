@@ -236,28 +236,42 @@ def start_year_table_shift(file_name, file_year, table_top):
     return 1 if int(m.group(1)) == file_year + 1 and table_top == file_year + 1 else 0
 
 
-def label_table_shifts(table_file, table_top, min_share=0.5):
+def start_named_companies(con):
+    """Companies that name a fiscal year by the year it STARTS, read from the SEC: in each 10-K the company's own
+    year ("fy", e.g. Target 2020) is one less than the year its period ends (January 30, 2021 -> 2021 under the one
+    year rule, add_companies.fiscal_label). Majority over the company's 10-Ks. -> set (empty without xbrl_facts).
+    Found 28 Dec 2026: guessing this from the tables alone also caught Chevron, Duke Energy, Google, Starbucks,
+    TJX and Valero, whose year names are normal."""
+    if not con.execute("SELECT name FROM sqlite_master WHERE name='xbrl_facts'").fetchone():
+        return set()
+    votes = defaultdict(lambda: [0, 0])
+    for comp, accn, fy, end in con.execute(
+            "SELECT company, accn, MAX(fy), MAX(end) FROM xbrl_facts WHERE form = '10-K' AND fp = 'FY' "
+            "AND start IS NOT NULL AND julianday(end) - julianday(start) BETWEEN 300 AND 380 GROUP BY company, accn"):
+        if not (fy and end):
+            continue
+        y, m, d = int(end[:4]), int(end[5:7]), int(end[8:10])
+        rule = y - 1 if m == 1 and d <= 10 else y
+        votes[comp][0 if rule - fy == 1 else 1] += 1
+    return {c for c, (start, other) in votes.items() if start > other}
+
+
+def label_table_shifts(table_file, table_top, companies):
     """The one year rule (year_audit.py): a filing's year is the year its fiscal year ENDS (Target_2025 = the year
-    to February 1, 2025). Retailers that name a year by its START print their income statement as "2024" while
-    the balance sheet is dated "February 1, 2025". So in a filing of year Y whose dated statements reach Y, a
-    statement table whose newest column is Y - 1 is in the company's own naming: its columns move forward one year.
-    Only for companies where at least `min_share` of the filings show this pattern (a normal company's statements
-    all end in Y). -> {table id: -1} (the caller subtracts, so -1 moves a column forward)."""
+    to February 1, 2025). Companies that name a year by its START (start_named_companies, from the SEC) print the
+    income statement as "2024" while the balance sheet is dated "February 1, 2025". In such a company's filing of
+    year Y whose statements reach Y, a statement table whose newest column is Y - 1 is in the company's naming:
+    its columns move forward one year. -> {table id: -1} (the caller subtracts, so -1 moves a column forward)."""
     files = defaultdict(list)
     for tid, key in table_file.items():
-        files[key].append(tid)
-    per_file = {}
+        if key[0] in companies:
+            files[key].append(tid)
+    out = {}
     for (comp, fy_file, fname), tids in files.items():
         tops = {table_top[t] for t in tids}
-        if fy_file in tops and fy_file - 1 in tops:
-            per_file[(comp, fy_file, fname)] = [t for t in tids if table_top[t] == fy_file - 1]
-    n_files, n_pattern = defaultdict(int), defaultdict(int)
-    for comp, _, _ in files:
-        n_files[comp] += 1
-    for comp, _, _ in per_file:
-        n_pattern[comp] += 1
-    return {t: -1 for key, tids in per_file.items() if n_pattern[key[0]] >= min_share * n_files[key[0]]
-            for t in tids}
+        if fy_file in tops:
+            out.update({t: -1 for t in tids if table_top[t] == fy_file - 1})
+    return out
 
 
 def build(db_path):
@@ -293,7 +307,7 @@ def build(db_path):
     table_shift = {tid: 1 for tid, (comp, fy_file, fname) in table_file.items()
                    if start_year_table_shift(fname, fy_file, table_top[tid])}
     # data that follows the one year rule (apply_year_rule.py): company-named columns move forward instead
-    table_shift = {**label_table_shifts(table_file, table_top), **table_shift}
+    table_shift = {**label_table_shifts(table_file, table_top, start_named_companies(con)), **table_shift}
     cols_of = defaultdict(set)
     for tid, key in table_file.items():
         cols_of[key] |= {c - table_shift.get(tid, 0) for c in table_cols[tid]}
