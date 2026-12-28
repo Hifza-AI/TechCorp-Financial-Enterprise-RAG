@@ -374,7 +374,14 @@ if __name__ == "__main__":
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--keep-junk", action="store_true", help="also include exhibit lists etc.")
     ap.add_argument("--no-section", action="store_true", help="do not put the section name in the embedding")
+    ap.add_argument("--partial-index", action="store_true",
+                    help="with --only: really replace the main index by these companies alone")
     a = ap.parse_args()
+    if a.only and Path(a.out) == Path(ap.get_default("out")) and not a.partial_index:
+        # 28 Dec 2026: --only into the main folder replaced the 567,964-vector index by 26,249 vectors.
+        raise SystemExit("--only builds an index of those companies ALONE. Into the main folder that would replace "
+                         "the full index.\n  To refresh some companies: run without --only (the others come from "
+                         "the cache).\n  For a small test: add --out STAGE_1/vector_store_test")
     print("\n=====================================")
     print(" Embedding Index Builder Started")
     print("======================================\n")
