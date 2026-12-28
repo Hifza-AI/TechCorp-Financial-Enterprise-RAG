@@ -1,0 +1,306 @@
+{
+  "relabels": [
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2017_10K_chunks.json",
+      "old": 2016,
+      "new": 2017
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2018_10K_chunks.json",
+      "old": 2017,
+      "new": 2018
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2019_10K_chunks.json",
+      "old": 2018,
+      "new": 2019
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2020_10K_chunks.json",
+      "old": 2019,
+      "new": 2020
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2021_10K_chunks.json",
+      "old": 2020,
+      "new": 2021
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2022_10K_chunks.json",
+      "old": 2021,
+      "new": 2022
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2023_10K_chunks.json",
+      "old": 2022,
+      "new": 2023
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2024_10K_chunks.json",
+      "old": 2023,
+      "new": 2024
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2025_10K_chunks.json",
+      "old": 2024,
+      "new": 2025
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Dollar General\\Dollar General_2026_10K_chunks.json",
+      "old": 2025,
+      "new": 2026
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2017_10K_chunks.json",
+      "old": 2016,
+      "new": 2017
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2018_10K_chunks.json",
+      "old": 2017,
+      "new": 2018
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2019_10K_chunks.json",
+      "old": 2018,
+      "new": 2019
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2020_10K_chunks.json",
+      "old": 2019,
+      "new": 2020
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2021_10K_chunks.json",
+      "old": 2020,
+      "new": 2021
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2022_10K_chunks.json",
+      "old": 2021,
+      "new": 2022
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2023_10K_chunks.json",
+      "old": 2022,
+      "new": 2023
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2024_10K_chunks.json",
+      "old": 2023,
+      "new": 2024
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2025_10K_chunks.json",
+      "old": 2024,
+      "new": 2025
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Home Depot\\Home Depot_2026_10K_chunks.json",
+      "old": 2025,
+      "new": 2026
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2017_10K_chunks.json",
+      "old": 2016,
+      "new": 2017
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2018_10K_chunks.json",
+      "old": 2017,
+      "new": 2018
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2019_10K_chunks.json",
+      "old": 2018,
+      "new": 2019
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2020_10K_chunks.json",
+      "old": 2019,
+      "new": 2020
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2021_10K_chunks.json",
+      "old": 2020,
+      "new": 2021
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2022_10K_chunks.json",
+      "old": 2021,
+      "new": 2022
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2023_10K_chunks.json",
+      "old": 2022,
+      "new": 2023
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2024_10K_chunks.json",
+      "old": 2023,
+      "new": 2024
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2025_10K_chunks.json",
+      "old": 2024,
+      "new": 2025
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Lowes\\Lowes_2026_10K_chunks.json",
+      "old": 2025,
+      "new": 2026
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2017_10K_chunks.json",
+      "old": 2016,
+      "new": 2017
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2018_10K_chunks.json",
+      "old": 2017,
+      "new": 2018
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2019_10K_chunks.json",
+      "old": 2018,
+      "new": 2019
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2020_10K_chunks.json",
+      "old": 2019,
+      "new": 2020
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2021_10K_chunks.json",
+      "old": 2020,
+      "new": 2021
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2022_10K_chunks.json",
+      "old": 2021,
+      "new": 2022
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2023_10K_chunks.json",
+      "old": 2022,
+      "new": 2023
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2024_10K_chunks.json",
+      "old": 2023,
+      "new": 2024
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2025_10K_chunks.json",
+      "old": 2024,
+      "new": 2025
+    },
+    {
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Target\\Target_2026_10K_chunks.json",
+      "old": 2025,
+      "new": 2026
+    }
+  ],
+  "renames": [
+    {
+      "company": "Southwest",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Southwest\\Southwest_2026_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Southwest\\Southwest_2025_10K_chunks.json",
+      "old": 2026,
+      "new": 2025,
+      "data_year": 2025,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Southwest\\Southwest_2026_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2025_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2026_10K_chunks.json",
+      "old": 2025,
+      "new": 2026,
+      "data_year": 2026,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2025_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2024_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2025_10K_chunks.json",
+      "old": 2024,
+      "new": 2025,
+      "data_year": 2025,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2024_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2023_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2024_10K_chunks.json",
+      "old": 2023,
+      "new": 2024,
+      "data_year": 2024,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2023_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2022_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2023_10K_chunks.json",
+      "old": 2022,
+      "new": 2023,
+      "data_year": 2023,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2022_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2021_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2022_10K_chunks.json",
+      "old": 2021,
+      "new": 2022,
+      "data_year": 2022,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2021_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2020_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2021_10K_chunks.json",
+      "old": 2020,
+      "new": 2021,
+      "data_year": 2021,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2020_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2019_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2020_10K_chunks.json",
+      "old": 2019,
+      "new": 2020,
+      "data_year": 2020,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2019_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2018_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2019_10K_chunks.json",
+      "old": 2018,
+      "new": 2019,
+      "data_year": 2019,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2018_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2017_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2018_10K_chunks.json",
+      "old": 2017,
+      "new": 2018,
+      "data_year": 2018,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2017_10K.pdf"
+    },
+    {
+      "company": "Workday",
+      "file": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2016_10K_chunks.json",
+      "to": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\chunks\\Workday\\Workday (WDAY)_2017_10K_chunks.json",
+      "old": 2016,
+      "new": 2017,
+      "data_year": 2017,
+      "pdf": "C:\\Users\\riaze\\Desktop\\TechCorp-Financial-Enterprise-RAG\\STAGE_1\\data\\pdfs\\Workday\\Workday (WDAY)_2016_10K.pdf"
+    }
+  ],
+  "problems": []
+}

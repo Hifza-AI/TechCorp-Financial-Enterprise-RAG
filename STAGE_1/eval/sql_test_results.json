@@ -1216,10 +1216,10 @@
   "triggered": true,
   "company": true,
   "metric": true,
-  "years": false,
-  "value": false,
-  "pass": false,
-  "why": "Home Depot/revenue years [2023, 2024, 2025] (expected [2023, 2024, 2025, 2026], allowed [2022, 2023, 2024, 2025, 2026]); Home Depot/revenue/FY2023: hamara 152,669,000,000.00 vs SEC 157,403,000,000.00 (sec_verified); Home Depot/revenue/FY2024: hamara 159,514,000,000.00 vs SEC 152,669,000,000.00 (sec_verified); Home Depot/revenue/FY2025: hamara 164,683,000,000.00 vs SEC 159,514,000,000.00 (sec_verified)"
+  "years": true,
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X095",
@@ -1282,9 +1282,9 @@
   "company": true,
   "metric": true,
   "years": true,
-  "value": false,
-  "pass": false,
-  "why": "Home Depot/total_liabilities/FY2022: hamara 74,883,000,000.00 vs SEC 73,572,000,000.00 (sec_verified); Home Depot/total_liabilities/FY2023: hamara 75,486,000,000.00 vs SEC 74,883,000,000.00 (sec_verified); Home Depot/total_liabilities/FY2024: hamara 89,479,000,000.00 vs SEC 75,486,000,000.00 (sec_verified); Home Depot/total_liabilities/FY2025: hamara 92,282,000,000.00 vs SEC 89,479,000,000.00 (sec_verified)"
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X100",
@@ -1620,9 +1620,9 @@
   "company": true,
   "metric": true,
   "years": true,
-  "value": false,
-  "pass": false,
-  "why": "Home Depot/operating_income/FY2019: hamara 15,843,000,000.00 vs SEC 15,530,000,000.00 (sec_verified)"
+  "value": true,
+  "pass": true,
+  "why": ""
  },
  {
   "id": "X126",
