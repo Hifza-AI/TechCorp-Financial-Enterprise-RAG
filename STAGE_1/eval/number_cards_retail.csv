@@ -1,0 +1,15 @@
+id,company,year,type,concept,question,answer,sec_value,unit,sec_prev,sec_next,page,notes
+C015,Best Buy,2017,number,InterestExpense,What was Best Buy's interest expense in fiscal 2017?,72.0 million,72000000.0,USD,80000000.0,,,seed 2027
+C016,Best Buy,2022,number,ShareBasedCompensation,What was Best Buy's stock-based compensation expense in fiscal 2022?,141.0 million,141000000.0,USD,135000000.0,138000000.0,,seed 2027
+C055,Dollar General,2018,number,IncomeTaxExpenseBenefit,What was Dollar General's income tax expense (provision for income taxes) in fiscal 2018?,368.3 million,368320000.0,USD,,425944000.0,,seed 2027
+C056,Dollar General,2019,number,ShareBasedCompensation,What was Dollar General's stock-based compensation expense in fiscal 2019?,40.9 million,40879000.0,USD,34323000.0,48589000.0,,seed 2027
+C093,Home Depot,2022,number,PaymentsForRepurchaseOfCommonStock,What was Home Depot's cash spent on repurchases of common stock in fiscal 2022?,14.809 billion,14809000000.0,USD,791000000.0,6696000000.0,,seed 2027
+C094,Home Depot,2021,number,PaymentsOfDividendsCommonStock,What was Home Depot's cash dividends paid to common shareholders in fiscal 2021?,6.451 billion,6451000000.0,USD,5958000000.0,6985000000.0,,seed 2027
+C115,Lowes,2021,number,PaymentsOfDividendsCommonStock,What was Lowe's's cash dividends paid to common shareholders in fiscal 2021?,1.704 billion,1704000000.0,USD,1618000000.0,1984000000.0,,seed 2027
+C116,Lowes,2024,number,IncomeTaxExpenseBenefit,What was Lowe's's income tax expense (provision for income taxes) in fiscal 2024?,2.449 billion,2449000000.0,USD,,2196000000.0,,seed 2027
+C179,TJX Companies,2019,number,SellingGeneralAndAdministrativeExpense,"What was TJX Companies's selling, general and administrative expense in fiscal 2019?",6.924 billion,6923564000.0,USD,,7454988000.0,,seed 2027
+C180,TJX Companies,2020,number,LongTermDebtNoncurrent,What was TJX Companies's long-term debt (non-current portion) in fiscal 2020?,2.237 billion,2236625000.0,USD,2233616000.0,5332921000.0,,seed 2027
+C183,Target,2019,number,CommonStockDividendsPerShareDeclared,What was Target's dividends declared per common share in fiscal 2019?,$2.54 per share,2.54,USD/shares,,2.62,,seed 2027
+C184,Target,2020,number,SellingGeneralAndAdministrativeExpense,"What was Target's selling, general and administrative expense in fiscal 2020?",16.233 billion,16233000000.0,USD,15723000000.0,18615000000.0,,seed 2027
+C203,Walmart,2019,number,CommonStockDividendsPerShareDeclared,What was Walmart's dividends declared per common share in fiscal 2019?,$2.08 per share,2.08,USD/shares,2.04,2.12,,seed 2027
+C204,Walmart,2023,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Walmart's income before income taxes in fiscal 2023?,17.016 billion,17016000000.0,USD,18696000000.0,21848000000.0,,seed 2027
