@@ -55,6 +55,7 @@ def normalize(text):
     """(apostrophes dropped, possessive dropped), both lower case, words separated by single spaces.
     "Wendy's 2022" -> ("wendys 2022", "wendy 2022"); "J.B. Hunt" -> ("j b hunt", "j b hunt")."""
     t = strip_accents(text or "").lower()
+    t = re.sub(r"(['’`´]s)['’`´]s\b", r"\1", t)       # "McDonald's's" (a possessive of a name ending in 's) -> "McDonald's"
     keep = lambda s: re.sub(r"\s+", " ", re.sub(r"[^a-z0-9&]+", " ", s)).strip()
     return keep(_APOS.sub("", t)), keep(re.sub(r"['’`´]s?\b", " ", t))
 

@@ -31,6 +31,7 @@ def who(q):
     ("NYT subscribers 2020", "New York Times"),
     ("Who audited UPS in 2018?", "United Parcel Service"),
     ("Nike's revenue in 2022", "Nike"),
+    ("What was McDonald's's goodwill in fiscal 2017?", "McDonalds"),
 ])
 def test_everyday_names_are_found_by_both(q, company):
     found, unknown, plan = who(q)
