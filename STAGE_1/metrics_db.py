@@ -236,6 +236,30 @@ def start_year_table_shift(file_name, file_year, table_top):
     return 1 if int(m.group(1)) == file_year + 1 and table_top == file_year + 1 else 0
 
 
+def label_table_shifts(table_file, table_top, min_share=0.5):
+    """The one year rule (year_audit.py): a filing's year is the year its fiscal year ENDS (Target_2025 = the year
+    to February 1, 2025). Retailers that name a year by its START print their income statement as "2024" while
+    the balance sheet is dated "February 1, 2025". So in a filing of year Y whose dated statements reach Y, a
+    statement table whose newest column is Y - 1 is in the company's own naming: its columns move forward one year.
+    Only for companies where at least `min_share` of the filings show this pattern (a normal company's statements
+    all end in Y). -> {table id: -1} (the caller subtracts, so -1 moves a column forward)."""
+    files = defaultdict(list)
+    for tid, key in table_file.items():
+        files[key].append(tid)
+    per_file = {}
+    for (comp, fy_file, fname), tids in files.items():
+        tops = {table_top[t] for t in tids}
+        if fy_file in tops and fy_file - 1 in tops:
+            per_file[(comp, fy_file, fname)] = [t for t in tids if table_top[t] == fy_file - 1]
+    n_files, n_pattern = defaultdict(int), defaultdict(int)
+    for comp, _, _ in files:
+        n_files[comp] += 1
+    for comp, _, _ in per_file:
+        n_pattern[comp] += 1
+    return {t: -1 for key, tids in per_file.items() if n_pattern[key[0]] >= min_share * n_files[key[0]]
+            for t in tids}
+
+
 def build(db_path):
     t0 = time.time()
     con = sqlite3.connect(db_path)
@@ -268,6 +292,8 @@ def build(db_path):
     # start-year retailers: tables dated by the year end move back one year (see start_year_table_shift)
     table_shift = {tid: 1 for tid, (comp, fy_file, fname) in table_file.items()
                    if start_year_table_shift(fname, fy_file, table_top[tid])}
+    # data that follows the one year rule (apply_year_rule.py): company-named columns move forward instead
+    table_shift = {**label_table_shifts(table_file, table_top), **table_shift}
     cols_of = defaultdict(set)
     for tid, key in table_file.items():
         cols_of[key] |= {c - table_shift.get(tid, 0) for c in table_cols[tid]}
@@ -358,7 +384,7 @@ def build(db_path):
     print(f"Curated layer ban gayi ({time.time() - t0:.0f} sec): {n:,} metric rows "
           f"(verified {v:,}, conflict {c:,}, unchecked {n - v - c:,}), checks {len(checks):,}")
     if start_named:
-        print(f"  fiscal years named by their start year, year-end dated tables moved back ({start_files} files): "
+        print(f"  fiscal years named by their start year, columns moved to the year-end year ({start_files} files): "
               + ", ".join(start_named))
     if jan_files:
         print(f"  columns dated in early January counted as the year before ({len(jan_files)} files): "

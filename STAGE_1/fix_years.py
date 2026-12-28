@@ -27,7 +27,17 @@ from pathlib import Path
 from check_data import data_year
 
 
+RETIRED = """fix_years.py is retired (28 Dec 2026). It gave some companies their OWN name for a year (Target's
+"2020" for the year to Jan 30, 2021), so file names and data disagreed. One rule now holds for every company:
+the year a fiscal year ends, from the cover -- see year_audit.py (check) and apply_year_rule.py (fix).
+Run with --old-rule only to look at what it used to do."""
+
+
 def main():
+    import sys
+    if "--old-rule" not in sys.argv:
+        raise SystemExit(RETIRED)
+    sys.argv.remove("--old-rule")
     ap = argparse.ArgumentParser()
     ap.add_argument("--chunks", default="STAGE_1/chunks")
     ap.add_argument("--apply", action="store_true", help="really change (otherwise only shows)")
