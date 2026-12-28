@@ -130,6 +130,11 @@ RULES_V5 = """11. If the question assumes something the sources contradict (for 
     $6,355 thousand: write "$6,355 thousand ($6.4 million)", never "$6,355" or "$6,355 million".
 15. A per-share amount for a fiscal year (dividends per share, earnings per share) is for the whole year. If a
     source gives it by quarter, add the quarters and give the annual total first, then the quarterly amounts.
+16. A fiscal year in the question and in your answer is this system's year: the calendar year in which that
+    fiscal year ends. Some companies name a fiscal year by the year it starts; their source lines say so and
+    give the mapping (for example "Target's fiscal 2019 = this system's fiscal year 2020"). Use that line to
+    pick the right column or sentence, and name both years in the answer, e.g. "In fiscal 2020 (the year ended
+    February 1, 2020, which Target calls fiscal 2019), SG&A was $16,233 million [S1]."
 """
 PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "5")   # v4 tested and rejected; v3 kept for comparison
 if PROMPT_VERSION == "4":
@@ -137,7 +142,10 @@ if PROMPT_VERSION == "4":
 elif PROMPT_VERSION == "5":
     SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
         '5. If the sources do not contain the answer, reply exactly:',
-        '5. If the sources do not contain the answer (and rule 11 does not apply), reply exactly:') + RULES_V5
+        '5. If the sources do not contain the answer (and rule 11 does not apply), reply exactly:').replace(
+        'Do not convert them to calendar years.',
+        'Do not convert them to calendar years. If a source line says how a company names its years, see rule 16.'
+    ) + RULES_V5
 
 
 # ----------------------------------------------------------------------
@@ -290,6 +298,67 @@ def source_unit(s):
     return (u, "filing") if u else (None, None)
 
 
+_NAMING = None
+MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+               "November", "December"]
+
+
+def fiscal_naming_info():
+    """(companies that name a fiscal year by the year it starts, {(company, year): 'YYYY-MM-DD' year end}), read
+    from facts.db (fiscal_naming.py build). Not built -> (set(), {}), and no source gets a note."""
+    global _NAMING
+    if _NAMING is None:
+        _NAMING = (set(), {})
+        fin = financial_data()
+        con = getattr(fin, "con", None) if fin else None
+        try:
+            if con is not None and con.execute("SELECT name FROM sqlite_master WHERE name='fiscal_naming'").fetchone():
+                names = {c for (c,) in con.execute("SELECT company FROM fiscal_naming WHERE start_named = 1")}
+                ends = {(c, y): d for c, y, d in con.execute("SELECT company, year, end_date FROM fiscal_year_end")}
+                _NAMING = (names, ends)
+        except sqlite3.Error:
+            pass
+    return _NAMING
+
+
+def long_date(iso):
+    """'2020-02-01' -> 'February 1, 2020'"""
+    y, m, d = (int(x) for x in iso.split("-"))
+    return f"{MONTH_NAMES[m - 1]} {d}, {y}"
+
+
+def table_years(text):
+    """The plain years a table passage uses as column labels ("Columns: 2019, 2018, 2017" or "-- 2019: 16,233")."""
+    m = re.search(r"Columns:\s*((?:(?:19|20)\d\d\b[\s,]*)+)", text or "")
+    if m:
+        return [int(y) for y in re.findall(r"(?:19|20)\d\d", m.group(1))]
+    return sorted({int(y) for y in re.findall(r"(?:--|,)\s*((?:19|20)\d\d):", text or "")}, reverse=True)
+
+
+def year_note(s):
+    """For a company that names its fiscal years by the year they start (Target calls the year ended February 1,
+    2020 "fiscal 2019", the one year rule labels it 2020): how this passage's years map to this system's years.
+    number_cards.py, 28 Dec 2026: four "Not stated" answers for Target, Home Depot and Dollar General came from
+    passages that say "2019" in a filing labelled 2020. Tables whose years come from dates need no change."""
+    names, ends = fiscal_naming_info()
+    comp, year = s.get("company_key"), s.get("year")
+    if comp not in names or not str(year).isdigit():
+        return ""
+    y, who = int(year), s.get("company") or comp
+    end = ends.get((comp, y))
+    ended = f" (the year ended {long_date(end)})" if end else ""
+    note = f" | {who} names its fiscal years by the year they start: {who}'s fiscal {y - 1}{ended} = this system's " \
+           f"fiscal year {y}"
+    cols = table_years(s.get("text")) if s.get("type") == "table" else []
+    if cols and max(cols) == y - 1:
+        return note + (f"; this table's years are {who}'s names: column {y - 1} = this system's {y}, column {y - 2} "
+                       f"= this system's {y - 1}")
+    if cols and max(cols) == y:
+        return note + f"; this table's years come from dates and already are this system's years (column {y}{ended})"
+    return note + (f"; in this passage a plain year such as {y - 1} or fiscal {y - 1} is {who}'s name (= this "
+                   f"system's {y}); dates are as written")
+
+
 def build_prompt(question, sources, compare=False):
     blocks = []
     for s in sources:
@@ -303,6 +372,8 @@ def build_prompt(question, sources, compare=False):
         elif how == "filing":
             note = (f" | this filing reports amounts in {unit} of USD: a bare amount such as $6,355 means "
                     f"$6,355 {unit[:-1]}, unless the passage says otherwise")
+        if PROMPT_VERSION == "5":
+            note += year_note(s)
         blocks.append(f"[{s['tag']}] {s['company']} | fiscal year {s['year']} | {s['type']} | "
                       f"PDF page {page_str(s['pages'])} | section: {s['section']}" + note + f"\n{s['text']}")
     has_data = any(s["type"] == "structured" for s in sources)
