@@ -58,3 +58,43 @@ def test_already_marked_amounts_untouched(monkeypatch):
 
 def test_rules_ask_for_annual_per_share():
     assert "add the quarters" in A.SYSTEM_PROMPT
+
+
+class _Fin:
+    def __init__(self, con):
+        self.con = con
+
+
+def _db(rows):
+    import sqlite3
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE tables(company TEXT, year INTEGER, unit TEXT, unit_src TEXT, statement INTEGER)")
+    con.executemany("INSERT INTO tables VALUES (?,?,?,?,1)", rows)
+    return con
+
+
+def test_guessed_units_are_not_trusted(monkeypatch):
+    # Target writes "(millions, except per share data)": facts.db guessed thousands from the document
+    con = _db([("Target", 2020, "thousands", "document ka aam unit")] * 5 + [("TJX", 2020, "thousands", "table")] * 3)
+    monkeypatch.setattr(A, "_FILING_UNITS", None)
+    monkeypatch.setattr(A, "financial_data", lambda: _Fin(con))
+    units = A.filing_units()
+    assert ("Target", 2020) not in units and units[("TJX", 2020)] == "thousands"
+    assert A.fix_filing_units("SG&A was $16,233 [S1].", [src("Target", 2020)]) == "SG&A was $16,233 [S1]."
+
+
+def test_parenthesis_unit_heading():
+    assert A.table_unit("Consolidated Statements of Operations (millions, except per share data)") == "millions"
+    assert A.table_unit("($ thousands)") == "thousands"
+    assert A.table_unit("(in millions)") == "millions"
+    assert A.table_unit("Weighted average shares (2019)") is None
+    assert A.table_unit("Weighted average shares outstanding (thousands of shares)") is None
+
+
+def test_check_units_report():
+    import check_units as CU
+    con = _db([("Target", 2020, "thousands", "document ka aam unit"), ("Apple", 2020, "millions", "table"),
+               ("Apple", 2020, "thousands", "document ka aam unit")])
+    guess_only, disagree = CU.report(CU.read(con))
+    assert guess_only == [("Target", 2020, "thousands", 1)]
+    assert disagree == [("Apple", 2020, "millions", "thousands")]

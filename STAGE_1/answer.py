@@ -253,14 +253,16 @@ def build_sources(results):
     return out
 
 
-UNIT_HEADING = re.compile(r"\b(?:dollars |amounts |\$ ?)?in (thousands|millions|billions)\b", re.I)
+UNIT_HEADING = re.compile(r"\b(?:dollars |amounts |\$ ?)?in (thousands|millions|billions)\b"
+                          r"|\(\s*(?:\$\s*|dollars\s+|amounts\s+)?(thousands|millions|billions)\b(?!\s*(?:of\s+)?shares)",
+                          re.I)                                     # "(millions, except per share data)", not shares
 
 
 def table_unit(text):
     """'thousands' / 'millions' / 'billions' if the passage states its unit ("in thousands, except per share"),
     else None. Used to put the unit on the source line so the model does not drop it (docs/ISSUES.md I1)."""
     m = UNIT_HEADING.search(text or "")
-    return m.group(1).lower() if m else None
+    return (m.group(1) or m.group(2)).lower() if m else None
 
 
 _FILING_UNITS = None
@@ -269,7 +271,10 @@ _FILING_UNITS = None
 def filing_units():
     """{(company, year): 'thousands' / 'millions'}: the unit of each filing's financial statements (facts.db).
     A chunk often lacks the "(in thousands)" heading, which stands above the table or once at the top of the notes,
-    so the model read "$6,355" as dollars or as millions (number_cards.py, 28 Dec 2026: 22 of 214)."""
+    so the model read "$6,355" as dollars or as millions (number_cards.py, 28 Dec 2026: 22 of 214).
+    Only units read from the table or the text just before it count, not facts.db's guess from the document's most
+    common unit ("document ka aam unit"): Target writes "(millions, except per share data)", the guess said
+    thousands, and "$16,233 million" became "$16,233 thousand" (number_cards_retail, 28 Dec 2026)."""
     global _FILING_UNITS
     if _FILING_UNITS is None:
         _FILING_UNITS = {}
@@ -278,7 +283,8 @@ def filing_units():
         try:
             rows = con.execute(
                 "SELECT company, year, unit, COUNT(*) FROM tables WHERE statement = 1 "
-                "AND unit IN ('thousands', 'millions', 'billions') GROUP BY company, year, unit").fetchall() if con else []
+                "AND unit IN ('thousands', 'millions', 'billions') AND unit_src IN ('table', 'paas ka text') "
+                "GROUP BY company, year, unit").fetchall() if con else []
         except sqlite3.Error:
             rows = []
         best = {}
