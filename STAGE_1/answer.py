@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -125,6 +126,10 @@ RULES_V5 = """11. If the question assumes something the sources contradict (for 
     sources, compute it, cite both inputs and show the formula in one line, e.g. 120 / 480 = 25.0%.
 14. A table's figures are in the unit its heading gives. If a source is marked "figures in thousands" or
     "figures in millions", write the unit with every number from it, e.g. "$12,345 thousand ($12.3 million)".
+    If a source line says "this filing reports amounts in thousands", a bare amount in it ($6,355) is
+    $6,355 thousand: write "$6,355 thousand ($6.4 million)", never "$6,355" or "$6,355 million".
+15. A per-share amount for a fiscal year (dividends per share, earnings per share) is for the whole year. If a
+    source gives it by quarter, add the quarters and give the annual total first, then the quarterly amounts.
 """
 PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "5")   # v4 tested and rejected; v3 kept for comparison
 if PROMPT_VERSION == "4":
@@ -250,17 +255,56 @@ def table_unit(text):
     return m.group(1).lower() if m else None
 
 
+_FILING_UNITS = None
+
+
+def filing_units():
+    """{(company, year): 'thousands' / 'millions'}: the unit of each filing's financial statements (facts.db).
+    A chunk often lacks the "(in thousands)" heading, which stands above the table or once at the top of the notes,
+    so the model read "$6,355" as dollars or as millions (number_cards.py, 28 Dec 2026: 22 of 214)."""
+    global _FILING_UNITS
+    if _FILING_UNITS is None:
+        _FILING_UNITS = {}
+        fin = financial_data()
+        con = getattr(fin, "con", None) if fin else None
+        try:
+            rows = con.execute(
+                "SELECT company, year, unit, COUNT(*) FROM tables WHERE statement = 1 "
+                "AND unit IN ('thousands', 'millions', 'billions') GROUP BY company, year, unit").fetchall() if con else []
+        except sqlite3.Error:
+            rows = []
+        best = {}
+        for comp, year, unit, n in rows:
+            if n > best.get((comp, year), ("", 0))[1]:
+                best[(comp, year)] = (unit, n)
+        _FILING_UNITS = {k: u for k, (u, _) in best.items()}
+    return _FILING_UNITS
+
+
+def source_unit(s):
+    """(unit, how): the passage's own heading first, else the filing's statement unit."""
+    u = table_unit(s.get("text"))
+    if u:
+        return u, "heading"
+    u = filing_units().get((s.get("company_key"), int(s["year"]) if str(s.get("year", "")).isdigit() else s.get("year")))
+    return (u, "filing") if u else (None, None)
+
+
 def build_prompt(question, sources, compare=False):
     blocks = []
     for s in sources:
         if s["type"] == "structured":
             blocks.append(f"[{s['tag']}] {s['company']} | {s['section']}\n{s['text']}")
             continue
-        unit = table_unit(s["text"]) if PROMPT_VERSION == "5" else None
+        unit, how = source_unit(s) if PROMPT_VERSION == "5" else (None, None)
+        note = ""
+        if how == "heading":
+            note = f" | figures in {unit} of USD unless marked otherwise"
+        elif how == "filing":
+            note = (f" | this filing reports amounts in {unit} of USD: a bare amount such as $6,355 means "
+                    f"$6,355 {unit[:-1]}, unless the passage says otherwise")
         blocks.append(f"[{s['tag']}] {s['company']} | fiscal year {s['year']} | {s['type']} | "
-                      f"PDF page {page_str(s['pages'])} | section: {s['section']}"
-                      + (f" | figures in {unit} of USD unless marked otherwise" if unit else "")
-                      + f"\n{s['text']}")
+                      f"PDF page {page_str(s['pages'])} | section: {s['section']}" + note + f"\n{s['text']}")
     has_data = any(s["type"] == "structured" for s in sources)
     head = (COMPARE_PROMPT_DATA if has_data else COMPARE_PROMPT) + "\n" if compare else ""
     return head + "SOURCES:\n\n" + "\n\n---\n\n".join(blocks) + f"\n\nQUESTION: {question}\n\nANSWER:"
@@ -632,7 +676,7 @@ def clean_answer(text, sources=None):
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
-    return fix_d1_years(fix_units(text, known_values(sources or [])), sources or [])
+    return fix_d1_years(fix_filing_units(fix_units(text, known_values(sources or [])), sources or []), sources or [])
 
 
 # Unit slips (docs/ISSUES.md I1): a table in thousands read as millions, e.g. "$45,183,036 million" for Netflix's
@@ -643,6 +687,40 @@ _FIG = r"\$\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)\b"
 _RESTATED = re.compile(
     r"(" + _FIG + r")(\s*\(\s*(?:=|≈|~|i\.e\.,?|approximately|approx\.?|"
     r"about|reported as|shown as)?\s*(\$?\s?([\d,]+(?:\.\d+)?)\s*(thousand|million|billion)?(?:\s*USD)?)\s*\))", re.I)
+
+
+def _filing_unit_of(sources):
+    """The one statement unit of the PDF sources (None if they disagree or are unknown)."""
+    units = {source_unit(s)[0] for s in sources if s.get("type") != "structured"} - {None}
+    return units.pop() if len(units) == 1 else None
+
+
+_BARE = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+)(?!\d|,\d|\.\d|\s*(?:thousand|million|billion|per\b|a share|shares|[kmb]\b|%))", re.I)
+_BIG_MILLION = re.compile(r"\$\s?(\d{1,3}(?:,\d{3}){1,})\s*million\b", re.I)
+_SMALL_THOUSAND = re.compile(r"\$\s?(\d{1,3}(?:\.\d+)?)\s*thousand\b", re.I)
+
+
+def fix_filing_units(text, sources):
+    """Amounts that lost the filing's unit (number_cards.py found 22 in 214 answers, 28 Dec 2026), when all PDF
+    sources come from filings in one unit:
+      thousands:  "$5,238,726" -> "$5,238,726 thousand ($5.24 billion)";  "$423,249 million" (an amount of at
+                  least 100,000 million from a thousands filing) -> "$423,249 thousand ($423.25 million)"
+      millions:   "$625.4 thousand" -> "$625.4 million"
+    Nothing changes when the sources mix units, and a D1 value (SEC) is never touched (fix_units runs first)."""
+    unit = _filing_unit_of(sources)
+    if unit == "thousands":
+        def bare(m):
+            v = float(m.group(1).replace(",", "")) * 1e3
+            return f"${m.group(1)} thousand ({_usd(v)})"
+        text = _BARE.sub(bare, text)
+
+        def big(m):
+            n = float(m.group(1).replace(",", ""))
+            return f"${m.group(1)} thousand ({_usd(n * 1e3)})" if n >= 100_000 else m.group(0)
+        text = _BIG_MILLION.sub(big, text)
+    elif unit == "millions":
+        text = _SMALL_THOUSAND.sub(lambda m: f"${m.group(1)} million", text)
+    return text
 
 
 def _num(digits, unit):
