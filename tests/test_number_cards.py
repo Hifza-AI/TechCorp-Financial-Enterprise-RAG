@@ -53,3 +53,9 @@ def test_classify():
 def test_amounts_reads_units_and_skips_years():
     assert N.amounts("In fiscal 2021 it was $3.26 billion") == [3.26e9]
     assert 6.355e6 in N.amounts("6,355 (in thousands)")
+
+
+def test_rounded_figures_count_as_correct():
+    assert N.classify("ConocoPhillips spent $5.5 billion", row(5.463e9, 4e9)) == "correct"
+    assert N.classify("about $0.2 billion", row(220e6, 100e6)) == "correct"
+    assert N.classify("$5.7 billion", row(5.463e9, 4e9)) == "wrong"

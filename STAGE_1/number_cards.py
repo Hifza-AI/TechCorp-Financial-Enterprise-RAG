@@ -144,8 +144,9 @@ SCALE = {"thousand": 1e3, "thousands": 1e3, "k": 1e3, "million": 1e6, "millions"
 NUM = re.compile(r"\(?-?\$?\s?(\d[\d,]*(?:\.\d+)?)\)?\s*(thousands?|millions?|billions?|mn|bn|[kmb])?\b", re.I)
 
 
-def amounts(text):
-    """Every amount in an answer, in dollars: '$3.26 billion' -> 3.26e9, '6,355 (in thousands)' -> 6355 and 6.355e6."""
+def amounts(text, with_step=False):
+    """Every amount in an answer, in dollars: '$3.26 billion' -> 3.26e9, '6,355 (in thousands)' -> 6355 and 6.355e6.
+    with_step: (value, half of the last shown digit) -- "$5.5 billion" is right for 5.463 billion (rounded)."""
     t = (text or "").replace("**", "")
     note = re.search(r"in (thousands|millions|billions)", t, re.I)
     out = []
@@ -158,28 +159,30 @@ def amounts(text):
         if 1900 <= x <= 2100 and "." not in raw and not m.group(2):
             continue                                     # a year
         unit = (m.group(2) or "").lower()
+        step = 0.5 * 10 ** -(len(raw.split(".")[1]) if "." in raw else 0)
         if unit:
-            out.append(x * SCALE[unit])
+            out.append((x * SCALE[unit], step * SCALE[unit]))
         else:
-            out.append(x)
+            out.append((x, step))
             if note:
-                out.append(x * SCALE[note.group(1).lower()])
-    return out
+                out.append((x * SCALE[note.group(1).lower()], step * SCALE[note.group(1).lower()]))
+    return out if with_step else [v for v, _ in out]
 
 
-def close(a, b, tol=0.005):
-    return b != 0 and abs(abs(a) - abs(b)) <= tol * abs(b)
+def close(a, b, tol=0.005, step=0.0):
+    """Equal within 0.5%, or within the rounding of the shown figure ("$5.5 billion" for 5.463 billion)."""
+    return b != 0 and abs(abs(a) - abs(b)) <= max(tol * abs(b), step)
 
 
 def classify(answer, row):
     v = float(row["sec_value"])
     xs = amounts(answer)
+    steps = amounts(answer, with_step=True)
     if row["unit"] == "USD/shares":
-        cands = xs
-        if any(close(x, v, 0.01) for x in cands):
+        if any(close(x, v, 0.01) for x in xs):
             return "correct"
     else:
-        if any(close(x, v) for x in xs):
+        if any(close(x, v, step=st) for x, st in steps):
             return "correct"
         if any(close(x * f, v) for x in xs for f in (1e3, 1e-3, 1e6, 1e-6)):
             return "unit"
@@ -232,22 +235,28 @@ def main():
     m = sub.add_parser("make")
     m.add_argument("--seed", type=int, default=2027)
     m.add_argument("--db", default=str(DB))
-    sub.add_parser("score")
+    m.add_argument("--out", default=str(CARDS), help="a second set for testing after fixes: another seed and file")
+    sc = sub.add_parser("score")
+    sc.add_argument("--cards", default=str(CARDS))
+    sc.add_argument("--answers", default=str(ANSWERS))
     a = ap.parse_args()
     if a.cmd == "make":
-        if CARDS.exists():
-            raise SystemExit(f"{CARDS} exists and is frozen; delete it only if it was never run")
+        out = Path(a.out)
+        if out.exists():
+            raise SystemExit(f"{out} exists and is frozen; delete it only if it was never run")
         con = sqlite3.connect(a.db)
         rows = make(con, a.seed)
-        CARDS.parent.mkdir(parents=True, exist_ok=True)
-        with CARDS.open("w", newline="", encoding="utf-8") as f:
+        for r in rows:
+            r["id"] = ("T" if out != CARDS else "C") + r["id"][1:]
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("w", newline="", encoding="utf-8") as f:
             w = csv.DictWriter(f, list(rows[0]))
             w.writeheader()
             w.writerows(rows)
-        print(f"{len(rows)} questions for {len({r['company'] for r in rows})} companies -> {CARDS}")
+        print(f"{len(rows)} questions for {len({r['company'] for r in rows})} companies -> {out}")
         print(Counter(r["concept"] for r in rows).most_common())
     else:
-        score()
+        score(Path(a.cards), Path(a.answers))
 
 
 if __name__ == "__main__":
