@@ -269,30 +269,50 @@ _FILING_UNITS = None
 
 
 def filing_units():
-    """{(company, year): 'thousands' / 'millions'}: the unit of each filing's financial statements (facts.db).
+    """{(company, year): 'thousands' / 'millions' / 'billions'}: the unit of each filing's financial statements.
     A chunk often lacks the "(in thousands)" heading, which stands above the table or once at the top of the notes,
     so the model read "$6,355" as dollars or as millions (number_cards.py, 28 Dec 2026: 22 of 214).
-    Only units read from the table or the text just before it count, not facts.db's guess from the document's most
-    common unit ("document ka aam unit"): Target writes "(millions, except per share data)", the guess said
-    thousands, and "$16,233 million" became "$16,233 thousand" (number_cards_retail, 28 Dec 2026)."""
+    1. The unit the SEC confirms (validate_xbrl.py: the scale at which a statement number equals the SEC's
+       dollars), counted for the filing the number was taken from.
+    2. Else a unit read in the table or the text just before it.
+    Never facts.db's guess from the document's most common unit ("document ka aam unit"): Target writes "(millions,
+    except per share data)", the guess said thousands, and "$16,233 million" became "$16,233 thousand"; check_units.py
+    found such a guess in 605 of 1,091 filings (28 Dec 2026)."""
     global _FILING_UNITS
     if _FILING_UNITS is None:
-        _FILING_UNITS = {}
         fin = financial_data()
         con = getattr(fin, "con", None) if fin else None
-        try:
-            rows = con.execute(
-                "SELECT company, year, unit, COUNT(*) FROM tables WHERE statement = 1 "
-                "AND unit IN ('thousands', 'millions', 'billions') AND unit_src IN ('table', 'paas ka text') "
-                "GROUP BY company, year, unit").fetchall() if con else []
-        except sqlite3.Error:
-            rows = []
-        best = {}
-        for comp, year, unit, n in rows:
-            if n > best.get((comp, year), ("", 0))[1]:
-                best[(comp, year)] = (unit, n)
-        _FILING_UNITS = {k: u for k, (u, _) in best.items()}
+        _FILING_UNITS = units_from(con) if con is not None else {}
     return _FILING_UNITS
+
+
+UNITS = ("thousands", "millions", "billions")
+
+
+def _majority(rows):
+    best = {}
+    for comp, year, unit, n in rows:
+        if unit in UNITS and n > best.get((comp, year), ("", 0))[1]:
+            best[(comp, year)] = (unit, n)
+    return {k: u for k, (u, _) in best.items()}
+
+
+def units_from(con):
+    """filing_units() from an open facts.db: SEC-confirmed first, then read from the tables."""
+    def rows(sql):
+        try:
+            return con.execute(sql).fetchall()
+        except sqlite3.Error:                       # validation / metrics not built
+            return []
+    sec = _majority(rows(
+        "SELECT m.company, m.filing_year, v.scale_unit, COUNT(*) FROM validation v JOIN metrics m "
+        "ON m.company = v.company AND m.fiscal_year = v.fiscal_year AND m.metric = v.metric "
+        "WHERE v.result = 'match' AND v.metric != 'eps_diluted' AND m.filing_year IS NOT NULL "
+        "GROUP BY m.company, m.filing_year, v.scale_unit"))
+    read = _majority(rows(
+        "SELECT company, year, unit, COUNT(*) FROM tables WHERE statement = 1 "
+        "AND unit_src IN ('table', 'paas ka text') GROUP BY company, year, unit"))
+    return {**read, **sec}
 
 
 def source_unit(s):

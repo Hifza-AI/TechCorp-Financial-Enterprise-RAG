@@ -65,11 +65,17 @@ class _Fin:
         self.con = con
 
 
-def _db(rows):
+def _db(rows, sec=()):
+    """tables rows (company, year, unit, unit_src); sec rows (company, fiscal_year, metric, filing_year, scale)."""
     import sqlite3
     con = sqlite3.connect(":memory:")
     con.execute("CREATE TABLE tables(company TEXT, year INTEGER, unit TEXT, unit_src TEXT, statement INTEGER)")
     con.executemany("INSERT INTO tables VALUES (?,?,?,?,1)", rows)
+    con.execute("CREATE TABLE metrics(company TEXT, fiscal_year INTEGER, metric TEXT, filing_year INTEGER)")
+    con.execute("CREATE TABLE validation(company TEXT, fiscal_year INTEGER, metric TEXT, result TEXT, scale_unit TEXT)")
+    for comp, fy, metric, filing, scale in sec:
+        con.execute("INSERT INTO metrics VALUES (?,?,?,?)", (comp, fy, metric, filing))
+        con.execute("INSERT INTO validation VALUES (?,?,?,'match',?)", (comp, fy, metric, scale))
     return con
 
 
@@ -83,6 +89,18 @@ def test_guessed_units_are_not_trusted(monkeypatch):
     assert A.fix_filing_units("SG&A was $16,233 [S1].", [src("Target", 2020)]) == "SG&A was $16,233 [S1]."
 
 
+def test_sec_confirmed_unit_comes_first(monkeypatch):
+    # Dollar General: only a guess in the tables, but the SEC confirms thousands; Colgate: tables misread
+    con = _db([("Dollar General", 2018, "thousands", "document ka aam unit"), ("Colgate", 2021, "thousands", "table")],
+              sec=[("Dollar General", 2018, "revenue", 2018, "thousands"), ("Dollar General", 2018, "net_income", 2018,
+                    "thousands"), ("Colgate", 2021, "revenue", 2021, "millions"), ("Colgate", 2020, "revenue", 2021,
+                                                                                    "millions"),
+                   ("Target", 2020, "revenue", 2020, "millions"), ("Target", 2020, "eps_diluted", 2020, None)])
+    units = A.units_from(con)
+    assert units == {("Dollar General", 2018): "thousands", ("Colgate", 2021): "millions",
+                     ("Target", 2020): "millions"}
+
+
 def test_parenthesis_unit_heading():
     assert A.table_unit("Consolidated Statements of Operations (millions, except per share data)") == "millions"
     assert A.table_unit("($ thousands)") == "thousands"
@@ -94,7 +112,11 @@ def test_parenthesis_unit_heading():
 def test_check_units_report():
     import check_units as CU
     con = _db([("Target", 2020, "thousands", "document ka aam unit"), ("Apple", 2020, "millions", "table"),
-               ("Apple", 2020, "thousands", "document ka aam unit")])
-    guess_only, disagree = CU.report(CU.read(con))
-    assert guess_only == [("Target", 2020, "thousands", 1)]
-    assert disagree == [("Apple", 2020, "millions", "thousands")]
+               ("Apple", 2020, "thousands", "document ka aam unit"), ("Ametek", 2021, "thousands", "table"),
+               ("Nobody", 2019, "millions", "document ka aam unit")],
+              sec=[("Target", 2020, "revenue", 2020, "millions"), ("Apple", 2020, "revenue", 2020, "millions")])
+    cover, agree, none, wrong = CU.report(CU.read(con))
+    assert cover == {"SEC": 2, "tables": 1, "none": 1}
+    assert agree == {"tables": [1, 0], "guess": [0, 2]}
+    assert none == [("Nobody", 2019)]
+    assert ("Target", 2020, "guess", "thousands", "millions") in wrong

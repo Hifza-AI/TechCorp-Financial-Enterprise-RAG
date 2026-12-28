@@ -2,45 +2,69 @@
 check_units.py  -  which unit (thousands / millions) do each company's financial statements use, and how sure are
 we? Read-only, from facts.db.
 
-facts.db notes where each table's unit was read: in the table itself ("table"), in the text just before it
-("paas ka text"), or guessed from the document's most common unit ("document ka aam unit"). answer.py trusts only
-the first two. On 28 Dec 2026 Target, which writes "(millions, except per share data)" with no "in", got the guess
-"thousands", and an answer turned $16,233 million into "$16,233 thousand".
+Three sources, best first:
+  SEC     validate_xbrl.py found the scale at which a statement number equals the SEC's dollars (confirmed)
+  tables  facts.db read "in thousands" in the table or in the text just before it
+  guess   facts.db's guess from the document's most common unit ("document ka aam unit")
+answer.py uses SEC, else tables, never the guess. On 28 Dec 2026 Target, which writes "(millions, except per share
+data)", got the guess "thousands", and an answer turned $16,233 million into "$16,233 thousand"; the first run of
+this check found only a guess in 605 of 1,091 filings.
 
     python STAGE_1/check_units.py
 
-Lists: filings whose statements have only a guessed unit (their sources get no unit note), and filings where the
-guess and the unit read from the tables disagree (the guess would have been wrong there).
+Prints how many filings each source covers, how often the tables and the guess agree with the SEC, and the filings
+left with no unit (their sources get no unit note).
 """
 import argparse
 import sqlite3
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 SURE = ("table", "paas ka text")
+UNITS = ("thousands", "millions", "billions")
+
+
+def _top(counter):
+    return counter.most_common(1)[0][0] if counter else None
 
 
 def read(con):
-    """{(company, year): {"sure": Counter(unit), "guess": Counter(unit)}} for statement tables."""
-    out = defaultdict(lambda: {"sure": Counter(), "guess": Counter()})
+    """{(company, year): {"sec": Counter, "sure": Counter, "guess": Counter}} for each filing."""
+    out = defaultdict(lambda: {"sec": Counter(), "sure": Counter(), "guess": Counter()})
     for comp, year, unit, src, n in con.execute(
             "SELECT company, year, unit, unit_src, COUNT(*) FROM tables WHERE statement = 1 "
             "AND unit IN ('thousands', 'millions', 'billions') GROUP BY company, year, unit, unit_src"):
         out[(comp, year)]["sure" if src in SURE else "guess"][unit] += n
+    try:
+        for comp, year, unit, n in con.execute(
+                "SELECT m.company, m.filing_year, v.scale_unit, COUNT(*) FROM validation v JOIN metrics m "
+                "ON m.company = v.company AND m.fiscal_year = v.fiscal_year AND m.metric = v.metric "
+                "WHERE v.result = 'match' AND v.metric != 'eps_diluted' AND m.filing_year IS NOT NULL "
+                "AND v.scale_unit IN ('thousands', 'millions', 'billions') GROUP BY 1, 2, 3"):
+            out[(comp, year)]["sec"][unit] += n
+    except sqlite3.Error:
+        pass
     return out
 
 
 def report(rows):
-    guess_only, disagree = [], []
+    """-> (coverage Counter, agreement {source: [agree, disagree]}, no_unit [(company, year)], wrong [...])"""
+    cover, agree, none, wrong = Counter(), {"tables": [0, 0], "guess": [0, 0]}, [], []
     for (comp, year), v in sorted(rows.items()):
-        sure = v["sure"].most_common(1)[0][0] if v["sure"] else None
-        guess = v["guess"].most_common(1)[0][0] if v["guess"] else None
-        if sure is None and guess:
-            guess_only.append((comp, year, guess, sum(v["guess"].values())))
-        elif sure and guess and guess != sure:
-            disagree.append((comp, year, sure, guess))
-    return guess_only, disagree
+        sec, sure, guess = _top(v["sec"]), _top(v["sure"]), _top(v["guess"])
+        cover["SEC" if sec else "tables" if sure else "none"] += 1
+        if sec:
+            for name, u in (("tables", sure), ("guess", guess)):
+                if u:
+                    agree[name][0 if u == sec else 1] += 1
+                    if u != sec:
+                        wrong.append((comp, year, name, u, sec))
+        elif not sure:
+            none.append((comp, year))
+    return cover, agree, none, wrong
 
 
 def main():
@@ -48,19 +72,26 @@ def main():
     ap.add_argument("--db", default=str(HERE / "facts.db"))
     a = ap.parse_args()
     rows = read(sqlite3.connect(a.db))
-    guess_only, disagree = report(rows)
-    sure = sum(1 for v in rows.values() if v["sure"])
-    print(f"filings with statement tables: {len(rows)};  unit read from the tables: {sure};  "
-          f"only a guess: {len(guess_only)}\n")
-    by_comp = defaultdict(list)
-    for comp, year, guess, n in guess_only:
-        by_comp[comp].append(f"{year}:{guess}")
-    print(f"ONLY A GUESS ({len(guess_only)} filings, {len(by_comp)} companies) -- these sources get no unit note now:")
-    for comp, ys in sorted(by_comp.items()):
-        print(f"  {comp:<30} {', '.join(ys)}")
-    print(f"\nGUESS DISAGREES WITH THE TABLES ({len(disagree)} filings) -- the guess would have been wrong:")
-    for comp, year, s, g in disagree:
-        print(f"  {comp:<30} {year}  tables say {s}, guess {g}")
+    cover, agree, none, wrong = report(rows)
+    print(f"filings: {len(rows)}")
+    print(f"  unit confirmed by the SEC: {cover['SEC']}   only read from the tables: {cover['tables']}   "
+          f"no unit (no note): {cover['none']}\n")
+    for name in ("tables", "guess"):
+        ok, bad = agree[name]
+        if ok + bad:
+            print(f"  {name:<7} agrees with the SEC: {ok}/{ok + bad} = {100 * ok / (ok + bad):.1f}%")
+    t_wrong = [w for w in wrong if w[2] == "tables"]
+    if t_wrong:
+        print(f"\nTABLES DISAGREE WITH THE SEC ({len(t_wrong)} filings; the SEC unit is used):")
+        for comp, year, _, u, sec in t_wrong:
+            print(f"  {comp:<30} {year}  tables {u}, SEC {sec}")
+    if none:
+        by = defaultdict(list)
+        for comp, year in none:
+            by[comp].append(str(year))
+        print(f"\nNO UNIT ({len(none)} filings, {len(by)} companies):")
+        for comp, ys in sorted(by.items()):
+            print(f"  {comp:<30} {', '.join(ys)}")
 
 
 if __name__ == "__main__":
