@@ -269,10 +269,16 @@ LINE_ITEMS = [
     (2, re.compile(r"\b(?:revenues?|net sales|total sales|cost of (?:sales|revenues?|goods sold|products sold)|"
                    r"gross (?:profit|margin)|operating (?:income|profit|loss|expenses)|selling, general|sg&a|"
                    r"research and development|interest expense|provision for income taxes|"
-                   r"income tax (?:expense|provision)|net (?:income|earnings|loss)|earnings per share)\b", re.I)),
+                   r"income tax (?:expense|provision)|net (?:income|earnings|loss)|earnings per share|"
+                   r"(?:income|earnings|profit) (?:from continuing operations )?before (?:provision for )?income "
+                   r"tax(?:es)?|pre-?tax (?:income|earnings|profit))\b", re.I)),
+    # number_cards.py, 28 Dec 2026: stock-based compensation (16/33 right), buybacks (14/23) and pre-tax income
+    # (12/18) had no statement list, and the cash flow / income statement was often not among the sources
     (3, re.compile(r"\b(?:depreciation(?: and amortization)?|capital expenditures?|capex|"
                    r"cash (?:provided by|from|used (?:in|for)) (?:operating|investing|financing)|operating cash flows?|"
-                   r"free cash flow|dividends paid)\b", re.I)),
+                   r"free cash flow|dividends paid|(?:stock|share|equity)[- ]based compensation|stock compensation|"
+                   r"repurchases? of (?:its |our )?(?:common )?(?:stock|shares)|(?:stock|share) repurchases?|"
+                   r"buybacks?|purchases? of (?:treasury|common) (?:stock|shares))\b", re.I)),
 ]
 QUANT_CUE = re.compile(r"\b(?:what (?:was|were|is|are)|how much|how many|total|amount|value|figure)\b", re.I)
 CONCEPT_CUE = re.compile(r"\b(?:how (?:does|do)|why|recogni(?:[sz]\w*|tion)|polic(?:y|ies)|describe|explain|risks?|"

@@ -21,6 +21,10 @@ This test asks such numbers for all 110 companies and names the kind of error.
    year         the number is the SEC value of the year before or after (wrong column or row)
    wrong        a number of the right kind is there but none of the above
    missing      no usable number (refused, "not stated")
+4) retrieval (free, no model): is the SEC figure in the sources the model would get? Separates "the right table
+   never reached the model" from "the model read it wrong". Run it before and after a retrieval change:
+        python STAGE_1/number_cards.py retrieval --out STAGE_1/logs/cards_retrieval_before.csv
+        python STAGE_1/number_cards.py retrieval --before STAGE_1/logs/cards_retrieval_before.csv
 """
 import argparse
 import csv
@@ -229,6 +233,76 @@ def score(cards=CARDS, answers=ANSWERS):
     return total
 
 
+TEXT_NUM = re.compile(r"(?<![\w.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)")
+RETRIEVAL = HERE / "logs" / "cards_retrieval.csv"
+
+
+def found_in(text, row):
+    """Is the SEC figure in this passage, at any scale? A table's "16,233" (in millions) is $16.233 billion. A number
+    of 3 digits or more may be rounded in its last digit; a shorter one must be exact (0.1%), against chance hits."""
+    v = abs(float(row["sec_value"]))
+    per_share = row.get("unit") == "USD/shares"
+    for m in TEXT_NUM.finditer(text or ""):
+        raw = m.group(1).replace(",", "")
+        x = float(raw)
+        if per_share:
+            if "." in raw and abs(x - v) <= 0.005:
+                return True
+            continue
+        if (1900 <= x <= 2100 and "." not in raw) or not v:
+            continue
+        digits = len(raw.replace(".", "").lstrip("0"))
+        if digits < 2:
+            continue
+        half = 0.5 * 10 ** -(len(raw.split(".")[1]) if "." in raw else 0)
+        for s in (1.0, 1e3, 1e6, 1e9):
+            tol = max(0.001 * v, half * s) if digits >= 3 else 0.001 * v
+            if abs(x * s - v) <= tol:
+                return True
+    return False
+
+
+def retrieval(cards=CARDS, out=RETRIEVAL, before=None, store=None):
+    """For each card: the sources answer.py would give the model (no model call), and whether the SEC figure is
+    in them. -> per concept counts, and with before= the cards gained and lost."""
+    import answer as A
+    from retriever import Retriever
+    rows = list(csv.DictReader(open(cards, encoding="utf-8")))
+    retr = Retriever(str(store or HERE / "vector_store"))
+    cache = A.Cache(str(HERE / "answer_cache.json"))
+    res = []
+    for n, r in enumerate(rows, 1):
+        srcs = A.prepare(retr, cache, r["question"])["entry"].get("sources") or []
+        hit = [f"{s['tag']} p{A.page_str(s.get('pages'))}" for s in srcs if found_in(s.get("text"), r)]
+        res.append({"id": r["id"], "company": r["company"], "year": r["year"], "concept": r["concept"],
+                    "found": int(bool(hit)), "where": " ".join(hit)})
+        if n % 20 == 0:
+            print(f"  {n}/{len(rows)}", flush=True)
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, list(res[0]))
+        w.writeheader()
+        w.writerows(res)
+    got = sum(x["found"] for x in res)
+    print(f"\nSEC figure in the sources: {got}/{len(res)} = {got / len(res):.1%}")
+    per = defaultdict(lambda: [0, 0])
+    for x in res:
+        per[x["concept"]][0] += x["found"]
+        per[x["concept"]][1] += 1
+    for c, (a, b) in sorted(per.items(), key=lambda kv: kv[1][0] / kv[1][1]):
+        print(f"  {c[:44]:<44} {a:>3}/{b:<3}")
+    if before:
+        old = {r["id"]: int(r["found"]) for r in csv.DictReader(open(before, encoding="utf-8"))}
+        gained = [x["id"] for x in res if x["found"] and old.get(x["id"]) == 0]
+        lost = [x["id"] for x in res if not x["found"] and old.get(x["id"]) == 1]
+        print(f"\ncompared with {Path(before).name}: {sum(old.values())} before, {got} now")
+        print(f"  gained ({len(gained)}): {' '.join(gained) or '-'}")
+        print(f"  lost   ({len(lost)}): {' '.join(lost) or '-'}")
+    print(f"-> {out}")
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -239,6 +313,10 @@ def main():
     sc = sub.add_parser("score")
     sc.add_argument("--cards", default=str(CARDS))
     sc.add_argument("--answers", default=str(ANSWERS))
+    rt = sub.add_parser("retrieval")
+    rt.add_argument("--cards", default=str(CARDS))
+    rt.add_argument("--out", default=str(RETRIEVAL))
+    rt.add_argument("--before", help="an earlier retrieval CSV: list the cards gained and lost")
     a = ap.parse_args()
     if a.cmd == "make":
         out = Path(a.out)
@@ -255,6 +333,8 @@ def main():
             w.writerows(rows)
         print(f"{len(rows)} questions for {len({r['company'] for r in rows})} companies -> {out}")
         print(Counter(r["concept"] for r in rows).most_common())
+    elif a.cmd == "retrieval":
+        retrieval(Path(a.cards), Path(a.out), a.before)
     else:
         score(Path(a.cards), Path(a.answers))
 
