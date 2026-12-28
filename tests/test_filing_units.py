@@ -101,6 +101,13 @@ def test_sec_confirmed_unit_comes_first(monkeypatch):
                      ("Target", 2020): "millions"}
 
 
+def test_billions_is_never_a_filing_unit():
+    con = _db([("Duke Energy", 2018, "millions", "table")],
+              sec=[("Duke Energy", 2018, "revenue", 2018, "billions"), ("Duke Energy", 2018, "net_income", 2018,
+                                                                       "billions")])
+    assert A.units_from(con) == {("Duke Energy", 2018): "millions"}
+
+
 def test_parenthesis_unit_heading():
     assert A.table_unit("Consolidated Statements of Operations (millions, except per share data)") == "millions"
     assert A.table_unit("($ thousands)") == "thousands"

@@ -286,7 +286,10 @@ def filing_units():
     return _FILING_UNITS
 
 
-UNITS = ("thousands", "millions", "billions")
+# A 10-K's statements are in thousands or millions. "billions" came only from a summary table: check_units.py,
+# 28 Dec 2026, Duke Energy 2018 (tables millions, SEC match at billions) -- a note "a bare $6,355 means $6,355
+# billion" would be wrong, so billions is never a filing's unit.
+UNITS = ("thousands", "millions")
 
 
 def _majority(rows):
