@@ -718,6 +718,39 @@ class Retriever:
                 return a + b[len(a) - p:]
         return a + "\n" + b
 
+    ANNOUNCES = re.compile(r"\b(?:as follows|following tables?|tables? below|summarized below)\b", re.I)
+    NOT_TELLING = set("what were was the and for with from that this how much many did does have has compare compared versus "
+                      "between fiscal year years million billion company its their which who when where total value values "
+                      "amount tell about show give".split())
+
+    def announced_tables(self, question, results, limit=2, reach=8):
+        """The table a found paragraph announces ("The fair value of our pension plan assets by major category ... is as
+        follows:") when the search brought the paragraph and not the table: Textron's plan assets (M011, 29 Dec 2026)
+        carry the title "Non-U.S. Plan Assets" and rows named only "Domestic" and "International". Looks at the next
+        table chunks of the same filing on the same or the next page; a table must hold at least three of the
+        question's telling words. The results themselves stay as they are, so retrieval scores do not change."""
+        telling = {w[:-1] if w.endswith("s") else w for w in re.findall(r"[a-z]{4,}", (question or "").lower())}
+        telling -= self.NOT_TELLING | {w for r in results for w in re.findall(r"[a-z]{4,}", r["company"].lower())}
+        have, found = {g for r in results for g in r.get("gids") or []}, {}
+        for r in results:
+            if r.get("chunk_type") == "table" or not r.get("gids") or not self.ANNOUNCES.search(r["text"] or ""):
+                continue
+            pages, home = set(r.get("page_numbers") or []), self._chunk_meta(r["gids"][0])
+            pages |= {max(pages) + 1} if pages else set()
+            for g in range(max(r["gids"]) + 1, max(r["gids"]) + 1 + reach):
+                m = None if g in have or g in found else self._chunk_meta(g)
+                if not m or m.get("chunk_type") != "table" or not home or m.get("file") != home.get("file") \
+                        or not pages & set(m.get("page_numbers") or []):
+                    continue
+                text = (m.get("text") or "").lower()
+                hits = sum(1 for w in telling if w in text)
+                if hits >= 3:
+                    found[g] = (hits, {"score": r.get("score"), "company": m["company"],
+                                       "company_display": display_name(m["company"]), "year": m["year"],
+                                       "section_path": m["section_path"], "page_numbers": m["page_numbers"],
+                                       "chunk_type": "table", "text": m["text"], "gids": [g], "announced": True})
+        return [x for _, x in sorted(found.values(), key=lambda t: -t[0])[:limit]]
+
     def _expanded_text(self, doc, m, covered=()):
         """"expand": the previous and next chunk of the same file and section (at most EXPAND_MAX characters).
         A neighbour already shown with a higher result (covered) is not repeated.
@@ -1371,11 +1404,12 @@ class Retriever:
         for it in ordered:
             if len(results) == top_k:
                 break
+            it["gids"] = [int(self.gid[it["_doc"]])]
             if F["expand"]:
-                g = int(self.gid[it["_doc"]])
-                if g in covered:                 # this chunk already came with a higher result
+                if it["gids"][0] in covered:     # this chunk already came with a higher result
                     continue
                 it["text"], used, it["page_numbers"] = self._expanded_text(it["_doc"], it["_m"], covered)
+                it["gids"] = sorted(used)
                 covered |= used
             results.append(it)
         for it in cands:
