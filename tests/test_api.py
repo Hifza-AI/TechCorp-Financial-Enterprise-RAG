@@ -197,3 +197,45 @@ def test_visitor_behind_a_proxy_is_the_first_forwarded_address():
         headers = {"x-forwarded-for": "203.0.113.7, 10.0.0.1"}
         client = None
     assert api.visitor(Req()) == "203.0.113.7"
+
+
+class FakeAgent:
+    """Ranks Apple and Microsoft for a comparison; everything else goes to the ordinary pipeline."""
+    db = "x"
+
+    def run(self, question, plan=None, llm=None):
+        import agent as AG
+        if "Compare" not in question:
+            return plan, AG.ToolResult("rag")
+        return plan, AG.ToolResult(
+            "compare", title="Apple vs Microsoft: last 5 years", lines=["Apple ...", "Microsoft ..."],
+            table=[{"company": "Apple", "fiscal_year": 2021, "score_in_pair": 40.0, "signal": "steady"},
+                   {"company": "Microsoft", "fiscal_year": 2021, "score_in_pair": 90.0,
+                    "signal": "strong: among the best in its group"}],
+            companies=["Apple", "Microsoft"])
+
+    def years(self, plan):
+        return 5
+
+
+def test_analysis_question_returns_the_analyst_answer(make_client, monkeypatch):
+    monkeypatch.setattr(api.AY, "enrich", lambda agent, res, years: (
+        {"Apple": ("Hold", "steady"), "Microsoft": ("Buy", "strong")}, [], [{"company": "Apple", "fiscal_year": 2021}], {}))
+    monkeypatch.setattr(A, "_NAMING", (set(), {}))
+    client, backend, _ = make_client(outcome="## Verdict\nMicrosoft is stronger [F].\n## Recommendation\n"
+                                             "**Buy** Microsoft [F]. **Hold** Apple [S1].")
+    backend.agent = FakeAgent()
+    body = client.post("/ask", json={"question": "Compare Apple and Microsoft"}).json()
+    assert body["analysis"]["tool"] == "compare"
+    assert body["analysis"]["stances"] == {"Apple": "Hold", "Microsoft": "Buy"}
+    assert [s["tag"] for s in body["sources"]][:2] == ["F", "S1"] and body["sources"][0]["cited"]
+    # an ordinary question still takes the ordinary path, with no analysis block
+    plain = client.post("/ask", json={"question": "What was Apple's total revenue in fiscal 2021?"}).json()
+    assert plain["analysis"] is None and "[S1]" in plain["answer"]
+
+
+def test_sec_figures_are_shown_without_the_notes_to_the_model():
+    src = {"tag": "D2", "company": "McDonalds", "year": 2022, "type": "structured", "section": "SEC", "pages": [], "rows": [],
+           "text": "Notes for the model\nMcDonalds, fiscal year 2022:\n  Goodwill: ...", "shown": "McDonalds, fiscal year 2022:\n  Goodwill: ..."}
+    r = api.to_response({"question": "q", "answer": "x [D2]", "sources": [src], "citations": [{"tag": "D2"}]})
+    assert r.sources[0].cited and r.sources[0].text.startswith("McDonalds, fiscal year 2022:")

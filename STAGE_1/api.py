@@ -34,7 +34,9 @@ from pydantic import BaseModel, Field
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import analyst as AY  # noqa: E402
 import answer as A  # noqa: E402
+import query_understanding as Q  # noqa: E402
 import pages  # noqa: E402
 import sec_links  # noqa: E402
 from financials_db import METRIC_LABELS, fmt  # noqa: E402
@@ -122,6 +124,15 @@ class Source(BaseModel):
                                                         "status, PDF page and filing link")
 
 
+class Analysis(BaseModel):
+    tool: str = Field(..., description="sector_rank | company_analysis | compare | advice")
+    title: str
+    table: List[dict] = Field([], description="One row per company: revenue, growth, margin, free cash flow, score")
+    trend: List[dict] = Field([], description="One row per company and year: revenue, net income, margin, cash flow")
+    stances: dict = Field({}, description="Company -> Buy / Hold / Hold, watch closely / Avoid (a fixed rule)")
+    notes: List[str] = []
+
+
 class AskResponse(BaseModel):
     question: str
     answer: str
@@ -131,6 +142,7 @@ class AskResponse(BaseModel):
     structured_data: bool
     seconds: float
     sources: List[Source]
+    analysis: Optional[Analysis] = Field(None, description="Analysis questions only (analyst.py)")
 
 
 class Health(BaseModel):
@@ -141,11 +153,24 @@ class Health(BaseModel):
 
 
 # ---------------------------------------------------------------- backend
+def make_agent():
+    """The analysis agent on the SEC-checked financials, or None (ANALYST=0, or no facts.db)."""
+    if os.environ.get("ANALYST", "1") == "0":
+        return None
+    db = os.environ.get("FIN_DB") or str(HERE / "facts.db")
+    if not Path(db).exists():
+        return None
+    import agent as AG
+    return AG.Agent(db)
+
+
 class Backend:
     """Loads the retriever, model chain and cache once; every question goes through answer.answer_one (the CLI path)."""
 
-    def __init__(self, retriever, client, chain, cache, request_log=None):
+    def __init__(self, retriever, client, chain, cache, request_log=None, agent=None, qllm=None, analyst_llm=False):
         self.retriever, self.client, self.chain, self.cache = retriever, client, chain, cache
+        self.agent, self.qllm = agent, qllm        # Step 6: rankings, analysis, comparisons and advice (analyst.py)
+        self.analyst_llm = analyst_llm             # build the question-understanding model on first use
         self.request_log = Path(request_log) if request_log else None
         self.lock = threading.Lock()     # one question at a time uses the cache file and the model chain
 
@@ -164,13 +189,34 @@ class Backend:
             chain=chain,
             cache=A.Cache(os.environ.get("ANSWER_CACHE", str(HERE / "answer_cache.json"))),
             request_log=os.environ.get("REQUEST_LOG", str(HERE / "logs" / "requests.jsonl")),
+            agent=make_agent(),
+            analyst_llm=os.environ.get("ANALYST", "1") != "0",
         )
 
     def ask(self, question, k=5):
         with self.lock:
-            entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, question, k)
+            entry = self.analyst(question)
+            if entry is None:
+                entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, question, k)
         self._log(question, entry)
         return entry
+
+    def analyst(self, question):
+        """An analysis question (ranking, company analysis, comparison, advice) -> analyst.py; else None."""
+        if self.agent is None:
+            return None
+        if self.qllm is None and self.analyst_llm:
+            try:
+                self.qllm = Q.default_llm()
+            except Exception as e:             # noqa: BLE001  -- the rules alone still understand the question
+                log.warning("question model not available, rules only: %s", e)
+            self.analyst_llm = False
+        try:
+            return AY.answer(question, self.retriever, self.client, self.chain, self.cache, self.agent,
+                             llm=self.qllm, log=lambda m: log.info(m))
+        except Exception as e:                 # noqa: BLE001  -- the ordinary pipeline still answers
+            log.warning("analyst failed, ordinary answer instead: %s", e)
+            return None
 
     def ask_free(self, question, k=5):
         """Answer only if no model call is needed (cache, catalogue, front door); else None."""
@@ -232,7 +278,7 @@ def figure_row(r):
 
 def source_file(s):
     """PDF file name for a passage: given, or found from its company and fiscal year (retrieval does not return it)."""
-    if s.get("type") == "structured":
+    if s.get("type") in ("structured", "analysis"):
         return None
     if s.get("file_name") and LIBRARY.path(s["file_name"]):
         return s["file_name"]
@@ -250,12 +296,16 @@ def to_response(entry):
             fiscal_year=int(year) if isinstance(year, int) or (isinstance(year, str) and year.isdigit()) else None,
             type=s.get("type", ""), section=s.get("section", ""),
             pages=[int(p) for p in s.get("pages") or [] if str(p).isdigit()],
-            text=(s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited, file_name=source_file(s),
+            text=(s.get("shown") or s.get("text") or "")[:SOURCE_TEXT_LIMIT], cited=s["tag"] in cited, file_name=source_file(s),
             rows=[figure_row(r) for r in s["rows"]] if s.get("rows") else None))
     return AskResponse(
         question=entry["question"], answer=entry["answer"], not_stated=bool(entry.get("not_stated")),
         model=entry.get("model"), cached=bool(entry.get("cached")), structured_data=bool(entry.get("structured")),
-        seconds=float(entry.get("seconds") or 0.0), sources=sources)
+        seconds=float(entry.get("seconds") or 0.0), sources=sources,
+        analysis=Analysis(tool=entry["tool"], title=entry.get("title", ""), table=entry.get("table") or [],
+                          trend=entry.get("trend") or [],
+                          stances=entry.get("stances") or {}, notes=entry.get("notes") or [])
+        if entry.get("tool") else None)
 
 
 # ---------------------------------------------------------------- app
