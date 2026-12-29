@@ -9,6 +9,7 @@ import answer as A
     ("Revenue rose 【S3】.", "Revenue rose [S3]."),
     ("Revenue rose (S2).", "Revenue rose [S2]."),
     ("Both grew [S1, S2; D1].", "Both grew [S1][S2][D1]."),
+    ("Higher by $8.99 billion [**D1**].", "Higher by $8.99 billion [D1]."),
     ("2019–2021 — up", "2019-2021 - up"),
 ])
 def test_clean_answer_normalises_citations(raw, clean):

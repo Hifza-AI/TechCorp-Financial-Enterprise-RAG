@@ -39,15 +39,17 @@ def test_effort_is_in_the_request_and_the_cache_key(monkeypatch):
     import json
     monkeypatch.delenv("ANSWER_EFFORT", raising=False)
     monkeypatch.delenv("OPENROUTER_PROVIDER", raising=False)
-    low = A.cache_tag()
+    usual = A.cache_tag()
     body = json.loads(A._groq_request("k", "openai/gpt-oss-120b", "p", "s", False, A.OPENROUTER_URL).data)
-    assert body["reasoning"]["effort"] == "low" and "provider" not in body and body["max_tokens"] == 2048
-    monkeypatch.setenv("ANSWER_EFFORT", "medium")
+    assert body["reasoning"]["effort"] == "medium" and "provider" not in body and body["max_tokens"] == 6000
+    body = json.loads(A._groq_request("k", "openai/gpt-oss-120b", "p", "s", False).data)     # Groq's free tier: low
+    assert body["reasoning_effort"] == "low" and body["max_completion_tokens"] == 2048
+    monkeypatch.setenv("ANSWER_EFFORT", "low")
     monkeypatch.setenv("OPENROUTER_PROVIDER", "groq")
     body = json.loads(A._groq_request("k", "openai/gpt-oss-120b", "p", "s", False, A.OPENROUTER_URL).data)
-    assert body["reasoning"]["effort"] == "medium" and body["max_tokens"] == 6000
+    assert body["reasoning"]["effort"] == "low" and body["max_tokens"] == 2048
     assert body["provider"] == {"order": ["groq"], "allow_fallbacks": True}
-    assert A.cache_tag() != low
+    assert A.cache_tag() != usual
 
 
 def test_inventory_amounts_come_from_the_sec_data():

@@ -34,6 +34,7 @@ import time
 from pathlib import Path
 
 import answer_math
+import sec_facts
 import table_repair
 
 N_COMPANIES = 110        # companies covered (sectors.N_COMPANIES; kept here so answer.py stays light)
@@ -41,9 +42,9 @@ N_COMPANIES = 110        # companies covered (sectors.N_COMPANIES; kept here so 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 try:
-    from financials_db import FinancialData, detect_metrics, METRIC_LABELS, fmt   # SQL serving layer
+    from financials_db import FinancialData, detect_metrics, question_years, METRIC_LABELS, fmt   # SQL serving layer
 except Exception:                               # noqa: BLE001  -- without it RAG runs alone
-    FinancialData = detect_metrics = fmt = None
+    FinancialData = detect_metrics = question_years = fmt = None
     METRIC_LABELS = {}
 sys.path.insert(0, str(HERE))
 
@@ -138,11 +139,15 @@ RULES_V5 = """11. If the question assumes something the sources contradict (for 
     give the mapping (for example "Target's fiscal 2019 = this system's fiscal year 2020"). Use that line to
     pick the right column or sentence, and name both years in the answer, e.g. "In fiscal 2020 (the year ended
     February 1, 2020, which Target calls fiscal 2019), SG&A was $16,233 million [S1]."
+    A source line also gives the date its fiscal year ended. An event after that date (a dividend declared, shares
+    bought, a company acquired) belongs to the NEXT fiscal year, even though this filing mentions it.
 17. In a table, a line such as "=== YEAR ENDED December 31, 2022 (fiscal year 2022) ===" gives the year of the
     rows below it, until the next === line. A statement of equity repeats the same rows for every year: use only
     the rows under the year the question asks about, never the first ones you see.
 18. Read every source before you answer. A sentence that answers the question directly is better evidence than a
     table row that only shares some of its words; say "Not stated" only after checking all of them.
+    Do not fill in the details of an event from a table that does not mention it: a list of all outstanding notes
+    does not say which of them were issued this year.
 """
 PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "5")   # v4 tested and rejected; v3 kept for comparison
 if PROMPT_VERSION == "4":
@@ -643,10 +648,13 @@ EFFORT = None         # set for a moment by analyst.py; otherwise ANSWER_EFFORT 
 LAST_CALL = {}        # who served the last OpenRouter request, and its token counts (saved with eval answers)
 
 
-def effort():
-    """How long gpt-oss thinks before it answers: low / medium / high. Low was the setting until 29 Dec 2026, when
-    the hand-written 30 showed it misreading tables and adding wrongly; eval runs decide the default."""
-    return EFFORT or os.environ.get("ANSWER_EFFORT") or "low"
+def effort(base=None):
+    """How long gpt-oss thinks before it answers: low / medium / high. Medium is the default since 29 Dec 2026: on the
+    30 hand-written questions, with the same sources, 23 were right against 20 with low, for half a second and a
+    fraction of a cent more each. Groq's free tier counts the longer thinking against its limit per minute, so the
+    fallback there stays on low. The old prompt versions keep the setting they were tested with."""
+    default = "low" if base == GROQ_URL or PROMPT_VERSION != "5" else "medium"
+    return EFFORT or os.environ.get("ANSWER_EFFORT") or default
 
 
 def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None):
@@ -654,19 +662,19 @@ def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=
     import urllib.request
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
     # the thinking counts towards the budget, so more thinking needs more room or the answer is cut off
-    budget = max_tokens or _GROQ_MAX.get((model, hash(prompt)), 2048 if effort() == "low" else 6000)
+    budget = max_tokens or _GROQ_MAX.get((model, hash(prompt)), 2048 if effort(base) == "low" else 6000)
     body = {"model": model, "messages": msgs, "temperature": 0.1, "stream": stream}
     if base == OPENROUTER_URL:
         body["max_tokens"] = budget
         if model.startswith("openai/gpt-oss"):
-            body["reasoning"] = {"effort": effort(), "exclude": True}
+            body["reasoning"] = {"effort": effort(base), "exclude": True}
         order = [x.strip() for x in os.environ.get("OPENROUTER_PROVIDER", "").split(",") if x.strip()]
         if order:                                # the same model answers differently from host to host
             body["provider"] = {"order": order, "allow_fallbacks": True}
     else:
         body["max_completion_tokens"] = budget
         if model.startswith("openai/gpt-oss"):
-            body["reasoning_effort"] = effort()
+            body["reasoning_effort"] = effort(base)
         elif "qwen" in model:
             body["reasoning_format"] = "hidden"  # keep <think> reasoning out of the answer
     return urllib.request.Request(
@@ -856,6 +864,7 @@ def clean_answer(text, sources=None):
     text = re.sub(r"[【〔［]\s*([SD]\d+)(?:\s*†[^】〕］]*)?\s*[】〕］]", r"[\1]", text)   # 【S1†L1-L9】 too
     text = re.sub(r"\(\s*([SD]\d+)\s*\)", r"[\1]", text)                 # (S3) -> [S3]
     text = re.sub(r"\[\[\s*([SD]\d+)\s*\]\]", r"[\1]", text)             # [[S5]] -> [S5]
+    text = re.sub(r"\[\s*\*\*\s*([SD]\d+)\s*\*\*\s*\]", r"[\1]", text)    # [**D1**] -> [D1]
     text = re.sub(r"\[\s+([SD]\d+)\s*\]|\[([SD]\d+)\s+\]", lambda m: f"[{m.group(1) or m.group(2)}]", text)  # [ D1 ]
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
@@ -1095,6 +1104,48 @@ def financial_data():
     return _FIN or None
 
 
+_SEC = None
+
+
+def sec_figures():
+    """All SEC figures of facts.db (sec_facts.py), opened once; None without the table xbrl_facts."""
+    global _SEC
+    if _SEC is None:
+        fin = financial_data()
+        con = getattr(fin, "con", None) if fin else None
+        try:
+            ok = con is not None and con.execute("SELECT name FROM sqlite_master WHERE name = 'xbrl_facts'").fetchone()
+        except sqlite3.Error:
+            ok = False
+        _SEC = sec_facts.Figures(con) if ok else False
+    return _SEC or None
+
+
+def asked_years(retriever, question):
+    years = {int(y) for y in retriever.YEAR_PATTERN.findall(question)}
+    return years | {2000 + int(y) for y in re.findall(r"\bFY\s?'?(\d{2})\b", question, re.I)}      # "FY24" -> 2024
+
+
+def sec_source(retriever, question, data=None):
+    """Figures outside [D1]'s 19 metrics (dividends per share, tax, leases, buybacks ...) -> a [D2] source, or None.
+    data: the [D1] source of this question, so nothing is given twice."""
+    if PROMPT_VERSION != "5" or not sec_facts.wants_figures(question):
+        return None
+    fig, fin = sec_figures(), financial_data()
+    if not fig or not fin:
+        return None
+    try:
+        keys = set(retriever._detect_companies(question)) or _loose_companies(retriever, question)
+        names = [a for a, ns in retriever.aliases.items() if a and set(ns) & keys]
+        rows = (data or {}).get("rows") or []
+        return sec_facts.source(
+            fig, question, [c for c in dict.fromkeys(fin.company(k) for k in sorted(keys)) if c],
+            question_years(question, asked_years(retriever, question)), names, sorted({r["metric"] for r in rows}),
+            {(r["company"], r["fiscal_year"], r["value"]) for r in rows})
+    except (sqlite3.Error, AttributeError, KeyError, TypeError, ValueError):   # it must never stop an answer
+        return None
+
+
 def structured_source(retriever, question):
     """Number questions -> a [D1] source (SEC-verified numbers), otherwise None."""
     fin = financial_data()
@@ -1110,9 +1161,7 @@ def structured_source(retriever, question):
                 comps = retriever._fuzzy_companies(question)[0]
     except Exception:                               # noqa: BLE001
         return None
-    years = {int(y) for y in retriever.YEAR_PATTERN.findall(question)}
-    years |= {2000 + int(y) for y in re.findall(r"\bFY\s?'?(\d{2})\b", question, re.I)}   # "FY24" -> 2024
-    return fin.source(question, comps, years)
+    return fin.source(question, comps, asked_years(retriever, question))
 
 
 def _loose_companies(retriever, question):
@@ -1142,8 +1191,9 @@ def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
     entry = {"question": question, "model": None, "retrieval_matched": resp["matched"],
              "heading": resp.get("heading"), "comparison": compare, "_t0": t0}
     data = structured_source(retriever, question)
-    entry["structured"] = bool(data)
-    if not resp["matched"] and not data:
+    more = sec_source(retriever, question, data)
+    entry["structured"] = bool(data or more)
+    if not resp["matched"] and not data and not more:
         unknown = re.match(r"No indexed data for '(.+)'", str(resp.get("reason") or ""))
         text = (not_covered(unknown.group(1)) if unknown
                 else out_of_range_text(resp.get("reason")) or f"{NOT_STATED} ({resp['reason']})")
@@ -1151,9 +1201,12 @@ def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
                      sources=[], citations=[], seconds=round(time.time() - t0, 2))
         entry.pop("_t0")
         return {"entry": entry, "prompt": None, "key": None, "cached_text": None, "cached_model": None}
-    sources = build_sources(resp["results"]) if resp["matched"] else []
-    if data:
-        sources.insert(0, data)            # first: the model gives it more weight
+    found = resp["results"] if resp["matched"] else []
+    # "... is as follows:" -> the table that follows, too (not when max_k asks for a shorter prompt)
+    if found and not max_k and hasattr(retriever, "announced_tables"):
+        found = found + retriever.announced_tables(question, found)
+    sources = build_sources(found)
+    sources = [x for x in (data, more) if x] + sources        # first: the model gives them more weight
     entry["sources"] = sources
     prompt = build_prompt(question, sources, compare)
     # Cache: an answer from "any model" (for the app / fallback) and from "this model" (for model comparisons).

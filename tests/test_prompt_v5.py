@@ -35,7 +35,7 @@ def test_answers_from_another_prompt_version_are_cached_apart(monkeypatch):
     try:
         assert importlib.reload(A).cache_tag() == ""          # v3: old cache keys stay valid
         monkeypatch.setenv("PROMPT_VERSION", "5")
-        assert importlib.reload(A).cache_tag() == "|prompt-v5"
+        assert importlib.reload(A).cache_tag() == "|prompt-v5|effort-medium"
     finally:
         monkeypatch.undo()
         importlib.reload(A)

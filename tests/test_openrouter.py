@@ -18,10 +18,11 @@ def test_default_chain_never_adds_openrouter(monkeypatch):
     assert not any(m.startswith("or:") for m in chain.models)
 
 
-def test_request_shapes():
+def test_request_shapes(monkeypatch):
+    monkeypatch.delenv("ANSWER_EFFORT", raising=False)
     r = A._groq_request("k", "openai/gpt-oss-120b", "q", "s", False, A.OPENROUTER_URL, 4000)
     body = json.loads(r.data)
     assert r.full_url == "https://openrouter.ai/api/v1/chat/completions"
-    assert body["max_tokens"] == 4000 and body["reasoning"]["effort"] == "low"
+    assert body["max_tokens"] == 4000 and body["reasoning"]["effort"] == "medium"
     g = json.loads(A._groq_request("k", "openai/gpt-oss-120b", "q", "s", False).data)
     assert g["max_completion_tokens"] == 2048 and g["reasoning_effort"] == "low"

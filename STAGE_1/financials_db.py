@@ -460,7 +460,8 @@ METRIC_PATTERNS = [
     ("total_assets", r"\b(?:total assets|(?<!current )(?<!intangible )(?<!net )(?<!other )(?<!tax )assets)\b"),
     ("total_liabilities", r"\b(?:total liabilities|(?<!current )(?<!contingent )(?<!lease )(?<!other )(?<!tax )"
                           r"liabilities)\b"),
-    ("equity", r"\b(?:shareholders'?|stockholders'?|total|shareowners'?) equity\b"),
+    ("equity", r"\b(?:shareholders'?|stockholders'?|total|shareowners'?) equity\b|"
+               r"\b(?:shareholders'?|stockholders'?|shareowners'?) deficit\b"),
     ("operating_cash_flow", r"\b(?:operating cash flows?|cash flows? (?:from|provided by) operati\w*|"
                             r"cash (?:provided|generated|from|flow from) (?:by |from )?operati\w*|"
                             r"net cash from operati\w*)\b"),

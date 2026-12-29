@@ -285,7 +285,7 @@
     showViewer(true);
     let pick = tag;
     if (figKey) pick = `D:${figKey.split("|")[0]}`;
-    else if (tag && /^D\d/.test(tag)) pick = tabs.find((t) => t.id.startsWith("D:")) ? tabs.find((t) => t.id.startsWith("D:")).id : tag;
+    else if (tag && /^D\d/.test(tag) && !tabs.some((t) => t.id === tag)) pick = tabs.find((t) => t.id.startsWith("D:")) ? tabs.find((t) => t.id.startsWith("D:")).id : tag;
     if (!pick || !tabs.some((t) => t.id === pick)) pick = tabs[0].id;
     current = { turn, data, figs, pick, figKey };
     vTabs.innerHTML = tabs.map((t) => `<button type="button" class="${t.id === pick ? "on" : ""}" data-id="${esc(t.id)}" ${t.dim ? 'title="Retrieved, not cited"' : ""} style="${t.dim ? "opacity:.6" : ""}">${esc(t.label)}</button>`).join("");
