@@ -49,7 +49,7 @@ def test_other_companies_and_unbuilt_table(monkeypatch):
 def test_prompt_carries_the_note_and_rule(monkeypatch):
     setup(monkeypatch)
     p = A.build_prompt("What was Target's SG&A in fiscal 2020?", [src(text=TARGET_IS)])
-    assert "[S1] Target | fiscal year 2020 | table" in p and "column 2019 = this system's 2020" in p
+    assert "[S1] Target | fiscal year 2020 (year ended February 1, 2020) | table" in p and "column 2019 = this system's 2020" in p
     assert "16. A fiscal year in the question" in A.SYSTEM_PROMPT and "see rule 16" in A.SYSTEM_PROMPT
 
 

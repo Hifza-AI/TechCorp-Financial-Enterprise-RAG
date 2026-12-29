@@ -33,6 +33,9 @@ import sys
 import time
 from pathlib import Path
 
+import answer_math
+import table_repair
+
 N_COMPANIES = 110        # companies covered (sectors.N_COMPANIES; kept here so answer.py stays light)
 
 HERE = Path(__file__).resolve().parent
@@ -135,6 +138,11 @@ RULES_V5 = """11. If the question assumes something the sources contradict (for 
     give the mapping (for example "Target's fiscal 2019 = this system's fiscal year 2020"). Use that line to
     pick the right column or sentence, and name both years in the answer, e.g. "In fiscal 2020 (the year ended
     February 1, 2020, which Target calls fiscal 2019), SG&A was $16,233 million [S1]."
+17. In a table, a line such as "=== YEAR ENDED December 31, 2022 (fiscal year 2022) ===" gives the year of the
+    rows below it, until the next === line. A statement of equity repeats the same rows for every year: use only
+    the rows under the year the question asks about, never the first ones you see.
+18. Read every source before you answer. A sentence that answers the question directly is better evidence than a
+    table row that only shares some of its words; say "Not stated" only after checking all of them.
 """
 PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "5")   # v4 tested and rejected; v3 kept for comparison
 if PROMPT_VERSION == "4":
@@ -388,6 +396,43 @@ def year_note(s):
                    f"system's {y}); dates are as written")
 
 
+_NET_INCOME = {}
+
+
+def net_income_by_year(company):
+    """{fiscal year: SEC-checked net income} of a company, to date the blocks of a table that lost its years."""
+    if company not in _NET_INCOME:
+        fin, rows = financial_data(), []
+        con = getattr(fin, "con", None) if fin else None
+        try:
+            if con is not None:
+                rows = con.execute("SELECT fiscal_year, value FROM financials WHERE company = ? AND metric = "
+                                   "'net_income' AND value IS NOT NULL AND status IN ('sec_verified', 'sec_only', "
+                                   "'pdf_verified')", (company,)).fetchall()
+        except sqlite3.Error:
+            pass
+        _NET_INCOME[company] = {int(y): v for y, v in rows}
+    return _NET_INCOME[company]
+
+
+def passage_text(s):
+    """A passage as the model reads it: tables with the year of every row and repaired column names."""
+    text = s.get("text") or ""
+    if PROMPT_VERSION != "5" or "Columns:" not in text:
+        return text
+    y = int(s["year"]) if str(s.get("year", "")).isdigit() else None
+    return table_repair.readable(text, y, net_income_by_year(s.get("company_key") or s.get("company")))
+
+
+def year_text(s):
+    """"fiscal year 2020 (year ended January 1, 2021)": without the date the model took L3Harris' January 3, 2020
+    column for the end of fiscal 2020 (M024, 29 Dec 2026)."""
+    end = None
+    if PROMPT_VERSION == "5" and str(s.get("year", "")).isdigit():
+        end = fiscal_naming_info()[1].get((s.get("company_key"), int(s["year"])))
+    return f"fiscal year {s['year']}" + (f" (year ended {long_date(end)})" if end else "")
+
+
 def build_prompt(question, sources, compare=False):
     blocks = []
     for s in sources:
@@ -403,8 +448,8 @@ def build_prompt(question, sources, compare=False):
                     f"$6,355 {unit[:-1]}, unless the passage says otherwise")
         if PROMPT_VERSION == "5":
             note += year_note(s)
-        blocks.append(f"[{s['tag']}] {s['company']} | fiscal year {s['year']} | {s['type']} | "
-                      f"PDF page {page_str(s['pages'])} | section: {s['section']}" + note + f"\n{s['text']}")
+        blocks.append(f"[{s['tag']}] {s['company']} | {year_text(s)} | {s['type']} | "
+                      f"PDF page {page_str(s['pages'])} | section: {s['section']}" + note + f"\n{passage_text(s)}")
     has_data = any(s["type"] == "structured" for s in sources)
     head = (COMPARE_PROMPT_DATA if has_data else COMPARE_PROMPT) + "\n" if compare else ""
     task = f"\n\nTASK: {ANNUAL_PER_SHARE_TASK}" if PROMPT_VERSION == "5" and annual_per_share(question) else ""
@@ -416,10 +461,14 @@ def build_prompt(question, sources, compare=False):
 # says to add them; a task line next to the question is followed far more often than a rule among sixteen.
 PER_SHARE_DIVIDEND = re.compile(r"\bdividends?\b[^?]*\bper (?:common )?share\b|\bper[- ]share dividends?\b", re.I)
 ANNUAL_PER_SHARE_TASK = (
-    "The question asks for the dividend per share for the WHOLE fiscal year. If a source gives the full-year "
-    "amount, use it. If the sources give quarterly dividends per share instead, list each quarter's amount and add "
-    "them; your first sentence gives the annual total (for example, four quarters of $0.445 = $1.78 per share). "
-    "Count only dividends declared (or paid, if that is all the sources give) in this fiscal year.")
+    "The question asks for the dividend per share of the WHOLE fiscal year. First look for a full-year amount: a "
+    "sentence that gives it, or a row such as 'Dividends declared ($5.66 per share)' under that year's === line in "
+    "the statement of equity. Only if there is none, add the quarterly dividends declared in that fiscal year; if "
+    "dividends were declared in only one or two of its quarters, their total is the year's amount. An annualised "
+    "rate ('equates to $6.08 a year') is not the year's amount. Answer 'Not stated' only if no source gives any "
+    "dividend per share for that year.")
+# Lesson of 29 Dec 2026: the first wording only said "for the whole year, add the quarters". TJX declared a dividend
+# in one quarter of fiscal 2021 ($0.26, stated in two sources) and the model answered "Not stated" (M004).
 
 
 def annual_per_share(question):
@@ -590,20 +639,34 @@ def _shrink_on_too_large(model, prompt, msg):
     return True
 
 
+EFFORT = None         # set for a moment by analyst.py; otherwise ANSWER_EFFORT from the environment
+LAST_CALL = {}        # who served the last OpenRouter request, and its token counts (saved with eval answers)
+
+
+def effort():
+    """How long gpt-oss thinks before it answers: low / medium / high. Low was the setting until 29 Dec 2026, when
+    the hand-written 30 showed it misreading tables and adding wrongly; eval runs decide the default."""
+    return EFFORT or os.environ.get("ANSWER_EFFORT") or "low"
+
+
 def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None):
     """One chat request to an OpenAI-style API: Groq (default) or OpenRouter (base=OPENROUTER_URL)."""
     import urllib.request
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
-    budget = max_tokens or _GROQ_MAX.get((model, hash(prompt)), 2048)
+    # the thinking counts towards the budget, so more thinking needs more room or the answer is cut off
+    budget = max_tokens or _GROQ_MAX.get((model, hash(prompt)), 2048 if effort() == "low" else 6000)
     body = {"model": model, "messages": msgs, "temperature": 0.1, "stream": stream}
     if base == OPENROUTER_URL:
         body["max_tokens"] = budget
         if model.startswith("openai/gpt-oss"):
-            body["reasoning"] = {"effort": "low", "exclude": True}
+            body["reasoning"] = {"effort": effort(), "exclude": True}
+        order = [x.strip() for x in os.environ.get("OPENROUTER_PROVIDER", "").split(",") if x.strip()]
+        if order:                                # the same model answers differently from host to host
+            body["provider"] = {"order": order, "allow_fallbacks": True}
     else:
         body["max_completion_tokens"] = budget
         if model.startswith("openai/gpt-oss"):
-            body["reasoning_effort"] = "low"     # answering from sources needs no long reasoning
+            body["reasoning_effort"] = effort()
         elif "qwen" in model:
             body["reasoning_format"] = "hidden"  # keep <think> reasoning out of the answer
     return urllib.request.Request(
@@ -672,6 +735,9 @@ def call_groq(key, model, prompt, system=SYSTEM_PROMPT, base=GROQ_URL, max_token
     except (http.client.HTTPException, ConnectionError, json.JSONDecodeError, TimeoutError):
         # TimeoutError: the connection opened but the reply stopped mid-way (slow network); retry like a busy model
         raise Busy(("or:" if base == OPENROUTER_URL else "groq:") + model, 5)
+    LAST_CALL.clear()
+    LAST_CALL.update(provider=data.get("provider") or ("Groq" if base == GROQ_URL else None),
+                     tokens=(data.get("usage") or {}).get("completion_tokens"))
     ch = (data.get("choices") or [{}])[0]
     text = re.sub(r"<think>.*?</think>", "", (ch.get("message") or {}).get("content") or "", flags=re.S).strip()
     if ch.get("finish_reason") == "length":
@@ -789,10 +855,12 @@ def clean_answer(text, sources=None):
     text = text.translate(_UNI)
     text = re.sub(r"[【〔［]\s*([SD]\d+)(?:\s*†[^】〕］]*)?\s*[】〕］]", r"[\1]", text)   # 【S1†L1-L9】 too
     text = re.sub(r"\(\s*([SD]\d+)\s*\)", r"[\1]", text)                 # (S3) -> [S3]
+    text = re.sub(r"\[\[\s*([SD]\d+)\s*\]\]", r"[\1]", text)             # [[S5]] -> [S5]
     text = re.sub(r"\[\s+([SD]\d+)\s*\]|\[([SD]\d+)\s+\]", lambda m: f"[{m.group(1) or m.group(2)}]", text)  # [ D1 ]
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
+    text, _ = answer_math.check(text)                                       # sums and formulas the model wrote
     return fix_d1_years(fix_filing_units(fix_units(text, known_values(sources or [])), sources or []), sources or [])
 
 
@@ -1060,7 +1128,8 @@ def _loose_companies(retriever, question):
 def cache_tag():
     """The system prompt is not part of the cached prompt, so answers made with another prompt version are kept
     apart. v3 keeps the old keys, so the existing cache stays valid."""
-    return "" if PROMPT_VERSION == "3" else f"|prompt-v{PROMPT_VERSION}"
+    e = "" if effort() == "low" else f"|effort-{effort()}"
+    return e if PROMPT_VERSION == "3" else f"|prompt-v{PROMPT_VERSION}{e}"
 
 
 def prepare(retriever, cache, question, k=5, only_model=None, max_k=None):
@@ -1114,6 +1183,8 @@ def finish(prep, cache, text, used, cached, error="no_model"):
             if used:
                 cache.put(Cache.key("ans|" + used + cache_tag(), prep["prompt_raw"]), {"text": text, "model": used})
         cites = cited_sources(text, entry["sources"])
+        if not cached and LAST_CALL:
+            entry.update(provider=LAST_CALL.get("provider"), out_tokens=LAST_CALL.get("tokens"))
         entry.update(
             answer=text, model=used, cached=cached,
             not_stated=text.startswith(NOT_STATED[:20]),

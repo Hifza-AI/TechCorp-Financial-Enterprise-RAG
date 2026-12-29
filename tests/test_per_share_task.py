@@ -19,7 +19,8 @@ def test_task_line_sits_next_to_the_question(monkeypatch):
     monkeypatch.setattr(A, "_FILING_UNITS", {})
     monkeypatch.setattr(A, "_NAMING", (set(), {}))
     p = A.build_prompt("What was Dell's dividends declared per common share in fiscal 2025?", [src()])
-    assert "TASK: The question asks for the dividend per share for the WHOLE fiscal year" in p
+    assert "TASK: The question asks for the dividend per share of the WHOLE fiscal year" in p
+    assert "only one or two of its quarters" in p                       # TJX fiscal 2021: $0.26, one quarter
     assert p.index("TASK:") < p.index("QUESTION:")
     p2 = A.build_prompt("What were Dell's cash dividends paid in fiscal 2025?", [src()])
     assert "TASK:" not in p2

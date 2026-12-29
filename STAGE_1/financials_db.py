@@ -493,9 +493,23 @@ STATUS_TEXT = {
 }
 
 
+# The balance-sheet inventory is served when the question asks for an amount or compares amounts ("whose merchandise
+# inventory grew more, Lowe's or Best Buy?", M015, 29 Dec 2026), not for a policy, a part of it or a ratio.
+INVENTORY = re.compile(r"\binventor(?:y|ies)\b", re.I)
+INVENTORY_AMOUNT = re.compile(r"\b(?:how much|how big|total|value|amount|balance|worth|grew|grow|growth|rose|fell|"
+                              r"increase[ds]?|decrease[ds]?|changed?|higher|lower|larger|smaller|more|less|"
+                              r"compare[ds]?|kitn[aei])\b|^\s*what (?:was|were|is)\b", re.I)
+INVENTORY_OTHER = re.compile(r"\b(?:turnover|turns|days|method|lifo|fifo|weighted|average cost|write[- ]?(?:down|off)s?|"
+                             r"reserves?|obsol\w*|raw materials?|work[- ]in[- ]pro\w*|finished goods|shrink\w*|"
+                             r"manage[sd]?|control\w*|risk\w*|supplier\w*)\b", re.I)
+
+
 def detect_metrics(question):
     q = " " + norm(question.replace("'", "")) + " "
-    return [m for m, rx in METRIC_PATTERNS if re.search(rx, q)][:3]
+    found = [m for m, rx in METRIC_PATTERNS if re.search(rx, q)]
+    if INVENTORY.search(question) and INVENTORY_AMOUNT.search(question) and not INVENTORY_OTHER.search(question):
+        found.insert(0, "inventory")
+    return found[:3]
 
 
 # Year ranges: "2019-2022", "2019 through 2022", "from 2019 until 2022", or "har saal / each year ... 2019 to 2022"
