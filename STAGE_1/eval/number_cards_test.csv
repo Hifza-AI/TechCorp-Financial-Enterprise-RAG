@@ -1,0 +1,221 @@
+id,company,year,type,concept,question,answer,sec_value,unit,sec_prev,sec_next,page,notes
+T001,3M,2019,number,Goodwill,What was 3M's goodwill on the balance sheet in fiscal 2019?,13.444 billion,13444000000.0,USD,10051000000.0,13802000000.0,,seed 2028
+T002,3M,2022,number,PaymentsForRepurchaseOfCommonStock,What was 3M's cash spent on repurchases of common stock in fiscal 2022?,1.464 billion,1464000000.0,USD,2199000000.0,33000000.0,,seed 2028
+T003,AMD,2020,number,SellingGeneralAndAdministrativeExpense,"What was AMD's selling, general and administrative expense in fiscal 2020?",995.0 million,995000000.0,USD,750000000.0,1448000000.0,,seed 2028
+T004,AMD,2017,number,InterestExpense,What was AMD's interest expense in fiscal 2017?,126.0 million,126000000.0,USD,156000000.0,121000000.0,,seed 2028
+T005,Adobe,2025,number,ShareBasedCompensation,What was Adobe's stock-based compensation expense in fiscal 2025?,1.942 billion,1942000000.0,USD,1833000000.0,,,seed 2028
+T006,Adobe,2025,number,IncomeTaxExpenseBenefit,What was Adobe's income tax expense (provision for income taxes) in fiscal 2025?,1.604 billion,1604000000.0,USD,1371000000.0,,,seed 2028
+T007,Amazon,2023,number,InterestExpense,What was Amazon's interest expense in fiscal 2023?,3.182 billion,3182000000.0,USD,2367000000.0,,,seed 2028
+T008,Amazon,2023,number,Goodwill,What was Amazon's goodwill on the balance sheet in fiscal 2023?,22.789 billion,22789000000.0,USD,20288000000.0,23074000000.0,,seed 2028
+T009,American Express,2023,number,InterestExpense,What was American Express's interest expense in fiscal 2023?,6.849 billion,6849000000.0,USD,2763000000.0,,,seed 2028
+T010,American Express,2023,number,CommonStockDividendsPerShareDeclared,What was American Express's dividends declared per common share in fiscal 2023?,$2.40 per share,2.4,USD/shares,2.08,2.8,,seed 2028
+T011,Ametek,2025,number,LongTermDebtNoncurrent,What was Ametek's long-term debt (non-current portion) in fiscal 2025?,1.074 billion,1074334000.0,USD,1425375000.0,,,seed 2028
+T012,Ametek,2025,number,SellingGeneralAndAdministrativeExpense,"What was Ametek's selling, general and administrative expense in fiscal 2025?",757.1 million,757122000.0,USD,696905000.0,,,seed 2028
+T013,Apple,2022,number,InterestExpense,What was Apple's interest expense in fiscal 2022?,2.931 billion,2931000000.0,USD,2645000000.0,3933000000.0,,seed 2028
+T014,Apple,2025,number,CommonStockDividendsPerShareDeclared,What was Apple's dividends declared per common share in fiscal 2025?,$1.02 per share,1.02,USD/shares,0.98,1.06,,seed 2028
+T015,Best Buy,2018,number,Goodwill,What was Best Buy's goodwill on the balance sheet in fiscal 2018?,425.0 million,425000000.0,USD,425000000.0,915000000.0,,seed 2028
+T016,Best Buy,2025,number,PaymentsForRepurchaseOfCommonStock,What was Best Buy's cash spent on repurchases of common stock in fiscal 2025?,500.0 million,500000000.0,USD,,273000000.0,,seed 2028
+T017,Block,2022,number,ShareBasedCompensation,What was Block's stock-based compensation expense in fiscal 2022?,1.071 billion,1071278000.0,USD,608040000.0,1276097000.0,,seed 2028
+T018,Block,2019,number,IncomeTaxExpenseBenefit,What was Block's income tax expense (provision for income taxes) in fiscal 2019?,2.8 million,2767000.0,USD,2326000.0,2862000.0,,seed 2028
+T019,Boeing,2018,number,PaymentsOfDividendsCommonStock,What was Boeing's cash dividends paid to common shareholders in fiscal 2018?,3.946 billion,3946000000.0,USD,,4630000000.0,,seed 2028
+T020,Boeing,2022,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Boeing's income before income taxes in fiscal 2022?,-5.022 billion,-5022000000.0,USD,-5033000000.0,-2005000000.0,,seed 2028
+T021,CHEVRON,2020,number,PaymentsOfDividendsCommonStock,What was Chevron's cash dividends paid to common shareholders in fiscal 2020?,9.651 billion,9651000000.0,USD,8959000000.0,10179000000.0,,seed 2028
+T022,CHEVRON,2024,number,CommonStockDividendsPerShareDeclared,What was Chevron's dividends declared per common share in fiscal 2024?,$6.52 per share,6.52,USD/shares,,6.84,,seed 2028
+T023,CSX,2022,number,Goodwill,What was CSX's goodwill on the balance sheet in fiscal 2022?,319.0 million,319000000.0,USD,276000000.0,325000000.0,,seed 2028
+T024,CSX,2019,number,PaymentsOfDividendsCommonStock,What was CSX's cash dividends paid to common shareholders in fiscal 2019?,763.0 million,763000000.0,USD,751000000.0,797000000.0,,seed 2028
+T025,Carlisle,2022,number,PaymentsForRepurchaseOfCommonStock,What was Carlisle's cash spent on repurchases of common stock in fiscal 2022?,400.0 million,400000000.0,USD,315600000.0,900000000.0,,seed 2028
+T026,Carlisle,2022,number,ShareBasedCompensation,What was Carlisle's stock-based compensation expense in fiscal 2022?,31.2 million,31200000.0,USD,19400000.0,41500000.0,,seed 2028
+T027,Caterpillar,2022,number,CommonStockDividendsPerShareDeclared,What was Caterpillar's dividends declared per common share in fiscal 2022?,$4.71 per share,4.71,USD/shares,4.36,5.1,,seed 2028
+T028,Caterpillar,2024,number,LongTermDebtNoncurrent,What was Caterpillar's long-term debt (non-current portion) in fiscal 2024?,27.351 billion,27351000000.0,USD,24472000000.0,30696000000.0,,seed 2028
+T029,Charter Communications,2022,number,ShareBasedCompensation,What was Charter Communications's stock-based compensation expense in fiscal 2022?,470.0 million,470000000.0,USD,430000000.0,692000000.0,,seed 2028
+T030,Charter Communications,2021,number,IncomeTaxExpenseBenefit,What was Charter Communications's income tax expense (provision for income taxes) in fiscal 2021?,1.068 billion,1068000000.0,USD,626000000.0,1613000000.0,,seed 2028
+T031,Chipotle Mexican Grill,2017,number,IncomeTaxExpenseBenefit,What was Chipotle Mexican Grill's income tax expense (provision for income taxes) in fiscal 2017?,99.5 million,99490000.0,USD,15801000.0,91883000.0,,seed 2028
+T032,Chipotle Mexican Grill,2023,number,ShareBasedCompensation,What was Chipotle Mexican Grill's stock-based compensation expense in fiscal 2023?,124.0 million,124016000.0,USD,98030000.0,131730000.0,,seed 2028
+T033,Church & Dwight,2021,number,InterestExpense,What was Church & Dwight's interest expense in fiscal 2021?,54.5 million,54500000.0,USD,61000000.0,89600000.0,,seed 2028
+T034,Church & Dwight,2019,number,IncomeTaxExpenseBenefit,What was Church & Dwight's income tax expense (provision for income taxes) in fiscal 2019?,157.8 million,157800000.0,USD,150900000.0,187900000.0,,seed 2028
+T035,Clorox,2025,number,ShareBasedCompensation,What was Clorox's stock-based compensation expense in fiscal 2025?,81.0 million,81000000.0,USD,74000000.0,,,seed 2028
+T036,Clorox,2024,number,Goodwill,What was Clorox's goodwill on the balance sheet in fiscal 2024?,1.228 billion,1228000000.0,USD,1252000000.0,1229000000.0,,seed 2028
+T037,Coca-Cola,2021,number,InterestExpense,What was Coca-Cola's interest expense in fiscal 2021?,1.597 billion,1597000000.0,USD,1437000000.0,882000000.0,,seed 2028
+T038,Coca-Cola,2022,number,PaymentsForRepurchaseOfCommonStock,What was Coca-Cola's cash spent on repurchases of common stock in fiscal 2022?,1.418 billion,1418000000.0,USD,111000000.0,2289000000.0,,seed 2028
+T039,Colgate_Palmolive,2018,number,Goodwill,What was Colgate-Palmolive's goodwill on the balance sheet in fiscal 2018?,2.530 billion,2530000000.0,USD,2218000000.0,3508000000.0,,seed 2028
+T040,Colgate_Palmolive,2023,number,SellingGeneralAndAdministrativeExpense,"What was Colgate-Palmolive's selling, general and administrative expense in fiscal 2023?",7.151 billion,7151000000.0,USD,6565000000.0,7729000000.0,,seed 2028
+T041,Comcast,2019,number,IncomeTaxExpenseBenefit,What was Comcast's income tax expense (provision for income taxes) in fiscal 2019?,3.673 billion,3673000000.0,USD,3380000000.0,3364000000.0,,seed 2028
+T042,Comcast,2020,number,PaymentsForRepurchaseOfCommonStock,What was Comcast's cash spent on repurchases of common stock in fiscal 2020?,534.0 million,534000000.0,USD,504000000.0,4672000000.0,,seed 2028
+T043,ConocoPhillips,2025,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was ConocoPhillips's income before income taxes in fiscal 2025?,12.656 billion,12656000000.0,USD,13672000000.0,,,seed 2028
+T044,ConocoPhillips,2021,number,IncomeTaxExpenseBenefit,What was ConocoPhillips's income tax expense (provision for income taxes) in fiscal 2021?,4.633 billion,4633000000.0,USD,-485000000.0,9548000000.0,,seed 2028
+T045,Costco,2025,number,CommonStockDividendsPerShareDeclared,What was Costco's dividends declared per common share in fiscal 2025?,$4.92 per share,4.92,USD/shares,19.36,5.54,,seed 2028
+T046,Costco,2024,number,LongTermDebtNoncurrent,What was Costco's long-term debt (non-current portion) in fiscal 2024?,5.794 billion,5794000000.0,USD,5377000000.0,5713000000.0,,seed 2028
+T047,Cracker Barrel,2021,number,LongTermDebtNoncurrent,What was Cracker Barrel's long-term debt (non-current portion) in fiscal 2021?,327.3 million,327253000.0,USD,910000000.0,423249000.0,,seed 2028
+T048,Cracker Barrel,2017,number,IncomeTaxExpenseBenefit,What was Cracker Barrel's income tax expense (provision for income taxes) in fiscal 2017?,97.0 million,96988000.0,USD,77120000.0,,,seed 2028
+T049,Darden Restaurants,2017,number,IncomeTaxExpenseBenefit,What was Darden Restaurants's income tax expense (provision for income taxes) in fiscal 2017?,154.8 million,154800000.0,USD,90000000.0,1900000.0,,seed 2028
+T050,Darden Restaurants,2018,number,PaymentsOfDividends,What was Darden Restaurants's cash dividends paid in fiscal 2018?,313.5 million,313500000.0,USD,279100000.0,370800000.0,,seed 2028
+T051,Dell,2020,number,SellingGeneralAndAdministrativeExpense,"What was Dell's selling, general and administrative expense in fiscal 2020?",21.319 billion,21319000000.0,USD,,18998000000.0,,seed 2028
+T052,Dell,2021,number,PaymentsForRepurchaseOfCommonStock,What was Dell's cash spent on repurchases of common stock in fiscal 2021?,241.0 million,241000000.0,USD,,663000000.0,,seed 2028
+T053,Delta Air Lines,2022,number,IncomeTaxExpenseBenefit,What was Delta Air Lines's income tax expense (provision for income taxes) in fiscal 2022?,596.0 million,596000000.0,USD,118000000.0,999000000.0,,seed 2028
+T054,Delta Air Lines,2017,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Delta Air Lines's income before income taxes in fiscal 2017?,5.701 billion,5701000000.0,USD,6636000000.0,5151000000.0,,seed 2028
+T055,Dollar General,2018,number,ShareBasedCompensation,What was Dollar General's stock-based compensation expense in fiscal 2018?,34.3 million,34323000.0,USD,,40879000.0,,seed 2028
+T056,Dollar General,2020,number,IncomeTaxExpenseBenefit,What was Dollar General's income tax expense (provision for income taxes) in fiscal 2020?,489.2 million,489175000.0,USD,425944000.0,749330000.0,,seed 2028
+T057,Dominos Pizza,2022,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Domino's Pizza's income before income taxes in fiscal 2022?,572.8 million,572833000.0,USD,625705000.0,652440000.0,,seed 2028
+T058,Dominos Pizza,2017,number,PaymentsForRepurchaseOfCommonStock,What was Domino's Pizza's cash spent on repurchases of common stock in fiscal 2017?,1.064 billion,1064253000.0,USD,300250000.0,591212000.0,,seed 2028
+T059,Donaldson,2019,number,PaymentsForRepurchaseOfCommonStock,What was Donaldson's cash spent on repurchases of common stock in fiscal 2019?,129.2 million,129200000.0,USD,122000000.0,94300000.0,,seed 2028
+T060,Donaldson,2020,number,CommonStockDividendsPerShareDeclared,What was Donaldson's dividends declared per common share in fiscal 2020?,$0.84 per share,0.84,USD/shares,0.8,0.86,,seed 2028
+T061,Duke Energy,2022,number,InterestExpense,What was Duke Energy's interest expense in fiscal 2022?,2.439 billion,2439000000.0,USD,2280000000.0,3014000000.0,,seed 2028
+T062,Duke Energy,2019,number,IncomeTaxExpenseBenefit,What was Duke Energy's income tax expense (provision for income taxes) in fiscal 2019?,519.0 million,519000000.0,USD,448000000.0,-236000000.0,,seed 2028
+T063,EOG Resources,2020,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was EOG Resources's income before income taxes in fiscal 2020?,-739.1 million,-739054000.0,USD,3545267000.0,5933000000.0,,seed 2028
+T064,EOG Resources,2021,number,CommonStockDividendsPerShareDeclared,What was EOG Resources's dividends declared per common share in fiscal 2021?,$4.99 per share,4.9875,USD/shares,1.5,,,seed 2028
+T065,Ebay,2022,number,Goodwill,What was eBay's goodwill on the balance sheet in fiscal 2022?,4.262 billion,4262000000.0,USD,4178000000.0,4267000000.0,,seed 2028
+T066,Ebay,2021,number,IncomeTaxExpenseBenefit,What was eBay's income tax expense (provision for income taxes) in fiscal 2021?,146.0 million,146000000.0,USD,878000000.0,-327000000.0,,seed 2028
+T067,Electronic Arts,2018,number,ShareBasedCompensation,What was Electronic Arts's stock-based compensation expense in fiscal 2018?,242.0 million,242000000.0,USD,196000000.0,284000000.0,,seed 2028
+T068,Electronic Arts,2022,number,PaymentsOfDividends,What was Electronic Arts's cash dividends paid in fiscal 2022?,193.0 million,193000000.0,USD,-98000000.0,210000000.0,,seed 2028
+T069,Emerson Electric,2024,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Emerson Electric's income before income taxes in fiscal 2024?,2.020 billion,2020000000.0,USD,2726000000.0,2934000000.0,,seed 2028
+T070,Emerson Electric,2020,number,ShareBasedCompensation,What was Emerson Electric's stock-based compensation expense in fiscal 2020?,110.0 million,110000000.0,USD,120000000.0,224000000.0,,seed 2028
+T071,Estee Lauder,2019,number,PaymentsOfDividendsCommonStock,What was Estee Lauder's cash dividends paid to common shareholders in fiscal 2019?,609.0 million,609000000.0,USD,546000000.0,503000000.0,,seed 2028
+T072,Estee Lauder,2020,number,InterestExpense,What was Estee Lauder's interest expense in fiscal 2020?,161.0 million,161000000.0,USD,133000000.0,173000000.0,,seed 2028
+T073,Exxon Mobil,2018,number,IncomeTaxExpenseBenefit,What was Exxon Mobil's income tax expense (provision for income taxes) in fiscal 2018?,9.532 billion,9532000000.0,USD,-1174000000.0,5282000000.0,,seed 2028
+T074,Exxon Mobil,2021,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Exxon Mobil's income before income taxes in fiscal 2021?,31.234 billion,31234000000.0,USD,-28883000000.0,77753000000.0,,seed 2028
+T075,FedEx,2017,number,InterestExpense,What was FedEx's interest expense in fiscal 2017?,512.0 million,512000000.0,USD,336000000.0,558000000.0,,seed 2028
+T076,FedEx,2025,number,IncomeTaxExpenseBenefit,What was FedEx's income tax expense (provision for income taxes) in fiscal 2025?,1.349 billion,1349000000.0,USD,1505000000.0,1360000000.0,,seed 2028
+T077,Fidelity National Information Services,2022,number,LongTermDebtNoncurrent,What was Fidelity National Information Services's long-term debt (non-current portion) in fiscal 2022?,14.207 billion,14207000000.0,USD,14825000000.0,12970000000.0,,seed 2028
+T078,Fidelity National Information Services,2017,number,ShareBasedCompensation,What was Fidelity National Information Services's stock-based compensation expense in fiscal 2017?,107.0 million,107000000.0,USD,137000000.0,84000000.0,,seed 2028
+T079,Fiserv,2023,number,SellingGeneralAndAdministrativeExpense,"What was Fiserv's selling, general and administrative expense in fiscal 2023?",6.576 billion,6576000000.0,USD,6059000000.0,6564000000.0,,seed 2028
+T080,Fiserv,2021,number,Goodwill,What was Fiserv's goodwill on the balance sheet in fiscal 2021?,36.433 billion,36433000000.0,USD,36322000000.0,36811000000.0,,seed 2028
+T081,Franklin Electric,2024,number,PaymentsForRepurchaseOfCommonStock,What was Franklin Electric's cash spent on repurchases of common stock in fiscal 2024?,61.0 million,61041000.0,USD,43332000.0,165623000.0,,seed 2028
+T082,Franklin Electric,2019,number,PaymentsOfDividends,What was Franklin Electric's cash dividends paid in fiscal 2019?,27.7 million,27671000.0,USD,22612000.0,29675000.0,,seed 2028
+T083,General Dynamics,2023,number,IncomeTaxExpenseBenefit,What was General Dynamics's income tax expense (provision for income taxes) in fiscal 2023?,669.0 million,669000000.0,USD,646000000.0,758000000.0,,seed 2028
+T084,General Dynamics,2018,number,ShareBasedCompensation,What was General Dynamics's stock-based compensation expense in fiscal 2018?,140.0 million,140000000.0,USD,123000000.0,133000000.0,,seed 2028
+T085,Global Payments,2022,number,IncomeTaxExpenseBenefit,What was Global Payments's income tax expense (provision for income taxes) in fiscal 2022?,166.7 million,166694000.0,USD,169034000.0,209020000.0,,seed 2028
+T086,Global Payments,2024,number,SellingGeneralAndAdministrativeExpense,"What was Global Payments's selling, general and administrative expense in fiscal 2024?",4.285 billion,4285307000.0,USD,4073768000.0,4120631000.0,,seed 2028
+T087,Google,2017,number,PaymentsForRepurchaseOfCommonStock,What was Alphabet's cash spent on repurchases of common stock in fiscal 2017?,4.846 billion,4846000000.0,USD,3693000000.0,9075000000.0,,seed 2028
+T088,Google,2023,number,Goodwill,What was Alphabet's goodwill on the balance sheet in fiscal 2023?,29.198 billion,29198000000.0,USD,28960000000.0,31885000000.0,,seed 2028
+T089,Graco,2023,number,PaymentsOfDividends,What was Graco's cash dividends paid in fiscal 2023?,158.3 million,158323000.0,USD,142125000.0,172088000.0,,seed 2028
+T090,Graco,2018,number,PaymentsForRepurchaseOfCommonStock,What was Graco's cash spent on repurchases of common stock in fiscal 2018?,244.8 million,244814000.0,USD,90160000.0,9482000.0,,seed 2028
+T091,Hershey,2018,number,InterestExpense,What was Hershey's interest expense in fiscal 2018?,146.9 million,146858000.0,USD,100066000.0,152122000.0,,seed 2028
+T092,Hershey,2017,number,Goodwill,What was Hershey's goodwill on the balance sheet in fiscal 2017?,821.1 million,821061000.0,USD,812344000.0,1801103000.0,,seed 2028
+T093,Home Depot,2018,number,SellingGeneralAndAdministrativeExpense,"What was Home Depot's selling, general and administrative expense in fiscal 2018?",17.864 billion,17864000000.0,USD,17132000000.0,,,seed 2028
+T094,Home Depot,2022,number,IncomeTaxExpenseBenefit,What was Home Depot's income tax expense (provision for income taxes) in fiscal 2022?,5.304 billion,5304000000.0,USD,4112000000.0,5372000000.0,,seed 2028
+T095,Huntington Ingalls,2020,number,IncomeTaxExpenseBenefit,What was Huntington Ingalls's income tax expense (provision for income taxes) in fiscal 2020?,114.0 million,114000000.0,USD,134000000.0,78000000.0,,seed 2028
+T096,Huntington Ingalls,2025,number,CommonStockDividendsPerShareDeclared,What was Huntington Ingalls's dividends declared per common share in fiscal 2025?,$5.43 per share,5.43,USD/shares,5.25,,,seed 2028
+T097,Intel,2018,number,PaymentsForRepurchaseOfCommonStock,What was Intel's cash spent on repurchases of common stock in fiscal 2018?,10.730 billion,10730000000.0,USD,3615000000.0,13576000000.0,,seed 2028
+T098,Intel,2020,number,IncomeTaxExpenseBenefit,What was Intel's income tax expense (provision for income taxes) in fiscal 2020?,4.179 billion,4179000000.0,USD,3010000000.0,1835000000.0,,seed 2028
+T099,Intuit,2023,number,ShareBasedCompensation,What was Intuit's stock-based compensation expense in fiscal 2023?,1.712 billion,1712000000.0,USD,1308000000.0,1940000000.0,,seed 2028
+T100,Intuit,2022,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Intuit's income before income taxes in fiscal 2022?,2.542 billion,2542000000.0,USD,2556000000.0,2989000000.0,,seed 2028
+T101,JB Hunt,2021,number,ShareBasedCompensation,What was JB Hunt's stock-based compensation expense in fiscal 2021?,61.5 million,61505000.0,USD,60698000.0,77535000.0,,seed 2028
+T102,JB Hunt,2019,number,PaymentsForRepurchaseOfCommonStock,What was JB Hunt's cash spent on repurchases of common stock in fiscal 2019?,275.7 million,275657000.0,USD,150338000.0,92548000.0,,seed 2028
+T103,Jack Henry,2022,number,Goodwill,What was Jack Henry's goodwill on the balance sheet in fiscal 2022?,687.5 million,687458000.0,USD,687458000.0,804797000.0,,seed 2028
+T104,Jack Henry,2021,number,PaymentsOfDividends,What was Jack Henry's cash dividends paid in fiscal 2021?,133.8 million,133800000.0,USD,127421000.0,139070000.0,,seed 2028
+T105,KENNAMETAL,2024,number,PaymentsOfDividendsCommonStock,What was Kennametal's cash dividends paid to common shareholders in fiscal 2024?,63.4 million,63431000.0,USD,64524000.0,61852000.0,,seed 2028
+T106,KENNAMETAL,2021,number,InterestExpense,What was Kennametal's interest expense in fiscal 2021?,46.4 million,46375000.0,USD,35154000.0,25914000.0,,seed 2028
+T107,KImberly_Clark,2020,number,Goodwill,What was Kimberly-Clark's goodwill on the balance sheet in fiscal 2020?,1.895 billion,1895000000.0,USD,1467000000.0,1840000000.0,,seed 2028
+T108,KImberly_Clark,2018,number,InterestExpense,What was Kimberly-Clark's interest expense in fiscal 2018?,263.0 million,263000000.0,USD,318000000.0,261000000.0,,seed 2028
+T109,L3Harris,2022,number,IncomeTaxExpenseBenefit,What was L3Harris's income tax expense (provision for income taxes) in fiscal 2022?,212.0 million,212000000.0,USD,440000000.0,23000000.0,,seed 2028
+T110,L3Harris,2020,number,ShareBasedCompensation,What was L3Harris's stock-based compensation expense in fiscal 2020?,94.0 million,94000000.0,USD,141000000.0,129000000.0,,seed 2028
+T111,Live Nation,2018,number,InterestExpense,What was Live Nation's interest expense in fiscal 2018?,138.5 million,138505000.0,USD,106722000.0,157521000.0,,seed 2028
+T112,Live Nation,2020,number,Goodwill,What was Live Nation's goodwill on the balance sheet in fiscal 2020?,2.129 billion,2129203000.0,USD,1998498000.0,2590869000.0,,seed 2028
+T113,Lockheed Martin,2019,number,IncomeTaxExpenseBenefit,What was Lockheed Martin's income tax expense (provision for income taxes) in fiscal 2019?,1.011 billion,1011000000.0,USD,792000000.0,1347000000.0,,seed 2028
+T114,Lockheed Martin,2023,number,ShareBasedCompensation,What was Lockheed Martin's stock-based compensation expense in fiscal 2023?,265.0 million,265000000.0,USD,238000000.0,277000000.0,,seed 2028
+T115,Lowes,2025,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Lowe's's income before income taxes in fiscal 2025?,9.153 billion,9153000000.0,USD,10175000000.0,8747000000.0,,seed 2028
+T116,Lowes,2025,number,PaymentsForRepurchaseOfCommonStock,What was Lowe's's cash spent on repurchases of common stock in fiscal 2025?,4.053 billion,4053000000.0,USD,6138000000.0,211000000.0,,seed 2028
+T117,META,2024,number,Goodwill,What was Meta's goodwill on the balance sheet in fiscal 2024?,20.654 billion,20654000000.0,USD,20654000000.0,24534000000.0,,seed 2028
+T118,META,2025,number,PaymentsOfDividends,What was Meta's cash dividends paid in fiscal 2025?,5.324 billion,5324000000.0,USD,5072000000.0,,,seed 2028
+T119,Marathon Petroleum,2023,number,ShareBasedCompensation,What was Marathon Petroleum's stock-based compensation expense in fiscal 2023?,211.0 million,211000000.0,USD,153000000.0,137000000.0,,seed 2028
+T120,Marathon Petroleum,2021,number,PaymentsOfDividendsCommonStock,What was Marathon Petroleum's cash dividends paid to common shareholders in fiscal 2021?,1.484 billion,1484000000.0,USD,1510000000.0,1279000000.0,,seed 2028
+T121,Mastercard,2022,number,PaymentsOfDividends,What was Mastercard's cash dividends paid in fiscal 2022?,1.903 billion,1903000000.0,USD,1741000000.0,2158000000.0,,seed 2028
+T122,Mastercard,2025,number,Goodwill,What was Mastercard's goodwill on the balance sheet in fiscal 2025?,9.560 billion,9560000000.0,USD,9193000000.0,,,seed 2028
+T123,McDonalds,2024,number,IncomeTaxExpenseBenefit,What was McDonald's's income tax expense (provision for income taxes) in fiscal 2024?,2.121 billion,2121000000.0,USD,2053400000.0,2334000000.0,,seed 2028
+T124,McDonalds,2017,number,SellingGeneralAndAdministrativeExpense,"What was McDonald's's selling, general and administrative expense in fiscal 2017?",2.231 billion,2231300000.0,USD,2384500000.0,2200200000.0,,seed 2028
+T125,Microsoft,2021,number,CommonStockDividendsPerShareDeclared,What was Microsoft's dividends declared per common share in fiscal 2021?,$2.24 per share,2.24,USD/shares,2.04,2.48,,seed 2028
+T126,Microsoft,2019,number,LongTermDebtNoncurrent,What was Microsoft's long-term debt (non-current portion) in fiscal 2019?,66.662 billion,66662000000.0,USD,72242000000.0,59578000000.0,,seed 2028
+T127,NORDSON,2022,number,CommonStockDividendsPerShareDeclared,What was Nordson's dividends declared per common share in fiscal 2022?,$2.18 per share,2.18,USD/shares,1.69,2.63,,seed 2028
+T128,NORDSON,2023,number,IncomeTaxExpenseBenefit,What was Nordson's income tax expense (provision for income taxes) in fiscal 2023?,127.8 million,127846000.0,USD,136176000.0,118197000.0,,seed 2028
+T129,NORTHROP,2020,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Northrop Grumman's income before income taxes in fiscal 2020?,3.728 billion,3728000000.0,USD,2548000000.0,8938000000.0,,seed 2028
+T130,NORTHROP,2024,number,IncomeTaxExpenseBenefit,What was Northrop Grumman's income tax expense (provision for income taxes) in fiscal 2024?,842.0 million,842000000.0,USD,290000000.0,886000000.0,,seed 2028
+T131,Netflix,2020,number,ShareBasedCompensation,What was Netflix's stock-based compensation expense in fiscal 2020?,415.2 million,415180000.0,USD,405376000.0,403220000.0,,seed 2028
+T132,Netflix,2022,number,LongTermDebtNoncurrent,What was Netflix's long-term debt (non-current portion) in fiscal 2022?,14.353 billion,14353076000.0,USD,14693072000.0,14143417000.0,,seed 2028
+T133,New York Times,2025,number,ShareBasedCompensation,What was New York Times's stock-based compensation expense in fiscal 2025?,74.2 million,74183000.0,USD,67499000.0,,,seed 2028
+T134,New York Times,2025,number,PaymentsForRepurchaseOfCommonStock,What was New York Times's cash spent on repurchases of common stock in fiscal 2025?,165.3 million,165341000.0,USD,85043000.0,,,seed 2028
+T135,NextEra Energy,2017,number,IncomeTaxExpenseBenefit,What was NextEra Energy's income tax expense (provision for income taxes) in fiscal 2017?,-653.0 million,-653000000.0,USD,1383000000.0,1576000000.0,,seed 2028
+T136,NextEra Energy,2020,number,LongTermDebtNoncurrent,What was NextEra Energy's long-term debt (non-current portion) in fiscal 2020?,41.944 billion,41944000000.0,USD,37543000000.0,50960000000.0,,seed 2028
+T137,Nike,2023,number,LongTermDebtNoncurrent,What was Nike's long-term debt (non-current portion) in fiscal 2023?,8.927 billion,8927000000.0,USD,8920000000.0,7903000000.0,,seed 2028
+T138,Nike,2025,number,CommonStockDividendsPerShareDeclared,What was Nike's dividends declared per common share in fiscal 2025?,$1.57 per share,1.57,USD/shares,1.45,1.63,,seed 2028
+T139,Norfolk Southern,2019,number,InterestExpense,What was Norfolk Southern's interest expense in fiscal 2019?,604.0 million,604000000.0,USD,557000000.0,625000000.0,,seed 2028
+T140,Norfolk Southern,2018,number,CommonStockDividendsPerShareDeclared,What was Norfolk Southern's dividends declared per common share in fiscal 2018?,$3.04 per share,3.04,USD/shares,2.44,3.6,,seed 2028
+T141,Nvidia,2025,number,IncomeTaxExpenseBenefit,What was Nvidia's income tax expense (provision for income taxes) in fiscal 2025?,11.146 billion,11146000000.0,USD,4058000000.0,21383000000.0,,seed 2028
+T142,Nvidia,2023,number,InterestExpense,What was Nvidia's interest expense in fiscal 2023?,262.0 million,262000000.0,USD,236000000.0,257000000.0,,seed 2028
+T143,Occidental Petroleum,2022,number,PaymentsOfDividendsCommonStock,What was Occidental Petroleum's cash dividends paid to common shareholders in fiscal 2022?,1.184 billion,1184000000.0,USD,839000000.0,,,seed 2028
+T144,Occidental Petroleum,2017,number,CommonStockDividendsPerShareDeclared,What was Occidental Petroleum's dividends declared per common share in fiscal 2017?,$3.06 per share,3.06,USD/shares,3.02,,,seed 2028
+T145,Old Dominion Freight Line,2024,number,CommonStockDividendsPerShareDeclared,What was Old Dominion Freight Line's dividends declared per common share in fiscal 2024?,$1.04 per share,1.04,USD/shares,1.6,1.12,,seed 2028
+T146,Old Dominion Freight Line,2023,number,ShareBasedCompensation,What was Old Dominion Freight Line's stock-based compensation expense in fiscal 2023?,11.1 million,11080000.0,USD,15893000.0,11349000.0,,seed 2028
+T147,Omnicom,2024,number,Goodwill,What was Omnicom's goodwill on the balance sheet in fiscal 2024?,10.677 billion,10677400000.0,USD,10082300000.0,18641400000.0,,seed 2028
+T148,Omnicom,2023,number,ShareBasedCompensation,What was Omnicom's stock-based compensation expense in fiscal 2023?,84.8 million,84800000.0,USD,81700000.0,91400000.0,,seed 2028
+T149,Palo Alto Networks,2019,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Palo Alto Networks's income before income taxes in fiscal 2019?,-74.6 million,-74600000.0,USD,-130200000.0,-231800000.0,,seed 2028
+T150,Palo Alto Networks,2017,number,PaymentsForRepurchaseOfCommonStock,What was Palo Alto Networks's cash spent on repurchases of common stock in fiscal 2017?,411.0 million,411000000.0,USD,,259100000.0,,seed 2028
+T151,Papa Johns,2025,number,IncomeTaxExpenseBenefit,What was Papa John's's income tax expense (provision for income taxes) in fiscal 2025?,16.3 million,16261000.0,USD,29929000.0,,,seed 2028
+T152,Papa Johns,2023,number,ShareBasedCompensation,What was Papa John's's stock-based compensation expense in fiscal 2023?,17.9 million,17924000.0,USD,18388000.0,9590000.0,,seed 2028
+T153,Parker Hannifin,2019,number,Goodwill,What was Parker Hannifin's goodwill on the balance sheet in fiscal 2019?,5.454 billion,5453805000.0,USD,5504420000.0,7869935000.0,,seed 2028
+T154,Parker Hannifin,2018,number,PaymentsOfDividends,What was Parker Hannifin's cash dividends paid in fiscal 2018?,365.3 million,365288000.0,USD,345380000.0,412468000.0,,seed 2028
+T155,Paypal,2019,number,LongTermDebtNoncurrent,What was PayPal's long-term debt (non-current portion) in fiscal 2019?,4.965 billion,4965000000.0,USD,,8939000000.0,,seed 2028
+T156,Paypal,2017,number,Goodwill,What was PayPal's goodwill on the balance sheet in fiscal 2017?,4.339 billion,4339000000.0,USD,4059000000.0,6284000000.0,,seed 2028
+T157,Pentair plc,2023,number,LongTermDebtNoncurrent,What was Pentair plc's long-term debt (non-current portion) in fiscal 2023?,1.988 billion,1988300000.0,USD,2317300000.0,1638700000.0,,seed 2028
+T158,Pentair plc,2025,number,IncomeTaxExpenseBenefit,What was Pentair plc's income tax expense (provision for income taxes) in fiscal 2025?,107.0 million,107000000.0,USD,93300000.0,,,seed 2028
+T159,PepsiCo,2017,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was PepsiCo's income before income taxes in fiscal 2017?,9.602 billion,9602000000.0,USD,8553000000.0,9189000000.0,,seed 2028
+T160,PepsiCo,2018,number,ShareBasedCompensation,What was PepsiCo's stock-based compensation expense in fiscal 2018?,256.0 million,256000000.0,USD,292000000.0,237000000.0,,seed 2028
+T161,Procter & Gamble,2024,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Procter & Gamble's income before income taxes in fiscal 2024?,18.761 billion,18761000000.0,USD,,20167000000.0,,seed 2028
+T162,Procter & Gamble,2023,number,ShareBasedCompensation,What was Procter & Gamble's stock-based compensation expense in fiscal 2023?,545.0 million,545000000.0,USD,528000000.0,562000000.0,,seed 2028
+T163,RTX,2025,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was RTX's income before income taxes in fiscal 2025?,8.733 billion,8733000000.0,USD,6194000000.0,,,seed 2028
+T164,RTX,2022,number,SellingGeneralAndAdministrativeExpense,"What was RTX's selling, general and administrative expense in fiscal 2022?",5.663 billion,5663000000.0,USD,5224000000.0,5809000000.0,,seed 2028
+T165,Rockwell Auomation,2018,number,LongTermDebtNoncurrent,What was Rockwell Automation's long-term debt (non-current portion) in fiscal 2018?,1.225 billion,1225200000.0,USD,1243400000.0,1956400000.0,,seed 2028
+T166,Rockwell Auomation,2017,number,PaymentsOfDividends,What was Rockwell Automation's cash dividends paid in fiscal 2017?,390.7 million,390700000.0,USD,378200000.0,440800000.0,,seed 2028
+T167,Roper Technologies,2018,number,LongTermDebtNoncurrent,What was Roper Technologies's long-term debt (non-current portion) in fiscal 2018?,4.940 billion,4940200000.0,USD,4354611000.0,4673100000.0,,seed 2028
+T168,Roper Technologies,2021,number,PaymentsOfDividends,What was Roper Technologies's cash dividends paid in fiscal 2021?,236.4 million,236400000.0,USD,214100000.0,262300000.0,,seed 2028
+T169,SalesForce,2025,number,PaymentsOfDividends,What was Salesforce's cash dividends paid in fiscal 2025?,1.537 billion,1537000000.0,USD,,1587000000.0,,seed 2028
+T170,SalesForce,2023,number,Goodwill,What was Salesforce's goodwill on the balance sheet in fiscal 2023?,48.568 billion,48568000000.0,USD,47937000000.0,48620000000.0,,seed 2028
+T171,Schlumberger,2017,number,LongTermDebtNoncurrent,What was Schlumberger's long-term debt (non-current portion) in fiscal 2017?,14.875 billion,14875000000.0,USD,16463000000.0,14644000000.0,,seed 2028
+T172,Schlumberger,2020,number,ShareBasedCompensation,What was Schlumberger's stock-based compensation expense in fiscal 2020?,397.0 million,397000000.0,USD,405000000.0,324000000.0,,seed 2028
+T173,ServiceNow,2023,number,IncomeTaxExpenseBenefit,What was ServiceNow's income tax expense (provision for income taxes) in fiscal 2023?,-723.0 million,-723000000.0,USD,74000000.0,313000000.0,,seed 2028
+T174,ServiceNow,2019,number,Goodwill,What was ServiceNow's goodwill on the balance sheet in fiscal 2019?,156.8 million,156756000.0,USD,148845000.0,240764000.0,,seed 2028
+T175,Southwest,2022,number,IncomeTaxExpenseBenefit,What was Southwest's income tax expense (provision for income taxes) in fiscal 2022?,189.0 million,189000000.0,USD,348000000.0,168000000.0,,seed 2028
+T176,Southwest,2025,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Southwest's income before income taxes in fiscal 2025?,563.0 million,563000000.0,USD,598000000.0,,,seed 2028
+T177,Starbucks,2019,number,Goodwill,What was Starbucks's goodwill on the balance sheet in fiscal 2019?,3.491 billion,3490800000.0,USD,3541600000.0,3597200000.0,,seed 2028
+T178,Starbucks,2020,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Starbucks's income before income taxes in fiscal 2020?,1.164 billion,1164400000.0,USD,4466200000.0,,,seed 2028
+T179,TJX Companies,2020,number,SellingGeneralAndAdministrativeExpense,"What was TJX Companies's selling, general and administrative expense in fiscal 2020?",7.455 billion,7454988000.0,USD,6923564000.0,7020917000.0,,seed 2028
+T180,TJX Companies,2017,number,IncomeTaxExpenseBenefit,What was TJX Companies's income tax expense (provision for income taxes) in fiscal 2017?,1.425 billion,1424809000.0,USD,1380642000.0,,,seed 2028
+T181,Take-Two Interactive,2017,number,IncomeTaxExpenseBenefit,What was Take-Two Interactive's income tax expense (provision for income taxes) in fiscal 2017?,9.7 million,9662000.0,USD,-30048000.0,-36908000.0,,seed 2028
+T182,Take-Two Interactive,2019,number,ShareBasedCompensation,What was Take-Two Interactive's stock-based compensation expense in fiscal 2019?,247.7 million,247700000.0,USD,116349000.0,257881000.0,,seed 2028
+T183,Target,2023,number,SellingGeneralAndAdministrativeExpense,"What was Target's selling, general and administrative expense in fiscal 2023?",20.658 billion,20658000000.0,USD,19752000000.0,,,seed 2028
+T184,Target,2022,number,CommonStockDividendsPerShareDeclared,What was Target's dividends declared per common share in fiscal 2022?,$3.38 per share,3.38,USD/shares,2.7,4.14,,seed 2028
+T185,Texas Roadhouse,2023,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Texas Roadhouse's income before income taxes in fiscal 2023?,358.3 million,358324000.0,USD,321312000.0,524490000.0,,seed 2028
+T186,Texas Roadhouse,2021,number,LongTermDebtNoncurrent,What was Texas Roadhouse's long-term debt (non-current portion) in fiscal 2021?,100.0 million,100000000.0,USD,190000000.0,50000000.0,,seed 2028
+T187,Textron,2024,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Textron's income before income taxes in fiscal 2024?,943.0 million,943000000.0,USD,1087000000.0,,,seed 2028
+T188,Textron,2023,number,IncomeTaxExpenseBenefit,What was Textron's income tax expense (provision for income taxes) in fiscal 2023?,165.0 million,165000000.0,USD,154000000.0,118000000.0,,seed 2028
+T189,TransDigm,2021,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was TransDigm's income before income taxes in fiscal 2021?,715.0 million,715000000.0,USD,740000000.0,1127000000.0,,seed 2028
+T190,TransDigm,2023,number,PaymentsOfDividends,What was TransDigm's cash dividends paid in fiscal 2023?,38.0 million,38000000.0,USD,1091000000.0,2038000000.0,,seed 2028
+T191,Union Pacific,2021,number,PaymentsForRepurchaseOfCommonStock,What was Union Pacific's cash spent on repurchases of common stock in fiscal 2021?,7.291 billion,7291000000.0,USD,3705000000.0,6282000000.0,,seed 2028
+T192,Union Pacific,2021,number,ShareBasedCompensation,What was Union Pacific's stock-based compensation expense in fiscal 2021?,88.0 million,88000000.0,USD,73000000.0,99000000.0,,seed 2028
+T193,United Airlines,2025,number,IncomeTaxExpenseBenefit,What was United Airlines's income tax expense (provision for income taxes) in fiscal 2025?,953.0 million,953000000.0,USD,1019000000.0,,,seed 2028
+T194,United Airlines,2018,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was United Airlines's income before income taxes in fiscal 2018?,2.658 billion,2658000000.0,USD,2999000000.0,3914000000.0,,seed 2028
+T195,United Parcel Service,2020,number,PaymentsOfDividends,What was United Parcel Service's cash dividends paid in fiscal 2020?,3.374 billion,3374000000.0,USD,3194000000.0,3437000000.0,,seed 2028
+T196,United Parcel Service,2023,number,Goodwill,What was United Parcel Service's goodwill on the balance sheet in fiscal 2023?,4.872 billion,4872000000.0,USD,4223000000.0,4300000000.0,,seed 2028
+T197,Valero Energy,2025,number,PaymentsOfDividendsCommonStock,What was Valero Energy's cash dividends paid to common shareholders in fiscal 2025?,1.405 billion,1405000000.0,USD,1384000000.0,,,seed 2028
+T198,Valero Energy,2020,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Valero Energy's income before income taxes in fiscal 2020?,-2.010 billion,-2010000000.0,USD,3486000000.0,1543000000.0,,seed 2028
+T199,Visa,2025,number,LongTermDebtNoncurrent,What was Visa's long-term debt (non-current portion) in fiscal 2025?,19.602 billion,19602000000.0,USD,20836000000.0,19355000000.0,,seed 2028
+T200,Visa,2018,number,IncomeTaxExpenseBenefit,What was Visa's income tax expense (provision for income taxes) in fiscal 2018?,2.505 billion,2505000000.0,USD,4995000000.0,2804000000.0,,seed 2028
+T201,WATTS WATER TECHNOLOGIES,2018,number,PaymentsForRepurchaseOfCommonStock,What was Watts Water Technologies's cash spent on repurchases of common stock in fiscal 2018?,26.0 million,26000000.0,USD,18200000.0,19500000.0,,seed 2028
+T202,WATTS WATER TECHNOLOGIES,2023,number,Goodwill,What was Watts Water Technologies's goodwill on the balance sheet in fiscal 2023?,693.0 million,693000000.0,USD,592400000.0,715000000.0,,seed 2028
+T203,Walmart,2020,number,Goodwill,What was Walmart's goodwill on the balance sheet in fiscal 2020?,31.073 billion,31073000000.0,USD,31181000000.0,28983000000.0,,seed 2028
+T204,Walmart,2024,number,PaymentsForRepurchaseOfCommonStock,What was Walmart's cash spent on repurchases of common stock in fiscal 2024?,2.779 billion,2779000000.0,USD,9920000000.0,4494000000.0,,seed 2028
+T205,Walt Disney,2022,number,ShareBasedCompensation,What was Walt Disney's stock-based compensation expense in fiscal 2022?,977.0 million,977000000.0,USD,600000000.0,1143000000.0,,seed 2028
+T206,Walt Disney,2023,number,InterestExpense,What was Walt Disney's interest expense in fiscal 2023?,-1.973 billion,-1973000000.0,USD,1549000000.0,-2070000000.0,,seed 2028
+T207,Warner Bros Discovery,2023,number,Goodwill,What was Warner Bros Discovery's goodwill on the balance sheet in fiscal 2023?,34.969 billion,34969000000.0,USD,34438000000.0,25667000000.0,,seed 2028
+T208,Warner Bros Discovery,2017,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Warner Bros Discovery's income before income taxes in fiscal 2017?,-137.0 million,-137000000.0,USD,1671000000.0,1022000000.0,,seed 2028
+T209,Wendys,2024,number,ShareBasedCompensation,What was Wendy's's stock-based compensation expense in fiscal 2024?,23.0 million,23019000.0,USD,23747000.0,14573000.0,,seed 2028
+T210,Wendys,2017,number,PaymentsForRepurchaseOfCommonStock,What was Wendy's's cash spent on repurchases of common stock in fiscal 2017?,126.2 million,126231000.0,USD,336958000.0,269809000.0,,seed 2028
+T211,Western Union,2021,number,IncomeTaxExpenseBenefit,What was Western Union's income tax expense (provision for income taxes) in fiscal 2021?,129.6 million,129600000.0,USD,110800000.0,98000000.0,,seed 2028
+T212,Western Union,2023,number,SellingGeneralAndAdministrativeExpense,"What was Western Union's selling, general and administrative expense in fiscal 2023?",867.8 million,867800000.0,USD,964200000.0,863400000.0,,seed 2028
+T213,Woodward Inc,2020,number,PaymentsForRepurchaseOfCommonStock,What was Woodward Inc's cash spent on repurchases of common stock in fiscal 2020?,13.3 million,13346000.0,USD,110311000.0,33344000.0,,seed 2028
+T214,Woodward Inc,2020,number,ShareBasedCompensation,What was Woodward Inc's stock-based compensation expense in fiscal 2020?,22.9 million,22902000.0,USD,18146000.0,21475000.0,,seed 2028
+T215,Workday,2025,number,IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest,What was Workday's income before income taxes in fiscal 2025?,638.0 million,638000000.0,USD,356000000.0,1009000000.0,,seed 2028
+T216,Workday,2021,number,LongTermDebtNoncurrent,What was Workday's long-term debt (non-current portion) in fiscal 2021?,691.9 million,691913000.0,USD,,617354000.0,,seed 2028
+T217,Xylem Inc,2017,number,LongTermDebtNoncurrent,What was Xylem Inc's long-term debt (non-current portion) in fiscal 2017?,2.200 billion,2200000000.0,USD,2108000000.0,2051000000.0,,seed 2028
+T218,Xylem Inc,2021,number,PaymentsForRepurchaseOfCommonStock,What was Xylem Inc's cash spent on repurchases of common stock in fiscal 2021?,68.0 million,68000000.0,USD,61000000.0,52000000.0,,seed 2028
+T219,Yum Brands,2022,number,IncomeTaxExpenseBenefit,What was Yum Brands's income tax expense (provision for income taxes) in fiscal 2022?,337.0 million,337000000.0,USD,99000000.0,221000000.0,,seed 2028
+T220,Yum Brands,2020,number,Goodwill,What was Yum Brands's goodwill on the balance sheet in fiscal 2020?,597.0 million,597000000.0,USD,530000000.0,657000000.0,,seed 2028
