@@ -7,7 +7,8 @@ each one itself:
   correct         the right number / name is in the answer
   generation      the gold answer WAS in the sources given to the model but not in its answer (model error)
   retrieval       not in the sources (top-k) but in the top 30 (ranking error)
-  not_found       not even in the top 30: lost in parsing, or retrieval far off -> check by hand
+  not_found       the gold sentence is not word for word in the top 30. This says nothing about the answer: a gold
+                  answer written by hand is never word for word in a filing. Shown as "? read by hand".
   refused         the retriever said "not found" (company / year not recognised)
   no_model        model free-tier limit -- run again later; the question is asked again automatically
   too_large       prompt larger than the model's free-tier per-minute limit -- waiting will not help; kept out
@@ -103,6 +104,26 @@ def number_in_answer(row, text):
     return any(n <= have for n in wanted) if wanted else None
 
 
+LONG_GOLD = 12             # a gold answer longer than this many words is a summary, not a phrase to look for
+
+
+def on_screen(row, cat, answer):
+    """(mark, label): what the automatic check really knows. "✗ not_found" next to 26 answers of which 21 were right
+    (29 Dec 2026) told the reader the opposite of the truth. Number cards are checked against their SEC value."""
+    if cat in SKIP:
+        return {"no_model": "…"}.get(cat, "–"), cat
+    if row.get("sec_value"):
+        from number_cards import classify
+        k = classify(answer, row)
+        return ("✓" if k == "correct" else "✗"), k
+    if cat == "correct":
+        return "✓", cat
+    golds = [x for x in (row.get("answer") or "").split("|") if x.strip()]
+    if cat == "not_found" or (cat == "generation" and golds and min(len(x.split()) for x in golds) > LONG_GOLD):
+        return "?", "read by hand"
+    return "✗", cat
+
+
 def as_results(sources):
     return [{"company": s["company_key"], "year": s["year"], "text": s["text"]} for s in sources]
 
@@ -176,25 +197,30 @@ def report(done, rows):
     print("\n" + "=" * 70)
     print(f"ANSWER EVALUATION: {n}/{len(rows)} questions run ({answered} answered)")
     print("=" * 70)
-    for c in CATS:
-        if counts[c]:
-            pct = f"{100 * counts[c] / answered:5.1f}%" if answered and c not in SKIP else "      "
-            print(f"  {c:<11} {counts[c]:>4}   {pct}")
-    if answered:
+    rowmap = {r["id"]: r for r in rows if isinstance(r, dict)}
+    labels = [on_screen(rowmap.get(d["id"], {"answer": d.get("gold")}), d["category"], d["answer"])[1] for d in done.values()]
+    by_hand = labels.count("read by hand")
+    for c in dict.fromkeys(["correct"] + sorted(set(labels) - {"correct", "read by hand"}) + ["read by hand"]):
+        if labels.count(c):
+            pct = f"{100 * labels.count(c) / answered:5.1f}%" if answered and not by_hand and c not in SKIP else ""
+            print(f"  {c:<13} {labels.count(c):>4}   {pct}")
+    if by_hand:
+        print(f"\n  {by_hand} answers cannot be marked by this script: their gold answer is written in other words than the "
+              "filing.\n  This is NOT an error count. Read each of them next to its gold answer.")
+    elif answered and not any(r.get("sec_value") for r in rowmap.values()):
         print(f"\n  Exact phrase match: {counts['correct']}/{answered} = {100 * counts['correct'] / answered:.1f}%"
               "   (strict: gold sentence verbatim; underestimates descriptive answers)")
-    rowmap = {r["id"]: r for r in rows if isinstance(r, dict)}
     numq = [d for d in done.values() if d["category"] not in SKIP + ("refused",)
             and (number_in_answer(rowmap[d["id"]], d["answer"]) if d["id"] in rowmap else d.get("number_match")) is not None]
-    if numq:
+    # not for a hand-written gold (it also lists figures nobody asked for) nor for number cards ("13.444 billion" is
+    # never printed like that in a filing; they are marked against the SEC value above)
+    if numq and not by_hand and not any(r.get("sec_value") for r in rowmap.values()):
         ok = [d for d in numq if (number_in_answer(rowmap[d["id"]], d["answer"]) if d["id"] in rowmap
                                   else d.get("number_match"))]
         print(f"  Number questions (right number in answer): {len(ok)}/{len(numq)} = {100 * len(ok) / len(numq):.1f}%"
               + (f"   wrong: {', '.join(sorted({d['id'] for d in numq} - {d['id'] for d in ok}))}" if len(ok) < len(numq) else ""))
-    for c in ["generation", "retrieval", "not_found", "refused"]:
-        ids = [d["id"] for d in done.values() if d["category"] == c]
-        if ids:
-            print(f"  {c}: {', '.join(ids)}")
+    for c in sorted(set(labels) - {"correct", "read by hand"} - set(SKIP)):
+        print(f"  {c}: {', '.join(d['id'] for d, x in zip(done.values(), labels) if x == c)}")
     judged = [d for d in done.values() if (d.get("judge") or {}).get("verdict") in VERDICTS]
     if judged:
         J = len(judged)
@@ -323,8 +349,8 @@ def main():
                 done[row["id"]]["judge"] = res
                 jtxt = f"  judge: {res['verdict']}" + (f" (unsupported: {len(res['unsupported'])})" if res["unsupported"] else "")
         save()
-        mark = {"correct": "✓", "no_model": "…", "too_large": "–"}.get(cat, "✗")
-        print(f"[{i:>3}/{len(todo)}] {row['id']:<5} {mark} {cat:<11} {row['question'][:55]}{jtxt}")
+        mark, label = on_screen(row, cat, entry["answer"])
+        print(f"[{i:>3}/{len(todo)}] {row['id']:<5} {mark} {label:<13} {row['question'][:55]}{jtxt}")
         if cat == "no_model":
             if entry.get("error") == "network":
                 print("\nNo internet. Fix the connection and run the same command again -- it resumes from here.")

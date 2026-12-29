@@ -56,3 +56,12 @@ def test_compare_peer_same_sector_and_year():
 def test_too_many_rows():
     with pytest.raises(ValueError):
         P.pick(n_text=50, companies=COMPANIES, years_of=lambda c: [2020], pages_of=lambda c, y: 100)
+
+
+def test_a_final_set_uses_no_company_of_the_first(tmp_path):
+    f = tmp_path / "first.csv"
+    f.write_text("id,company,notes\nM001,Co1,A; random page\nM002,Co3,A; vs Best Buy 2018 page 58; seed 2027\n", encoding="utf-8")
+    assert P.used_in(f) == {"Co1", "Co3", "Best Buy"}
+    left = [c for c in COMPANIES if c[0] not in P.used_in(f)]
+    rows = P.pick(companies=left, years_of=lambda c: [2020], pages_of=lambda c, y: 100, prefix="F", seed=2030)
+    assert len(rows) == 30 and rows[0]["id"] == "F001" and not {"Co1", "Co3"} & {r["company"] for r in rows}

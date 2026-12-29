@@ -42,3 +42,15 @@ def test_oversized_prompt_is_its_own_category():
     assert E.judge(None, {}, {"error": "too_large"}) == ("too_large", None)
     assert E.judge(None, {}, {"error": "no_model"}) == ("no_model", None)
     assert "too_large" in E.SKIP and "no_model" in E.SKIP
+
+
+def test_marks_on_the_screen_say_only_what_is_known():
+    """29 Dec 2026: 26 of 30 answers were shown as "✗ not_found" while 21 of them were right."""
+    import eval_answers as E
+    assert E.on_screen({"answer": "Net loss of $188 million"}, "not_found", "a loss of $188 million") == ("?", "read by hand")
+    assert E.on_screen({"answer": " ".join(["word"] * 40)}, "generation", "x") == ("?", "read by hand")
+    assert E.on_screen({"answer": "$4,352 million"}, "generation", "x") == ("✗", "generation")
+    card = {"answer": "3.257 billion", "sec_value": "3257000000", "unit": "USD", "sec_prev": "2900000000", "sec_next": ""}
+    assert E.on_screen(card, "not_found", "It was $3.26 billion [S1]") == ("✓", "correct")
+    assert E.on_screen(card, "not_found", "It was $2.9 billion [S1]") == ("✗", "year")
+    assert E.on_screen(card, "no_model", "") == ("…", "no_model")
