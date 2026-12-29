@@ -407,7 +407,24 @@ def build_prompt(question, sources, compare=False):
                       f"PDF page {page_str(s['pages'])} | section: {s['section']}" + note + f"\n{s['text']}")
     has_data = any(s["type"] == "structured" for s in sources)
     head = (COMPARE_PROMPT_DATA if has_data else COMPARE_PROMPT) + "\n" if compare else ""
-    return head + "SOURCES:\n\n" + "\n\n---\n\n".join(blocks) + f"\n\nQUESTION: {question}\n\nANSWER:"
+    task = f"\n\nTASK: {ANNUAL_PER_SHARE_TASK}" if PROMPT_VERSION == "5" and annual_per_share(question) else ""
+    return head + "SOURCES:\n\n" + "\n\n---\n\n".join(blocks) + task + f"\n\nQUESTION: {question}\n\nANSWER:"
+
+
+# number_cards.py, 28 Dec 2026: dividends per share was the weakest concept (14 of 23). Nine answers gave one
+# quarter's dividend (Dell $0.445 for $1.78) or said "not stated" when the sources listed the four quarters. Rule 15
+# says to add them; a task line next to the question is followed far more often than a rule among sixteen.
+PER_SHARE_DIVIDEND = re.compile(r"\bdividends?\b[^?]*\bper (?:common )?share\b|\bper[- ]share dividends?\b", re.I)
+ANNUAL_PER_SHARE_TASK = (
+    "The question asks for the dividend per share for the WHOLE fiscal year. If a source gives the full-year "
+    "amount, use it. If the sources give quarterly dividends per share instead, list each quarter's amount and add "
+    "them; your first sentence gives the annual total (for example, four quarters of $0.445 = $1.78 per share). "
+    "Count only dividends declared (or paid, if that is all the sources give) in this fiscal year.")
+
+
+def annual_per_share(question):
+    """A question for a year's dividend per share, not for one quarter's."""
+    return bool(PER_SHARE_DIVIDEND.search(question or "")) and not re.search(r"\bquarter", question or "", re.I)
 
 
 def is_comparison(retriever, question):
