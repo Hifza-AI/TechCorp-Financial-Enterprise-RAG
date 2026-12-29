@@ -1,0 +1,24 @@
+id,company,year,type,concept,question,answer,sec_value,unit,sec_prev,sec_next,page,notes
+C009,American Express,2023,number,CommonStockDividendsPerShareDeclared,What was American Express's dividends declared per common share in fiscal 2023?,$2.40 per share,2.4,USD/shares,2.08,2.8,,seed 2027
+C013,Apple,2020,number,CommonStockDividendsPerShareDeclared,What was Apple's dividends declared per common share in fiscal 2020?,$0.80 per share,0.795,USD/shares,3.0,0.85,,seed 2027
+C027,Caterpillar,2020,number,CommonStockDividendsPerShareDeclared,What was Caterpillar's dividends declared per common share in fiscal 2020?,$4.12 per share,4.12,USD/shares,3.95,4.36,,seed 2027
+C035,Clorox,2021,number,CommonStockDividendsPerShareDeclared,What was Clorox's dividends declared per common share in fiscal 2021?,$4.49 per share,4.49,USD/shares,4.29,3.48,,seed 2027
+C043,ConocoPhillips,2022,number,CommonStockDividendsPerShareDeclared,What was ConocoPhillips's dividends declared per common share in fiscal 2022?,$1.89 per share,1.89,USD/shares,1.75,2.11,,seed 2027
+C052,Dell,2025,number,CommonStockDividendsPerShareDeclared,What was Dell's dividends declared per common share in fiscal 2025?,$1.78 per share,1.78,USD/shares,1.48,2.1,,seed 2027
+C054,Delta Air Lines,2024,number,CommonStockDividendsPerShareDeclared,What was Delta Air Lines's dividends declared per common share in fiscal 2024?,$0.50 per share,0.5,USD/shares,0.2,0.675,,seed 2027
+C088,Google,2024,number,CommonStockDividendsPerShareDeclared,What was Alphabet's dividends declared per common share in fiscal 2024?,$0.60 per share,0.6,USD/shares,,0.83,,seed 2027
+C096,Huntington Ingalls,2023,number,CommonStockDividendsPerShareDeclared,What was Huntington Ingalls's dividends declared per common share in fiscal 2023?,$5.02 per share,5.02,USD/shares,4.78,5.25,,seed 2027
+C099,Intuit,2025,number,CommonStockDividendsPerShareDeclared,What was Intuit's dividends declared per common share in fiscal 2025?,$4.16 per share,4.16,USD/shares,3.6,4.8,,seed 2027
+C101,JB Hunt,2020,number,CommonStockDividendsPerShareDeclared,What was JB Hunt's dividends declared per common share in fiscal 2020?,$1.08 per share,1.08,USD/shares,1.04,,,seed 2027
+C127,NORDSON,2020,number,CommonStockDividendsPerShareDeclared,What was Nordson's dividends declared per common share in fiscal 2020?,$1.53 per share,1.53,USD/shares,1.43,1.69,,seed 2027
+C138,Nike,2025,number,CommonStockDividendsPerShareDeclared,What was Nike's dividends declared per common share in fiscal 2025?,$1.57 per share,1.57,USD/shares,1.45,1.63,,seed 2027
+C143,Occidental Petroleum,2022,number,CommonStockDividendsPerShareDeclared,What was Occidental Petroleum's dividends declared per common share in fiscal 2022?,$0.52 per share,0.52,USD/shares,0.04,0.72,,seed 2027
+C146,Old Dominion Freight Line,2020,number,CommonStockDividendsPerShareDeclared,What was Old Dominion Freight Line's dividends declared per common share in fiscal 2020?,$0.60 per share,0.6,USD/shares,0.68,0.8,,seed 2027
+C152,Papa Johns,2022,number,CommonStockDividendsPerShareDeclared,What was Papa John's's dividends declared per common share in fiscal 2022?,$1.54 per share,1.54,USD/shares,1.15,1.76,,seed 2027
+C177,Starbucks,2020,number,CommonStockDividendsPerShareDeclared,What was Starbucks's dividends declared per common share in fiscal 2020?,$1.23 per share,1.23,USD/shares,1.49,,,seed 2027
+C183,Target,2019,number,CommonStockDividendsPerShareDeclared,What was Target's dividends declared per common share in fiscal 2019?,$2.54 per share,2.54,USD/shares,,2.62,,seed 2027
+C185,Texas Roadhouse,2023,number,CommonStockDividendsPerShareDeclared,What was Texas Roadhouse's dividends declared per common share in fiscal 2023?,$2.20 per share,2.2,USD/shares,1.84,2.44,,seed 2027
+C200,Visa,2021,number,CommonStockDividendsPerShareDeclared,What was Visa's dividends declared per common share in fiscal 2021?,$0.32 per share,0.32,USD/shares,,0.375,,seed 2027
+C203,Walmart,2019,number,CommonStockDividendsPerShareDeclared,What was Walmart's dividends declared per common share in fiscal 2019?,$2.08 per share,2.08,USD/shares,2.04,2.12,,seed 2027
+C211,Western Union,2020,number,CommonStockDividendsPerShareDeclared,What was Western Union's dividends declared per common share in fiscal 2020?,$0.90 per share,0.9,USD/shares,,0.94,,seed 2027
+C218,Xylem Inc,2017,number,CommonStockDividendsPerShareDeclared,What was Xylem Inc's dividends declared per common share in fiscal 2017?,$0.72 per share,0.72,USD/shares,0.006196,0.84,,seed 2027
