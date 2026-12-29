@@ -47,7 +47,8 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 20 | Agent: routes a question to sector ranking, company analysis, comparison or advice | ✅ Complete | `agent.py` |
 | 21 | Data health audit of every company (gaps, stale years, impossible numbers) | ✅ Complete | `data_health.py` |
 | 22 | Per-filing summaries (map-reduce, cited) | 🟡 Code done, run pending | `summarize.py` |
-| 23 | Analyst-style answer and new UI (analysis, table, red flags, recommendation, sources) | ⏳ Next | |
+| 23 | Analyst-style answer: verdict, figures and method written by Python, reasons quoted from the 10-K, risks by the model ([limits](STAGE_1/known_limitations.md)) | ✅ Complete | `analyst.py`, `eval_analyst.py` |
+| 24 | New UI for the analyst (sections, table, stance badges, sources) | ⏳ Next | |
 
 ## Architecture
 
@@ -291,7 +292,7 @@ One answer was fixed (ServiceNow 2016 revenue) and none got worse. The gain is s
 
 **Prompt v4 was tested and rejected.** v4 added rules against unstated effects and widened scope. On the same 99 dev questions it scored lower on both measures (correct 88 → 84, faithfulness 95 → 93; 0 answers better, 4 worse, all descriptive answers that became incomplete), so v4 was not used. The decision rule was fixed before the run.
 
-Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A10, v2 data D1–D3).
+Known issues are documented in [`STAGE_1/known_limitations.md`](STAGE_1/known_limitations.md) (retrieval R1–R23, SQL track F1–F6, answer layer A1–A10, v2 data D1–D6, analyst N1–N6).
 
 ## How to run
 

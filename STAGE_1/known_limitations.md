@@ -1,7 +1,7 @@
 # Known Limitations
 
-**Project:** TechCorp Financial Enterprise RAG: 500 SEC 10-K filings (50 companies × 10 fiscal years)
-**Last updated:** 9 Dec 2026
+**Project:** TechCorp Financial Enterprise RAG: 1,100 SEC 10-K filings (110 companies × 10 fiscal years)
+**Last updated:** 29 Dec 2026
 
 **How to read this file**
 - **Impact:** *Data* = a value or label is wrong or missing · *Structure* = text is intact but sits under a wrong or split heading · *Cosmetic* = display only, no effect on answers.
@@ -471,6 +471,36 @@ Target, Lowe's, Dollar General and Home Depot name a year by the year it starts 
 
 **D6: The automatic answer check misses rounded numbers** · Impact: Evaluation · Status: Known
 `eval_answers.py` looks for the gold number in the answer, so "$3.26 billion" does not match 3,257, and "$41.687 billion" does not match 41,687. On the first 30 new questions it reported 23/30; reading the answers gave 30/30. Reported figures use the hand-checked count, and the option `--judge` checks by meaning.
+
+---
+
+## 11. Analyst (top 5, comparison, "should I invest?")
+
+**N1: What was measured** · Status: Known
+Three sets of 30 generated questions, a new set each time (per sector: one top 5, one comparison, one "should I invest?"). Every answer was read in full. The reader was the AI assistant that also wrote the code, not an independent person, so the counts are a guide and not a benchmark. "Wrong" = at least one wrong statement in an answer of about 1,400 words.
+
+| Set | Version | Answers with a wrong statement | The program's own check |
+|---|---|---|---|
+| 1 (seed 2031) | v6: the model writes everything, Python checks | 14 of 30 | 26 of 30 clean |
+| 2 (seed 2032) | v8: more checks | 10 of 30 (two of them unchecked because the internet failed) | 29 of 30 clean |
+| 3 (seed 2033) | v10: Python writes every sentence with a figure | 9 of 30, all in the reasons the model gave; no wrong figure was found in Python's text | 30 of 30 clean |
+
+The own check is therefore no measure of quality. Since v11 the model no longer gives reasons: they are quoted word for word from the filing. **v11 has not been measured on a new set of 30**: it was tested on the stored passages of set 3 and with one live question.
+
+**N2: A reason is not always found** · Impact: Answers · Status: By design
+A reason is quoted only when one sentence of the filing names the change and its cause and fits the direction of the company's own figures. On set 3 this gave a reason for 57 of 80 company entries. Filings that explain themselves in lists or tables (Duke Energy, Hershey, Caterpillar) often get none: the answer then gives the figures without a reason. A quotation can also be about a part of the company; the answer says so.
+
+**N3: Risks and "for an investor" are written by the model** · Impact: Answers · Status: Mitigated
+They are checked by Python and by a second model call, but a loose or slightly wrong sentence remains possible.
+
+**N4: No free cash flow, so no Buy** · Impact: Data · Status: Known
+NextEra Energy: only one of its capital spending lines is in the data, so no free cash flow is shown. ConocoPhillips: the last figure is FY2022's (see D1); it still counts in the score. A company without a current free cash flow figure gets Hold at best.
+
+**N5: Growth that was bought or restated** · Impact: Answers · Status: Mitigated
+Mergers, sold businesses and changed definitions distort growth per year (L3Harris, Warner Bros Discovery, 3M, Roper). The answer names such years but does not correct the score.
+
+**N6: One yardstick for all sectors** · Impact: Answers · Status: By design
+Liabilities/equity is naturally high for lenders (American Express) and very high after buybacks (Colgate-Palmolive 296x), so such companies get a red flag. The stance is a fixed rule on past 10-K figures: no share price, valuation or forecast.
 
 ---
 
