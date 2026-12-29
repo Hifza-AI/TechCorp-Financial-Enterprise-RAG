@@ -41,7 +41,7 @@ def check_passage(text, year, net_income):
     out = []
     for y, how, rows in T.blocks(T.readable(text, year, net_income)):
         for _, last, _ in income_rows(rows)[:1]:
-            fits = T.income_year(T._values(rows[last]), net_income)
+            fits = T.income_year(T._values(rows[last]), net_income, range(year - 4, year + 1) if year else None)
             out.append((y, how, "not tested" if fits is None else ("right" if fits == y else "wrong"), fits))
     return out
 

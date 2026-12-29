@@ -23,7 +23,8 @@ How a row's year is found, in this order:
   as of      "<date> Long-lived assets ...": a table that lists the same lines for two dates
   net income the balance lines lost their year in the PDF (Walmart, Starbucks, Lockheed): the block whose net income
              equals the SEC-checked net income of a fiscal year is that year. No match, no heading.
-A gap that is not about a year (opening adjustments, a transition period) is named as such, never as a year.
+A gap that is not about a year (opening adjustments, a transition period) is named as such, never as a year. When a
+dated heading and the SEC's net income disagree, the net income decides; without a match the table gets no heading.
 
 Column names: a first row swallowed into them ("United States 6,551, International 15,248"), and a second header
 further down that replaces the years ("2023: Current, 2022: Deferred, 2021: Total" in Electronic Arts' tax table).
@@ -219,13 +220,32 @@ def _by_income(rows, lines, filing_year, net_income):
     return marks if found == sorted(set(found)) else {}
 
 
+def _contradicted(marks, rows, lines, filing_year, net_income):
+    """A dated heading whose block holds the SEC net income of ANOTHER recent year is wrong (Starbucks 2022, United
+    Airlines 2018: a balance line lost in the PDF moved every block by a year). Only years a 10-K can show count:
+    Church & Dwight earned the same amount in 2014 and in 2022, and a 2016 filing cannot hold the latter."""
+    if not net_income or not filing_year:
+        return False
+    starts = sorted(marks)
+    for a, b in zip(starts, starts[1:] + [len(rows)]):
+        m = re.search(r"\(fiscal year (\d{4})\)|FISCAL YEAR (\d{4})", marks[a])
+        row = next((r for r in rows[a:b] if NET_INCOME.match(r[2])), None)
+        if m and row:
+            y = income_year(_values(lines[row[1]]), net_income, range(filing_year - 4, filing_year + 1))
+            if y and y != int(m.group(1) or m.group(2)):
+                return True
+    return False
+
+
 def _mark_table(lines, filing_year, net_income):
     rows = rows_of(lines)
     if len(rows) < 3 or (lines[0].startswith("Columns:")
                          and sum(bool(PLAIN_YEAR.match(c)) for c in columns_of(lines[0])) >= 2):
         return lines
-    marks = _by_labels(rows, filing_year, PERIOD, True) or _by_balances(rows, filing_year) \
-        or _by_income(rows, lines, filing_year, net_income) or _by_labels(rows, filing_year, AS_OF, False)
+    marks = _by_labels(rows, filing_year, PERIOD, True) or _by_balances(rows, filing_year)
+    if marks and _contradicted(marks, rows, lines, filing_year, net_income):
+        marks = {}
+    marks = marks or _by_income(rows, lines, filing_year, net_income) or _by_labels(rows, filing_year, AS_OF, False)
     at = {rows[i][0]: h for i, h in marks.items() if i < len(rows)}
     out = []
     for i, line in enumerate(lines):
