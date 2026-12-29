@@ -1,0 +1,31 @@
+id,kind,sector,question,companies
+A01,rank,Aerospace & Defense,What are the top 5 aerospace and defense companies?,
+A02,pair,Aerospace & Defense,General Dynamics aur Boeing ka muqabla karo,General Dynamics|Boeing
+A03,advice,Aerospace & Defense,Should I invest in Textron?,Textron
+A04,rank,Consumer Goods,Consumer goods mein top 5 companies kaun si hain?,
+A05,pair,Consumer Goods,Compare Coca-Cola and Kimberly-Clark,Coca-Cola|KImberly_Clark
+A06,advice,Consumer Goods,Kya mujhe Hershey mein invest karna chahiye?,Hershey
+A07,rank,Energy,What are the top 5 energy companies?,
+A08,pair,Energy,Marathon Petroleum aur NextEra Energy ka muqabla karo,Marathon Petroleum|NextEra Energy
+A09,advice,Energy,Should I invest in ConocoPhillips?,ConocoPhillips
+A10,rank,Industrials,Industrial mein top 5 companies kaun si hain?,
+A11,pair,Industrials,Compare Watts Water Technologies and Franklin Electric,WATTS WATER TECHNOLOGIES|Franklin Electric
+A12,advice,Industrials,Kya mujhe 3M mein invest karna chahiye?,3M
+A13,rank,Media & Entertainment,What are the top 5 media and entertainment companies?,
+A14,pair,Media & Entertainment,Comcast aur Walt Disney ka muqabla karo,Comcast|Walt Disney
+A15,advice,Media & Entertainment,Should I invest in Warner Bros Discovery?,Warner Bros Discovery
+A16,rank,Payments & Fintech,Payments mein top 5 companies kaun si hain?,
+A17,pair,Payments & Fintech,Compare Fiserv and Block,Fiserv|Block
+A18,advice,Payments & Fintech,Kya mujhe PayPal mein invest karna chahiye?,Paypal
+A19,rank,Restaurants,What are the top 5 restaurant companies?,
+A20,pair,Restaurants,Cracker Barrel aur Starbucks ka muqabla karo,Cracker Barrel|Starbucks
+A21,advice,Restaurants,Should I invest in McDonalds?,McDonalds
+A22,rank,Retail & E-commerce,Retail mein top 5 companies kaun si hain?,
+A23,pair,Retail & E-commerce,Compare Lowes and Target,Lowes|Target
+A24,advice,Retail & E-commerce,Kya mujhe eBay mein invest karna chahiye?,Ebay
+A25,rank,Technology,What are the top 5 tech companies?,
+A26,pair,Technology,Alphabet (Google) aur ServiceNow ka muqabla karo,Google|ServiceNow
+A27,advice,Technology,Should I invest in Apple?,Apple
+A28,rank,Transportation,Transport mein top 5 companies kaun si hain?,
+A29,pair,Transportation,Compare United Airlines and FedEx,United Airlines|FedEx
+A30,advice,Transportation,Kya mujhe Old Dominion Freight Line mein invest karna chahiye?,Old Dominion Freight Line

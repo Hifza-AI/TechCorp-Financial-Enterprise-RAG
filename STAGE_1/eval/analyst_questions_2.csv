@@ -1,0 +1,31 @@
+id,kind,sector,question,companies
+A01,rank,Aerospace & Defense,What are the top 5 aerospace and defense companies?,
+A02,pair,Aerospace & Defense,Northrop Grumman aur Woodward ka muqabla karo,NORTHROP|Woodward Inc
+A03,advice,Aerospace & Defense,Should I invest in Huntington Ingalls?,Huntington Ingalls
+A04,rank,Consumer Goods,Consumer goods mein top 5 companies kaun si hain?,
+A05,pair,Consumer Goods,Compare Estee Lauder and Coca-Cola,Estee Lauder|Coca-Cola
+A06,advice,Consumer Goods,Kya mujhe Nike mein invest karna chahiye?,Nike
+A07,rank,Energy,What are the top 5 energy companies?,
+A08,pair,Energy,Schlumberger aur Occidental Petroleum ka muqabla karo,Schlumberger|Occidental Petroleum
+A09,advice,Energy,Should I invest in Chevron?,CHEVRON
+A10,rank,Industrials,Industrial mein top 5 companies kaun si hain?,
+A11,pair,Industrials,Compare Nordson and Franklin Electric,NORDSON|Franklin Electric
+A12,advice,Industrials,Kya mujhe 3M mein invest karna chahiye?,3M
+A13,rank,Media & Entertainment,What are the top 5 media and entertainment companies?,
+A14,pair,Media & Entertainment,Comcast aur Netflix ka muqabla karo,Comcast|Netflix
+A15,advice,Media & Entertainment,Should I invest in Omnicom?,Omnicom
+A16,rank,Payments & Fintech,Payments mein top 5 companies kaun si hain?,
+A17,pair,Payments & Fintech,Compare Fiserv and Visa,Fiserv|Visa
+A18,advice,Payments & Fintech,Kya mujhe Mastercard mein invest karna chahiye?,Mastercard
+A19,rank,Restaurants,What are the top 5 restaurant companies?,
+A20,pair,Restaurants,Cracker Barrel aur Papa Johns ka muqabla karo,Cracker Barrel|Papa Johns
+A21,advice,Restaurants,Should I invest in Chipotle Mexican Grill?,Chipotle Mexican Grill
+A22,rank,Retail & E-commerce,Retail mein top 5 companies kaun si hain?,
+A23,pair,Retail & E-commerce,Compare Walmart and Home Depot,Walmart|Home Depot
+A24,advice,Retail & E-commerce,Kya mujhe Lowes mein invest karna chahiye?,Lowes
+A25,rank,Technology,What are the top 5 tech companies?,
+A26,pair,Technology,Microsoft aur Meta Platforms ka muqabla karo,Microsoft|META
+A27,advice,Technology,Should I invest in Intuit?,Intuit
+A28,rank,Transportation,Transport mein top 5 companies kaun si hain?,
+A29,pair,Transportation,Compare Norfolk Southern and Union Pacific,Norfolk Southern|Union Pacific
+A30,advice,Transportation,Kya mujhe CSX mein invest karna chahiye?,CSX

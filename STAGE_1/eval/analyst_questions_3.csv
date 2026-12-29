@@ -1,0 +1,31 @@
+id,kind,sector,question,companies
+A01,rank,Aerospace & Defense,What are the top 5 aerospace and defense companies?,
+A02,pair,Aerospace & Defense,Boeing aur TransDigm ka muqabla karo,Boeing|TransDigm
+A03,advice,Aerospace & Defense,Should I invest in Woodward?,Woodward Inc
+A04,rank,Consumer Goods,Consumer goods mein top 5 companies kaun si hain?,
+A05,pair,Consumer Goods,Compare Coca-Cola and Hershey,Coca-Cola|Hershey
+A06,advice,Consumer Goods,Kya mujhe PepsiCo mein invest karna chahiye?,PepsiCo
+A07,rank,Energy,What are the top 5 energy companies?,
+A08,pair,Energy,Exxon Mobil aur EOG Resources ka muqabla karo,Exxon Mobil|EOG Resources
+A09,advice,Energy,Should I invest in Duke Energy?,Duke Energy
+A10,rank,Industrials,Industrial mein top 5 companies kaun si hain?,
+A11,pair,Industrials,Compare Donaldson and Caterpillar,Donaldson|Caterpillar
+A12,advice,Industrials,Kya mujhe Watts Water Technologies mein invest karna chahiye?,WATTS WATER TECHNOLOGIES
+A13,rank,Media & Entertainment,What are the top 5 media and entertainment companies?,
+A14,pair,Media & Entertainment,Warner Bros Discovery aur Walt Disney ka muqabla karo,Warner Bros Discovery|Walt Disney
+A15,advice,Media & Entertainment,Should I invest in Electronic Arts?,Electronic Arts
+A16,rank,Payments & Fintech,Payments mein top 5 companies kaun si hain?,
+A17,pair,Payments & Fintech,Compare American Express and Western Union,American Express|Western Union
+A18,advice,Payments & Fintech,Kya mujhe PayPal mein invest karna chahiye?,Paypal
+A19,rank,Restaurants,What are the top 5 restaurant companies?,
+A20,pair,Restaurants,Cracker Barrel aur Dominos Pizza ka muqabla karo,Cracker Barrel|Dominos Pizza
+A21,advice,Restaurants,Should I invest in Darden Restaurants?,Darden Restaurants
+A22,rank,Retail & E-commerce,Retail mein top 5 companies kaun si hain?,
+A23,pair,Retail & E-commerce,Compare Lowes and Home Depot,Lowes|Home Depot
+A24,advice,Retail & E-commerce,Kya mujhe Target mein invest karna chahiye?,Target
+A25,rank,Technology,What are the top 5 tech companies?,
+A26,pair,Technology,ServiceNow aur Meta Platforms ka muqabla karo,ServiceNow|META
+A27,advice,Technology,Should I invest in Adobe?,Adobe
+A28,rank,Transportation,Transport mein top 5 companies kaun si hain?,
+A29,pair,Transportation,Compare United Parcel Service and CSX,United Parcel Service|CSX
+A30,advice,Transportation,Kya mujhe Old Dominion Freight Line mein invest karna chahiye?,Old Dominion Freight Line
