@@ -36,6 +36,12 @@ def test_make_two_concepts_at_most_and_neighbours():
     assert jh[0]["sec_prev"] != "" or jh[0]["sec_next"] != ""
 
 
+def test_make_leaves_out_pairs_asked_before():
+    rows = N.make(db(), seed=1, exclude={("Jack Henry", "InterestExpense")})
+    assert not [r for r in rows if r["company"] == "Jack Henry"]
+    assert [r for r in rows if r["company"] == "L3Harris"]
+
+
 def row(v=6.355e6, prev=5e6, nxt="", unit="USD"):
     return {"sec_value": v, "sec_prev": prev, "sec_next": nxt, "unit": unit}
 

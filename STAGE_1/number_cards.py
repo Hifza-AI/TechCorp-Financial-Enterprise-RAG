@@ -110,7 +110,10 @@ def gold_text(value, unit):
     return f"{sign}{v / 1e9:.3f} billion" if v >= 1e9 else f"{sign}{v / 1e6:.1f} million"
 
 
-def make(con, seed=2027, per_company=PER_COMPANY):
+def make(con, seed=2027, per_company=PER_COMPANY, exclude=()):
+    """exclude: (company, concept) pairs already asked in another set -- the held-out set asks each company about
+    other concepts, so no question repeats a dev question for the same company (28 Dec 2026)."""
+    exclude = set(exclude)
     vals = sec_values(con)
     rng = random.Random(seed)
     comps = sorted({c for c, _ in vals})
@@ -129,7 +132,7 @@ def make(con, seed=2027, per_company=PER_COMPANY):
         rng.shuffle(options)
         used = set()
         for concept, y in options:
-            if concept in used or len(used) >= per_company:
+            if concept in used or len(used) >= per_company or (comp, concept) in exclude:
                 continue
             used.add(concept)
             words, _, unit = CONCEPTS[concept]
@@ -323,7 +326,11 @@ def main():
         if out.exists():
             raise SystemExit(f"{out} exists and is frozen; delete it only if it was never run")
         con = sqlite3.connect(a.db)
-        rows = make(con, a.seed)
+        exclude = set()
+        if out != CARDS and CARDS.exists():
+            exclude = {(r["company"], r["concept"]) for r in csv.DictReader(open(CARDS, encoding="utf-8"))}
+            print(f"leaving out the {len(exclude)} company-concept pairs of {CARDS.name}")
+        rows = make(con, a.seed, exclude=exclude)
         for r in rows:
             r["id"] = ("T" if out != CARDS else "C") + r["id"][1:]
         out.parent.mkdir(parents=True, exist_ok=True)
