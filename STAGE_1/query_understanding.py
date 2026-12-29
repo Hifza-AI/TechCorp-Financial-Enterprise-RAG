@@ -70,6 +70,7 @@ RANK = re.compile(r"\b(?:top|best|worst|leading|rank\w*|sab ?se (?:acha|achi|ach
 COMPARE = re.compile(r"\b(?:vs\.?|versus|compare\w*|comparison|muqabla|muqabila|farq|difference|better than|"
                      r"behtar hai ya)\b", re.I)
 WHY = re.compile(r"\b(?:why|kyun|kyon|kiyon|kyoon|wajah|waja|reason\w*|cause\w*|kis wajah)\b", re.I)
+BEST_BUY = re.compile(r"\bbest\s?buy\b", re.I)
 ADVICE = re.compile(r"\b(?:invest\w*|kharid\w*|khareed\w*|buy|paisa lagana|paise lagaun|paisa lagaun|paisa lagau|"
                     r"portfolio|recommend\w*|mashwara)\b", re.I)
 TREND = re.compile(r"\b(?:trend|over time|history|growth|grow\w*|barh|badh|gir|girawat|decline\w*|fall\w*|"
@@ -205,7 +206,7 @@ def rules_plan(question, aliases=None):
 
     if ABOUT.search(question) and not comps:
         intent = "about"
-    elif ADVICE.search(question):
+    elif ADVICE.search(BEST_BUY.sub(" ", question)):         # "Compare Target and Best Buy" asks for no advice
         intent = "advice"
     elif (secs or unknown or SCREEN.search(question)) and not comps:
         intent = "sector_rank"
