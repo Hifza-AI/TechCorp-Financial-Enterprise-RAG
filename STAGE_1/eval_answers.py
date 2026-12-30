@@ -128,6 +128,11 @@ def as_results(sources):
     return [{"company": s["company_key"], "year": s["year"], "text": s["text"]} for s in sources]
 
 
+def said(entry):
+    """The direct answer: figures of its second part (details.py) must not make a wrong answer look right."""
+    return entry.get("direct") or entry["answer"]
+
+
 def judge(retriever, row, entry):
     if entry.get("error") == "too_large":
         return "too_large", None
@@ -135,7 +140,7 @@ def judge(retriever, row, entry):
         return "no_model", None
     if not entry["retrieval_matched"]:
         return "refused", None
-    if gold_in_answer(row, entry["answer"]):
+    if gold_in_answer(row, said(entry)):
         return "correct", None
     src_ranks = gold_check(retriever, row, as_results(entry["sources"]))
     if src_ranks:
@@ -198,7 +203,7 @@ def report(done, rows):
     print(f"ANSWER EVALUATION: {n}/{len(rows)} questions run ({answered} answered)")
     print("=" * 70)
     rowmap = {r["id"]: r for r in rows if isinstance(r, dict)}
-    labels = [on_screen(rowmap.get(d["id"], {"answer": d.get("gold")}), d["category"], d["answer"])[1] for d in done.values()]
+    labels = [on_screen(rowmap.get(d["id"], {"answer": d.get("gold")}), d["category"], said(d))[1] for d in done.values()]
     by_hand = labels.count("read by hand")
     for c in dict.fromkeys(["correct"] + sorted(set(labels) - {"correct", "read by hand"}) + ["read by hand"]):
         if labels.count(c):
@@ -211,11 +216,11 @@ def report(done, rows):
         print(f"\n  Exact phrase match: {counts['correct']}/{answered} = {100 * counts['correct'] / answered:.1f}%"
               "   (strict: gold sentence verbatim; underestimates descriptive answers)")
     numq = [d for d in done.values() if d["category"] not in SKIP + ("refused",)
-            and (number_in_answer(rowmap[d["id"]], d["answer"]) if d["id"] in rowmap else d.get("number_match")) is not None]
+            and (number_in_answer(rowmap[d["id"]], said(d)) if d["id"] in rowmap else d.get("number_match")) is not None]
     # not for a hand-written gold (it also lists figures nobody asked for) nor for number cards ("13.444 billion" is
     # never printed like that in a filing; they are marked against the SEC value above)
     if numq and not by_hand and not any(r.get("sec_value") for r in rowmap.values()):
-        ok = [d for d in numq if (number_in_answer(rowmap[d["id"]], d["answer"]) if d["id"] in rowmap
+        ok = [d for d in numq if (number_in_answer(rowmap[d["id"]], said(d)) if d["id"] in rowmap
                                   else d.get("number_match"))]
         print(f"  Number questions (right number in answer): {len(ok)}/{len(numq)} = {100 * len(ok) / len(numq):.1f}%"
               + (f"   wrong: {', '.join(sorted({d['id'] for d in numq} - {d['id'] for d in ok}))}" if len(ok) < len(numq) else ""))
@@ -334,13 +339,14 @@ def main():
             "id": row["id"], "question": row["question"], "gold": row.get("answer"), "gold_page": row.get("page"),
             "company": row.get("company"), "year": row.get("year"), "type": row.get("type"),
             "category": cat, "gold_ranks": ranks, "answer": entry["answer"], "model": entry.get("model"),
-            "number_match": number_in_answer(row, entry["answer"]) if entry.get("retrieval_matched") else None,
+            "direct": said(entry), "details_removed": entry.get("details_removed") or [],
+            "number_match": number_in_answer(row, said(entry)) if entry.get("retrieval_matched") else None,
             "cached": entry.get("cached"), "seconds": entry.get("seconds"),
             "structured": entry.get("structured", False),
             "provider": entry.get("provider"), "out_tokens": entry.get("out_tokens"), "effort": A.effort(),
             "prompt_version": A.PROMPT_VERSION,
             "sources": [{k: s[k] for k in ("tag", "company", "year", "pages", "section", "type", "text")}
-                        for s in entry.get("sources", [])],
+                        | ({"printed": s["printed"]} if s.get("printed") else {}) for s in entry.get("sources", [])],
         }
         jtxt = ""
         if a.judge and cat not in SKIP + ("refused",):
@@ -349,7 +355,7 @@ def main():
                 done[row["id"]]["judge"] = res
                 jtxt = f"  judge: {res['verdict']}" + (f" (unsupported: {len(res['unsupported'])})" if res["unsupported"] else "")
         save()
-        mark, label = on_screen(row, cat, entry["answer"])
+        mark, label = on_screen(row, cat, said(entry))
         print(f"[{i:>3}/{len(todo)}] {row['id']:<5} {mark} {label:<13} {row['question'][:55]}{jtxt}")
         if cat == "no_model":
             if entry.get("error") == "network":
