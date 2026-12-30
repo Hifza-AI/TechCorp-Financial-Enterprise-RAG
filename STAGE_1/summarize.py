@@ -9,6 +9,8 @@ Rules the summaries follow:
   * No financial totals: revenue / profit / cash come from the SEC-checked financials table, never from a summary.
     Percentages or amounts appear only when they explain a cause ("sales rose 12% on data-center demand").
   * Every point cites the passages it came from, so each point carries its PAGE numbers.
+  * Python compares every point with the passages it cites: a point without a passage, with a figure that they do not have, or
+    mostly in words that they do not use is taken out and kept in "removed_points" (30 Dec 2026).
   * Validated with Pydantic; a broken reply is retried once, then the filing is skipped (and reported).
 
 Output: STAGE_1/summaries/<company>/<file>.json  (one per filing; existing ones are skipped, so a run can resume)
@@ -19,22 +21,27 @@ Commands (repo root):
     python STAGE_1/summarize.py run --limit 5                the next 5 filings without a summary
     python STAGE_1/summarize.py run --company Boeing         all years of one company, oldest first
     python STAGE_1/summarize.py show Woodward 2025           print a saved summary
+    python STAGE_1/summarize.py page                         all saved summaries (at most 30) as one page in the browser
 
 Models: SUMMARY_MODELS in .env, e.g.  SUMMARY_MODELS=or:openai/gpt-oss-120b,groq:openai/gpt-oss-120b
 (default: OpenRouter first if OPENROUTER_API_KEY is set, then the free Groq / Gemini models).
 """
 import argparse
+import html
 import json
 import os
 import re
 import sys
 import time
+import webbrowser
 from pathlib import Path
 from typing import List
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import details as D                                         # noqa: E402
 CHUNKS = HERE / "chunks"
 OUT = HERE / "summaries"
 SCHEMA_VERSION = 1
@@ -384,11 +391,35 @@ def prior_risks(company_dir, year):
         return []
 
 
+def supported(point, text_map):
+    """Do the passages a point cites carry it? Same test as for the second part of an answer (details.py)."""
+    text = "\n".join(text_map.get(c, "") for c in point.c)
+    if not text:
+        return False
+    said = f"{point.name}. {point.note}" if isinstance(point, Segment) else point.text
+    said = re.sub(r"^NEW:\s*", "", said)
+    given = {float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", text) if x.strip(",")}
+    words = D.stems(said)
+    return all(D.is_given(x, given) for x in D.figures(said)) and (len(words) < 4 or len(words & D.stems(text)) >= 0.5 * len(words))
+
+
+def remove_unsupported(final, text_map):
+    """Takes unsupported points out of a Summary; returns them as text, with the part they stood in."""
+    removed = []
+    for key in Summary.model_fields:
+        points = getattr(final, key)
+        good = [p for p in points if supported(p, text_map)]
+        removed += [f"{key}: " + (f"{p.name}: {p.note}" if isinstance(p, Segment) else p.text) for p in points if p not in good]
+        setattr(final, key, good)
+    return removed
+
+
 def summarize_filing(path, llm, usage=None, out_dir=OUT):
     usage = usage or Usage()
     parts, meta = passages(path)
     company, year = meta["company"] or filing_id(path), meta["year"]
     page_map = {cid: pages for items in parts.values() for cid, pages, _ in items}
+    text_map = {cid: text for items in parts.values() for cid, _, text in items}
     partial, models = [], set()
     for part, items in parts.items():
         for piece in pieces(items, BUDGET[part]):
@@ -407,12 +438,14 @@ def summarize_filing(path, llm, usage=None, out_dir=OUT):
         if final is None:
             raise RuntimeError(f"no valid JSON when merging {filing_id(path)}" + failed_reply(usage, path, "merge"))
         models.add(model)
+    removed = remove_unsupported(final, text_map)
     result = {"schema": SCHEMA_VERSION, "company": company, "fiscal_year": year, "file": filing_id(path),
               "models": sorted(models), "created": time.strftime("%Y-%m-%d %H:%M"),
               "passages": {p: len(v) for p, v in parts.items()}}
     for key in Summary.model_fields:
         result[key] = pages_of(getattr(final, key), page_map)
     result["removed_amounts"] = remove_amounts(result)
+    result["removed_points"] = removed
     company_dir.mkdir(parents=True, exist_ok=True)
     out = company_dir / f"{filing_id(path)}.json"
     out.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -439,6 +472,44 @@ def print_summary(s):
         for p in items:
             label = f"{p['name']}: {p.get('note', '')}" if "name" in p else p["text"]
             print(f"    - {label}  (p. {', '.join(map(str, p['pages'])) or '?'})")
+
+
+TITLES = {"business": "What the company does", "segments": "Its parts", "year_story": "What happened this year, and why",
+          "events": "Big events", "capital": "Where the money went", "risks": "Main risks", "outlook": "What management expects",
+          "competition": "Competition"}
+
+
+def make_page(summaries, out):
+    """Saved summaries as one page a person can check against the PDFs: every point with its PDF page."""
+    e = lambda x: html.escape(str(x or ""), quote=False)
+    body = []
+    for s in summaries:
+        parts = []
+        for key, title in TITLES.items():
+            points = "".join(f"<li>{('<b>' + e(p['name']) + '</b>: ' + e(p.get('note'))) if 'name' in p else e(p['text'])} "
+                             f"<span>p. {', '.join(map(str, p['pages'])) or '?'}</span></li>" for p in s.get(key) or [])
+            parts.append(f"<h3>{title}</h3><ul>{points}</ul>" if points else "")
+        gone = [*(s.get("removed_points") or []), *(f"amount: {x}" for x in s.get("removed_amounts") or [])]
+        more = f"<details><summary>Taken out by Python ({len(gone)})</summary><ul>{''.join(f'<li>{e(x)}</li>' for x in gone)}</ul></details>" if gone else ""
+        body.append(f"<section><h2>{e(s['company'])}, 10-K {e(s['fiscal_year'])}</h2>{''.join(parts)}{more}</section>")
+    Path(out).write_text(
+        "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Summaries</title>"
+        "<style>:root{--bg:#fbfcfd;--ink:#17222d;--soft:#5a6876;--line:#d5dde4;--a:#0b5cad}@media(prefers-color-scheme:dark){:root{--bg:#12181e;--ink:#e4eaf0;"
+        "--soft:#9ba9b6;--line:#2f3b46;--a:#86bdf5}}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Segoe UI',system-ui,sans-serif}"
+        "main{max-width:820px;margin:auto;padding:32px 20px 80px}section{border-top:1px solid var(--line);margin-top:36px;padding-top:12px}h2{font-size:24px;margin:8px 0}"
+        "h3{font-size:16px;margin:22px 0 4px;color:var(--a)}ul{margin:0;padding-left:20px}li{margin:6px 0;overflow-wrap:anywhere}span,details{color:var(--soft);font-size:14px}"
+        "summary{cursor:pointer;margin-top:18px}</style></head><body><main><h1>Summaries of the filings</h1>"
+        f"{''.join(body)}</main></body></html>", encoding="utf-8")
+
+
+def cmd_page(_):
+    files = sorted(OUT.rglob("*.json"))
+    if not files:
+        raise SystemExit("No summary yet. First:  python STAGE_1/summarize.py one \"Darden Restaurants\" 2017")
+    out = OUT / "summaries.html"
+    make_page([json.loads(f.read_text(encoding="utf-8")) for f in files[:30]], out)
+    print(f"Page: {out}")
+    webbrowser.open(out.as_uri())
 
 
 def make_llm(clients, chain, log=lambda *a: None):
@@ -479,6 +550,10 @@ def cmd_one(a):
     print(f"models in order: {', '.join(chain.models)}")
     out, result = summarize_filing(path, make_llm(clients, chain, log=print), usage)
     print_summary(result)
+    if result.get("removed_points"):
+        print("\n  REMOVED (not carried by the cited passages):")
+        for w in result["removed_points"]:
+            print(f"    - {w}")
     if result.get("removed_amounts"):
         print("\n  REMOVED (dollar amounts; the unit cannot be trusted):")
         for w in result["removed_amounts"]:
@@ -530,6 +605,7 @@ def main():
     ap = argparse.ArgumentParser(description="One structured summary per 10-K")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("plan")
+    sub.add_parser("page")
     for name in ("one", "show"):
         p = sub.add_parser(name)
         p.add_argument("company")
@@ -538,7 +614,7 @@ def main():
     p.add_argument("--limit", type=int)
     p.add_argument("--company")
     a = ap.parse_args()
-    {"plan": cmd_plan, "one": cmd_one, "run": cmd_run, "show": cmd_show}[a.cmd](a)
+    {"plan": cmd_plan, "page": cmd_page, "one": cmd_one, "run": cmd_run, "show": cmd_show}[a.cmd](a)
 
 
 if __name__ == "__main__":
