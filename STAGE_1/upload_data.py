@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-PARTS = ["vector_store/**", "facts.db", "data/pdfs/**"]
+PARTS = ["vector_store/**", "facts.db", "printed_tables.db", "data/pdfs/**"]
 
 
 def size_of(paths):
@@ -28,9 +28,9 @@ def main():
     ap.add_argument("--check", action="store_true", help="list what would be uploaded, upload nothing")
     a = ap.parse_args()
 
-    files = [HERE / "facts.db", *(HERE / "vector_store").rglob("*"), *(HERE / "data" / "pdfs").rglob("*.pdf")]
+    files = [HERE / "facts.db", HERE / "printed_tables.db", *(HERE / "vector_store").rglob("*"), *(HERE / "data" / "pdfs").rglob("*.pdf")]
     files = [f for f in files if f.is_file()]
-    missing = [p for p in ("vector_store/index.faiss", "facts.db") if not (HERE / p).exists()]
+    missing = [p for p in ("vector_store/index.faiss", "facts.db", "printed_tables.db") if not (HERE / p).exists()]
     print(f"{len(files)} files, {size_of(files) / 1e9:.2f} GB")
     if missing:
         sys.exit(f"Missing: {', '.join(missing)}. Run this from the repo with the data in STAGE_1.")
