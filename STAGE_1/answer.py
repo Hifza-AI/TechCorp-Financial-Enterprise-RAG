@@ -34,6 +34,9 @@ import time
 from pathlib import Path
 
 import answer_math
+import company_names
+import details
+import printed_tables
 import sec_facts
 import table_repair
 
@@ -342,14 +345,29 @@ def in_millions_with_decimals(text):
 
 
 def source_unit(s):
-    """(unit, how): the passage's own heading first, else the filing's statement unit."""
-    u = table_unit(s.get("text"))
+    """(unit, how): the passage's own heading first, else the filing's statement unit. "counts": the filing is in millions
+    and the passage says "(in thousands)". That is the number of shares, never dollars (41 of 41 passages of 44 real 10-Ks,
+    30 Dec 2026); Clorox' $15 of unrecognized cost was called $15 thousand because of it."""
+    f = filing_units().get((s.get("company_key"), int(s["year"]) if str(s.get("year", "")).isdigit() else s.get("year")))
+    u = table_unit(s.get("text")) or table_unit("\n".join(t for _, t in s.get("printed") or []))
+    if u == "thousands" and f == "millions":
+        return "millions", "counts"
     if u:
         return u, "heading"
-    u = filing_units().get((s.get("company_key"), int(s["year"]) if str(s.get("year", "")).isdigit() else s.get("year")))
-    if u == "thousands" and in_millions_with_decimals(s.get("text")):
+    u = f
+    if u == "thousands" and in_millions_with_decimals(all_text(s)):
         return "millions", "decimals"
     return (u, "filing") if u else (None, None)
+
+
+_SHARE_COUNT = re.compile(r"\b(?:shares|options|units|awards|RSUs|PSUs)(?: outstanding)?: \(?(\d[\d,]*(?:\.\d+)?)", re.I)
+
+
+def shares_in_thousands(s, unit):
+    """Does a passage of a filing in thousands count its shares in thousands too? Yes when a table's share column has three or
+    more numbers and all are below 1,000: no company of this size has 12 options (Jack Henry 2022, 30 Dec 2026)."""
+    n = [float(x.replace(",", "")) for x in _SHARE_COUNT.findall(s.get("text") or "")]
+    return unit == "thousands" and len(n) >= 3 and 0 < max(n) < 1000
 
 
 _NAMING = None
@@ -432,9 +450,36 @@ def net_income_by_year(company):
     return _NET_INCOME[company]
 
 
+def write_thousand(text):
+    """"Number of Shares: 12" and "10 options exercised" of a passage that counts shares in thousands, with the word thousand."""
+    text = re.sub(r"(\b(?:shares|options|units|awards|RSUs|PSUs)(?: outstanding)?: )(\(?\d+(?:,\d{3})*\)?)(?![\d.]|,\d)", r"\1\2 thousand", text, flags=re.I)
+    return re.sub(r"(?<![\d.,$])(\d{1,3}(?:,\d{3})*) ((?:stock |common )?(?:shares|options|units|RSUs|PSUs)\b)", r"\1 thousand \2", text, flags=re.I)
+
+
+def name_cells(text):
+    """A small table that the parser left as "+1% | (1)%" over "Discount rate | 0.1 | $ | -": every value gets the name of its
+    column, and a dash says what it means. The model read that dash as another 0.1 (Donaldson 2026, 30 Dec 2026). Only when
+    every row has exactly one value for each column."""
+    def cells(line):
+        return [c.strip() for c in line.split("|") if c.strip() not in ("", "$", "%", ")", ")%")]
+
+    def one(m):
+        head, *rows = m[2].strip("\n").split("\n")
+        head, rows = [re.sub(r"^\((\d[\d.]*)\)\s*%$", r"-\1%", c) for c in cells(head)], [cells(r) for r in rows]
+        if len(head) < 2 or max(map(len, head)) > 40 or any(len(r) != len(head) + 1 or not re.search("[A-Za-z]", r[0]) for r in rows):
+            return m[0]
+        value = lambda v: "none (a dash in the table)" if re.fullmatch(r"[-\u2013\u2014]+", v) else v
+        return m[1] + "\n".join(r[0] + " -- " + ", ".join(f"{h}: {value(v)}" for h, v in zip(head, r[1:])) for r in rows) + "\n"
+    return re.sub(r"(The following table shows [^\n]* data for [^\n]*:\n)((?:[^\n|]*\|[^\n]*(?:\n|$)){2,})", one, text).rstrip("\n")
+
+
 def passage_text(s):
     """A passage as the model reads it: tables with the year of every row and repaired column names."""
     text = s.get("text") or ""
+    if PROMPT_VERSION == "5" and " | " in text:
+        text = name_cells(text)
+    if PROMPT_VERSION == "5" and shares_in_thousands(s, source_unit(s)[0]):
+        text = write_thousand(text)
     if PROMPT_VERSION != "5" or "Columns:" not in text:
         return text
     y = int(s["year"]) if str(s.get("year", "")).isdigit() else None
@@ -450,28 +495,58 @@ def year_text(s):
     return f"fiscal year {s['year']}" + (f" (year ended {long_date(end)})" if end else "")
 
 
+def add_printed(sources):
+    """s["printed"]: the tables of a passage as the PDF prints them, when the parser lost numbers of them (printed_tables.py)."""
+    for s in sources:
+        if s.get("type") != "structured" and "printed" not in s:
+            s["printed"] = printed_tables.for_passage(s.get("company_key"), s.get("year"), s.get("pages"), s.get("text") or "")
+    return sources
+
+
+def printed_text(s):
+    return "".join(f"\n\nTHE SAME TABLE AS PRINTED ON PDF PAGE {p} (complete; read each column under its heading; use it where a "
+                   f"number above is missing or differs):\n{t}" for p, t in s.get("printed") or [])
+
+
+def all_text(s):
+    """Everything a passage says to the model: its text and its printed tables."""
+    return (s.get("text") or "") + "".join("\n" + t for _, t in s.get("printed") or [])
+
+
+def source_head(s):
+    """The line above a passage: company, year, page, section and how its amounts are to be read."""
+    unit, how = source_unit(s) if PROMPT_VERSION == "5" else (None, None)
+    note = ""
+    if how == "heading":
+        note = f" | figures in {unit} of USD unless marked otherwise"
+    elif how == "decimals":
+        note = " | amounts with one decimal in this passage are in millions of USD: 1,498.4 means $1,498.4 million"
+    elif how == "counts":
+        note = (" | dollar amounts in this passage are in millions of USD: $15 means $15 million; \"in thousands\" stands only "
+                "for the number of shares or another count")
+    elif how == "filing":
+        note = (f" | this filing reports amounts in {unit} of USD: a bare amount such as $6,355 means "
+                f"$6,355 {unit[:-1]}, unless the passage says otherwise")
+    if PROMPT_VERSION == "5":
+        note += year_note(s)
+    return (f"[{s['tag']}] {s['company']} | {year_text(s)} | {s['type']} | PDF page {page_str(s['pages'])} | "
+            f"section: {s['section']}" + note)
+
+
 def build_prompt(question, sources, compare=False):
     blocks = []
+    if PROMPT_VERSION == "5":
+        add_printed(sources)
     for s in sources:
         if s["type"] == "structured":
             blocks.append(f"[{s['tag']}] {s['company']} | {s['section']}\n{s['text']}")
             continue
-        unit, how = source_unit(s) if PROMPT_VERSION == "5" else (None, None)
-        note = ""
-        if how == "heading":
-            note = f" | figures in {unit} of USD unless marked otherwise"
-        elif how == "decimals":
-            note = " | amounts with one decimal in this passage are in millions of USD: 1,498.4 means $1,498.4 million"
-        elif how == "filing":
-            note = (f" | this filing reports amounts in {unit} of USD: a bare amount such as $6,355 means "
-                    f"$6,355 {unit[:-1]}, unless the passage says otherwise")
-        if PROMPT_VERSION == "5":
-            note += year_note(s)
-        blocks.append(f"[{s['tag']}] {s['company']} | {year_text(s)} | {s['type']} | "
-                      f"PDF page {page_str(s['pages'])} | section: {s['section']}" + note + f"\n{passage_text(s)}")
+        blocks.append(f"{source_head(s)}\n{passage_text(s)}{printed_text(s)}")
     has_data = any(s["type"] == "structured" for s in sources)
     head = (COMPARE_PROMPT_DATA if has_data else COMPARE_PROMPT) + "\n" if compare else ""
     task = f"\n\nTASK: {ANNUAL_PER_SHARE_TASK}" if PROMPT_VERSION == "5" and annual_per_share(question) else ""
+    if PROMPT_VERSION == "5" and BOTH_WAYS.match(question or ""):
+        task += f"\n\nTASK: {BOTH_WAYS_TASK}"
     return head + "SOURCES:\n\n" + "\n\n---\n\n".join(blocks) + task + f"\n\nQUESTION: {question}\n\nANSWER:"
 
 
@@ -490,6 +565,17 @@ ANNUAL_PER_SHARE_TASK = (
 # in one quarter of fiscal 2021 ($0.26, stated in two sources) and the model answered "Not stated" (M004).
 
 
+# Donaldson 2026 (30 Dec 2026): the table has a column for +1% and one for (1)%, and the answer said "± 1 point: $4.0 million
+# change", without saying that the cost falls in the first case and rises in the second.
+BOTH_WAYS = re.compile(r"(?=.*\b(?:if|were|would|assum\w+|hypothetical\w*|sensitiv\w+)\b)(?=.*(?:\b(?:higher or (?:a )?lower|lower or (?:a )?higher"
+                       r"|increase[sd]? or (?:a )?decrease|decrease[sd]? or (?:an )?increase|sensitiv\w+)\b|\b(?:one|1|10|ten|100|50)[- ]?"
+                       r"(?:percentage[- ]point|basis[- ]points?|percent|%)\s*(?:change|increase|decrease|rise|fall|move)))", re.I | re.S)
+BOTH_WAYS_TASK = (
+    "The question asks what happens when something changes. Give each direction on its own line and say in words whether the "
+    "result increases or decreases, with its amount: a number in brackets such as (4.0) is a decrease of 4.0, a number without "
+    "brackets is an increase, and a dash means no effect. Never merge two directions into '±'.")
+
+
 def annual_per_share(question):
     """A question for a year's dividend per share, not for one quarter's."""
     return bool(PER_SHARE_DIVIDEND.search(question or "")) and not re.search(r"\bquarter", question or "", re.I)
@@ -501,7 +587,7 @@ def is_comparison(retriever, question):
         comps = retriever._detect_companies(question)
     except Exception:
         comps = set()
-    years = {int(y) for y in retriever.YEAR_PATTERN.findall(question)}
+    years = {int(y) for y in retriever.YEAR_PATTERN.findall(company_names.no_standard_numbers(question))}
     return len(comps) >= 2 or len(years) >= 2 or bool(COMPARE_WORDS.search(question))
 
 
@@ -883,9 +969,12 @@ def clean_answer(text, sources=None):
     text = re.sub(r"[【〔［]\s*(Not stated[^】〕］]*?)\.?\s*[】〕］]", r"(\1)", text)   # 【Not stated ...】
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
+    text = re.sub(r" ?\[(?:\(?\d[\d.,]*\)?|[-\u2013\u2014])\]", "", text)            # "$4.0 million [(4.0)] [S1]": no citation
     text, _ = answer_math.check(text)                                       # sums and formulas the model wrote
+    text = fix_doubled(text)
     return fix_d1_years(fix_filing_units(fix_decimal_units(fix_units(text, known_values(sources or [])), sources or []), sources or []),
                         sources or [])
+
 
 
 # Unit slips (docs/ISSUES.md I1): a table in thousands read as millions, e.g. "$45,183,036 million" for Netflix's
@@ -905,9 +994,32 @@ def _filing_unit_of(sources):
     return units.pop() if len(units) == 1 else None
 
 
-_BARE = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+)(?!\d|,\d|\.\d|\s*(?:thousand|million|billion|per\b|a share|shares|[kmb]\b|%))", re.I)
+_BARE = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+)(?:\s*\((?:in )?thousands?\))?(?!\d|,\d|\.\d|\s*(?:thousand|million|billion|per\b|a share|shares|[kmb]\b|%))", re.I)
 _BIG_MILLION = re.compile(r"\$\s?(\d{1,3}(?:,\d{3}){1,})\s*million\b", re.I)
 _SMALL_THOUSAND = re.compile(r"\$\s?(\d{1,3}(?:\.\d+)?)\s*thousand\b", re.I)
+
+
+_AMOUNT = r"\$\s?(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion)?"
+_TIMES = {"doubled": 2, "tripled": 3, "quadrupled": 4}
+_DOUBLED = re.compile(r"\b(?:(more than|over|nearly|almost|roughly|about|approximately)\s+)?(doubled|tripled|quadrupled)\b"
+                      r"(?=([^.\n]|\.\d){0,120}?\bfrom\b([^$\n]{0,40})" + _AMOUNT + r"([^$\n]{0,60}?)\bto\b([^$\n]{0,40})" + _AMOUNT + ")", re.I)
+
+
+def fix_doubled(text):
+    """"more than doubled, rising from $580 million to $1.11 billion" is +91%, not double (Norfolk Southern, 30 Dec 2026).
+    The two amounts of the sentence decide the word."""
+    def one(m):
+        a, b = (float(n.replace(",", "")) * _SCALE[u.lower() if u else None] for n, u in ((m[5], m[6]), (m[9], m[10])))
+        if not a:
+            return m[0]
+        want, ratio, how = _TIMES[m[2].lower()], b / a, (m[1] or "").lower()
+        above, near = how in ("more than", "over"), 0.93 * want <= ratio < want
+        if ratio >= want and (above or not how) or (how and not above and 0.93 * want <= ratio <= 1.07 * want):
+            return m[0]
+        if near:
+            return f"nearly {m[2].lower()}"
+        return f"rose by {100 * (ratio - 1):.0f}%" if ratio > 1 else m[0]
+    return _DOUBLED.sub(one, text)
 
 
 _DECIMAL_THOUSAND = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})*\.\d)\s*thousand\b(?:\s*\([^()]*\$[^()]*\))?", re.I)
@@ -917,7 +1029,7 @@ def fix_decimal_units(text, sources):
     """"$539.9 thousand" for a 539.9 in a table in millions (Domino's 2021, 29 Dec 2026). A filing prints dollars in thousands
     without decimals, so such a figure that stands in a passage is in millions, whatever unit the passage was given. It
     stays when a passage itself writes "539.9 thousand"."""
-    passages = " ".join(s.get("text") or "" for s in sources if s.get("type") != "structured")
+    passages = " ".join(all_text(s) for s in sources if s.get("type") != "structured")
 
     def one(m):
         figure = r"(?<![\d.,])" + re.escape(m.group(1)) + r"(?!\d)"
@@ -1155,7 +1267,7 @@ def sec_figures():
 
 
 def asked_years(retriever, question):
-    years = {int(y) for y in retriever.YEAR_PATTERN.findall(question)}
+    years = {int(y) for y in retriever.YEAR_PATTERN.findall(company_names.no_standard_numbers(question))}
     return years | {2000 + int(y) for y in re.findall(r"\bFY\s?'?(\d{2})\b", question, re.I)}      # "FY24" -> 2024
 
 
@@ -1460,11 +1572,37 @@ def answer_free(retriever, cache, question, k=5, only_model=None):
     if prep["prompt"] is None:
         return prep["entry"]
     if prep["cached_text"] is not None:
-        return finish(prep, cache, prep["cached_text"], prep["cached_model"], True)
+        return with_details(finish(prep, cache, prep["cached_text"], prep["cached_model"], True), None, cache, None)
     return None
 
 
+def with_details(entry, client, cache, chain):
+    """details.py: what the cited passages also say about the question. Without a chain only a saved second part is added."""
+    def generate(prompt):
+        try:
+            return chain.generate(client, prompt, system=details.SYSTEM, log=lambda m: print(f"    ({m})"))[1] if chain else None
+        except (DailyQuota, TooLarge, NetworkDown):
+            return None
+    if entry.get("model") in ("front door", None) or not any(s["tag"][0] == "S" for s in entry.get("sources") or []):
+        return entry
+    t0, first = time.time(), dict(LAST_CALL)
+    key = lambda p: hashlib.sha256(f"details\x00{entry['model']}\x00{details.SYSTEM}\x00{p}".encode("utf-8")).hexdigest()
+    details.add(entry, generate, lambda p: (cache.get(key(p)) or {}).get("text"), lambda p, t: cache.put(key(p), {"text": t}),
+                passage_text, source_head, lambda t: clean_answer(t, entry["sources"]))
+    LAST_CALL.clear()
+    LAST_CALL.update(first)
+    entry["citations"] = [{"tag": s["tag"], "company": s["company"], "year": s["year"], "type": s["type"], "page": page_str(s["pages"]),
+                           "section": s["section"]} for s in cited_sources(entry["answer"], entry["sources"])]
+    entry["seconds"] = round((entry.get("seconds") or 0) + time.time() - t0, 2)
+    return entry
+
+
 def answer_one(retriever, client, cache, chain, question, k=5):
+    """The direct answer, then its second part (details.py)."""
+    return with_details(direct_answer(retriever, client, cache, chain, question, k), client, cache, chain)
+
+
+def direct_answer(retriever, client, cache, chain, question, k=5):
     about = about_data(retriever, question)           # coverage first: "which companies do you cover?"
     if about is not None:
         return about
@@ -1554,6 +1692,8 @@ def show_source(entry, i):
     print("Section:", s["section"])
     print("-" * 74)
     print(s["text"])
+    for p, t in s.get("printed") or []:
+        print(f"\n(as printed on page {p}, given to the model too)\n{t}")
     print("-" * 74)
 
 
