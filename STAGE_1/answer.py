@@ -28,6 +28,7 @@ import hashlib
 import json
 import os
 import re
+import ssl
 import sqlite3
 import sys
 import time
@@ -828,10 +829,12 @@ def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=Non
         raise Busy(tag + model, 10)
     except urllib.error.URLError as e:
         reason = str(e.reason)
+        if isinstance(e.reason, ssl.SSLError):               # a damaged packet, not a missing connection: ask again
+            raise Busy(tag + model, 5)
         if "timed out" in reason:
             raise Busy(tag + model, 10)
         raise NetworkDown(reason[:120])
-    except (http.client.HTTPException, ConnectionError):  # the server dropped the connection mid-way: a transient fault
+    except (http.client.HTTPException, ConnectionError, ssl.SSLError):  # the server dropped the connection mid-way: a transient fault
         raise Busy(tag + model, 5)
 
 
@@ -840,7 +843,7 @@ def call_groq(key, model, prompt, system=SYSTEM_PROMPT, base=GROQ_URL, max_token
     try:
         with _groq_open(key, model, prompt, system, False, base, max_tokens, timeout) as r:
             data = json.loads(r.read().decode("utf-8"))
-    except (http.client.HTTPException, ConnectionError, json.JSONDecodeError, TimeoutError):
+    except (http.client.HTTPException, ConnectionError, ssl.SSLError, json.JSONDecodeError, TimeoutError):  # SSL: 9 of 110 with 6 at a time
         # TimeoutError: the connection opened but the reply stopped mid-way (slow network); retry like a busy model
         raise Busy(("or:" if base == OPENROUTER_URL else "groq:") + model, 5)
     LAST_CALL.clear()
