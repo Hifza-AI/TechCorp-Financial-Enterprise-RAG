@@ -472,6 +472,13 @@ Target, Lowe's, Dollar General and Home Depot name a year by the year it starts 
 **D6: The automatic answer check misses rounded numbers** · Impact: Evaluation · Status: Known
 `eval_answers.py` looks for the gold number in the answer, so "$3.26 billion" does not match 3,257, and "$41.687 billion" does not match 41,687. On the first 30 new questions it reported 23/30; reading the answers gave 30/30. Reported figures use the hand-checked count, and the option `--judge` checks by meaning.
 
+**D7: Summaries of whole filings are not used** · Impact: Answers about many years · Status: Decided (30 Dec 2026)
+`summarize.py` writes one summary per 10-K, meant to explain why results moved over many years. Thirty summaries of version 1 were read: Amazon's operating income of 2019 "fell" (it rose from $12.4B to $14.5B), 3M's sales of 2019 "grew 0.6%" (they fell 1.9%), fourth-quarter growth stood as the year's, and every sentence with a dollar amount was lost, among them Adobe's agreement to buy Figma. Version 2 fixed all of these: Python compares rose or fell with the SEC table, results carry no figures, and events stay without their amount.
+
+Five summaries of version 2 were then read, and what looked doubtful was checked in the SEC data and the filings. No direction contradicted the SEC table and no big event was lost to an amount, but the reasons were still not reliable. Adobe's lower net income of 2022 was blamed on currencies (operating income rose; the tax provision went from $883M to $1,252M). 3M's higher net income of 2018 was credited to a legal charge. Darden "opened 159" restaurants in 2017 (19 net new ones, and 140 came with Cheddar's). The check against the passages also removed parts that were right (Olive Garden and LongHorn; Amazon's North America and International), and four Darden sentences had a hole where an amount had stood. Giving wrong reasons with a page number is worse than giving none, so the answers do not use them.
+
+Today the analyst takes its numbers from ten years and its reasons from the latest filing only. If questions about many years need reasons, the plan is to search each year's filing for that question, so that every reason comes from a passage and not from a summary of it.
+
 ---
 
 ## 11. Analyst (top 5, comparison, "should I invest?")

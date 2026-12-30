@@ -46,7 +46,7 @@ Financial filings are long (100–300 pages each), heavily tabular, and formatte
 | 19 | Query understanding: intent, companies, sectors, metrics, years (rules + LLM, validated) | ✅ Complete | `query_understanding.py` |
 | 20 | Agent: routes a question to sector ranking, company analysis, comparison or advice | ✅ Complete | `agent.py` |
 | 21 | Data health audit of every company (gaps, stale years, impossible numbers) | ✅ Complete | `data_health.py` |
-| 22 | Per-filing summaries (map-reduce, cited) | 🟡 Code done, run pending | `summarize.py` |
+| 22 | Per-filing summaries (map-reduce, cited) | ⏸ Built and tested, not used: the reasons they give are not reliable enough ([D7](STAGE_1/known_limitations.md)) | `summarize.py` |
 | 23 | Analyst-style answer: verdict, figures and method written by Python, reasons quoted from the 10-K, risks by the model ([limits](STAGE_1/known_limitations.md)) | ✅ Complete | `analyst.py`, `eval_analyst.py` |
 | 24 | New UI for the analyst (sections, table, stance badges, sources) | ⏳ Next | |
 
