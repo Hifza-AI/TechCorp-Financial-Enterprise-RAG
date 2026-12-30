@@ -109,3 +109,7 @@ def test_the_unit_is_written_once(monkeypatch):
 
 def test_table_values_in_brackets_are_no_citations():
     assert A.clean_answer("It falls by $4.0 million [(4.0)] [S1], then no effect [-] [S1].") == "It falls by $4.0 million [S1], then no effect [S1]."
+
+
+def test_the_introduction_names_the_real_number_of_companies():
+    assert f"{A.N_COMPANIES} US public companies" in A.ABOUT_TEXT and "60 questions about the first 50 companies" in A.ABOUT_TEXT

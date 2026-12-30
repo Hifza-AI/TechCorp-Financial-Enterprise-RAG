@@ -1435,11 +1435,11 @@ FOLLOW_UP = re.compile(r"^\s*(?:and|also|what about|how about|aur|uska|uski|iska
 ACROSS = re.compile(r"\b(?:which compan(?:y|ies)|kaun ?si company|kaunsi company|konsi company|sab se (?:bari|bara|zyada)"
                     r"|sabse (?:bari|bara)|all (?:the )?companies|across (?:all )?companies|among (?:all|the) companies)\b", re.I)
 
-ABOUT_TEXT = ("I answer questions about the annual reports (Form 10-K) of 50 US public companies, fiscal 2016-2026. "
+ABOUT_TEXT = (f"I answer questions about the annual reports (Form 10-K) of {N_COMPANIES} US public companies, fiscal 2016-2026. "
               "Answers come from the filings themselves: every claim cites a passage or a figure checked against the "
-              "SEC's XBRL data, and the cited page opens next to the answer. On a held-out test set of questions written "
-              "before the run, 88.3% of answers were correct, and RAGAS rated their faithfulness to the sources at "
-              "97.9%. Built as a "
+              "SEC's XBRL data, and the cited page opens next to the answer. On a held-out test set of 60 questions about the "
+              "first 50 companies, written before the run, 88.3% of answers were correct, and RAGAS rated their "
+              "faithfulness to the sources at 97.9%. Built as a "
               "final year project (BS IT, Emerson University Multan). Try: "
               "\"What was Apple's revenue in 2024?\" or \"Compare Nike and Costco net income in 2024.\"")
 
