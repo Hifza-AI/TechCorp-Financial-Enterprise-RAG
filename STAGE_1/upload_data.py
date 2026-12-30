@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-PARTS = ["vector_store/**", "facts.db", "printed_tables.db", "data/pdfs/**"]
+PARTS = ["vector_store/**", "facts.db", "printed_tables.db", "reasons.db", "data/pdfs/**"]
 
 
 def size_of(paths):

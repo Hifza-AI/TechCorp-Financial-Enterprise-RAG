@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import analyst as AY  # noqa: E402
+import why as WY  # noqa: E402
 import answer as A  # noqa: E402
 import query_understanding as Q  # noqa: E402
 import pages  # noqa: E402
@@ -197,6 +198,8 @@ class Backend:
         with self.lock:
             entry = self.analyst(question)
             if entry is None:
+                entry = self.why(question)
+            if entry is None:
                 entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, question, k)
         self._log(question, entry)
         return entry
@@ -216,6 +219,16 @@ class Backend:
                              llm=self.qllm, log=lambda m: log.info(m))
         except Exception as e:                 # noqa: BLE001  -- the ordinary pipeline still answers
             log.warning("analyst failed, ordinary answer instead: %s", e)
+            return None
+
+    def why(self, question):
+        """"Why did profit fall?", "what happened in five years?" about one company -> why.py; else None."""
+        if self.agent is None:
+            return None
+        try:
+            return WY.answer(question, self.retriever, self.client, self.chain, self.cache, self.agent, log=lambda m: log.info(m))
+        except Exception as e:                 # noqa: BLE001  -- the ordinary pipeline still answers
+            log.warning("why failed, ordinary answer instead: %s", e)
             return None
 
     def ask_free(self, question, k=5):
