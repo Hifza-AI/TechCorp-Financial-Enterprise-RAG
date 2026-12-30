@@ -164,12 +164,38 @@ def test_dollar_amounts_are_removed_percentages_kept():
     assert len(gone) == 4 and any("$327 billion" in g for g in gone)
 
 
+def with_text(filing, text):
+    chunks = json.loads(filing.read_text(encoding="utf-8"))
+    chunks[4]["text"] = text
+    filing.write_text(json.dumps(chunks), encoding="utf-8")
+
+
 def test_summary_records_removed_amounts(filing, tmp_path):
+    with_text(filing, "We repurchased $172,857 of stock. Dividends rose 10%.")
     bad = json.dumps({"capital": [{"text": "Repurchased $172,857 of stock.", "c": [5]},
                                   {"text": "Dividends rose 10%.", "c": [5]}]})
     _, s = SM.summarize_filing(filing, fake_llm([bad]), out_dir=tmp_path / "summaries")
     assert [p["text"] for p in s["capital"]] == ["Dividends rose 10%."]
-    assert "$172,857" in s["removed_amounts"][0]
+    assert "$172,857" in s["removed_amounts"][0] and s["removed_points"] == []
+
+
+def test_points_need_the_passage_they_cite(filing, tmp_path):
+    with_text(filing, "Sales rose 14% on aftermarket demand for aircraft engines.")
+    said = json.dumps({"year_story": [{"text": "Sales rose 14% on aftermarket demand.", "c": [5]}, {"text": "Sales rose 41% on aftermarket demand.", "c": [5]},
+                                      {"text": "Sales rose on aftermarket demand.", "c": []}, {"text": "Workers celebrated generous Christmas bonuses.", "c": [5]}],
+                       "risks": [{"text": "NEW: Supply chain disruption could hurt deliveries.", "c": [3]}]})
+    _, s = SM.summarize_filing(filing, fake_llm([said]), out_dir=tmp_path / "summaries")
+    assert [p["text"] for p in s["year_story"]] == ["Sales rose 14% on aftermarket demand."] and len(s["risks"]) == 1
+    assert len(s["removed_points"]) == 3 and s["removed_points"][0].startswith("year_story: Sales rose 41%")
+
+
+def test_page_shows_points_with_their_pages(filing, tmp_path):
+    _, s = SM.summarize_filing(filing, fake_llm([GOOD]), out_dir=tmp_path / "summaries")
+    s["removed_points"] = ["risks: <b>x</b>"]
+    SM.make_page([s], tmp_path / "p.html")
+    page = (tmp_path / "p.html").read_text(encoding="utf-8")
+    assert "Woodward Inc, 10-K 2025" in page and "Sales rose on aftermarket demand. <span>p. 45</span>" in page
+    assert "Taken out by Python (1)" in page and "&lt;b&gt;x" in page
 
 
 def test_prompt_forbids_dollar_amounts():
