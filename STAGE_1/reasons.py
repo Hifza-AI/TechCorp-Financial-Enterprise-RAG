@@ -70,7 +70,7 @@ _GENERAL = re.compile(r"\b(?:results? of operations|consolidated|overview|execut
                       r"comparison|compared|versus|vs|fiscal|year ended|operating results|income statement|statements? of (?:income|operations|earnings))\b", re.I)
 
 
-_NOT_HERE = re.compile(r"\bitem\s*1a\b|\bnotes? to (?:the )?(?:consolidated )?financial|\bnotes to consolidated|\bnote\s*\d+\b|significant accounting policies|report of independent", re.I)
+_NOTES = re.compile(r"\bnotes? to (?:the )?(?:consolidated )?financial|\bnotes to consolidated|\bnote\s*\d+\b|significant accounting policies|report of independent", re.I)
 
 
 def heading(section):
@@ -99,10 +99,11 @@ def is_whole(text):
 
 
 def own_year(found, year):
-    """The year the filing itself calls "this year": the latest one that a good part of its sentences names."""
+    """The year the filing itself calls "this year": the latest one that they name at least half as
+    often as any other (Dollar General 2021 says "2020" 23 times and "2021", its outlook, 9 times)."""
     named = collections.Counter(max(ys) for ys in found if ys)
     near = {y: n for y, n in named.items() if abs(y - year) <= 1}
-    return max((y for y, n in near.items() if n >= 0.15 * sum(near.values())), default=year)
+    return max((y for y, n in near.items() if n >= 0.5 * max(near.values())), default=year)
 
 
 def direction(head):
@@ -116,6 +117,7 @@ def reasons_of(passages, year):
     this = own_year([[int(y) for y in _YEAR.findall(s)] for _, _, xs in rows for s in xs if CAUSE.search(s)], int(year))
     out, seen = [], set()
     for pages, sec, xs in rows:
+        notes = bool(_NOTES.search(sec))
         head_years = [int(y) for y in _YEAR.findall(heading(sec))]
         told, subject, before = max(head_years, default=None), None, ""
         for s in xs:
@@ -126,6 +128,10 @@ def reasons_of(passages, year):
             refers = bool(_REFERS.match(s))
             line = (subject if refers and not line_of(said) else line_of(said)) or (line_of(heading(sec)) if m else None)
             moved = direction(said) or (direction(before) if refers else "")
+            # Under the notes most hits were accounting rules (7 of 60). But in 10-Ks of PepsiCo, FedEx, RTX and Estee Lauder the whole
+            # discussion hangs under "Report of Independent Registered Public Accounting Firm": there a sentence needs a percentage or a year.
+            if notes and not re.search(r"\d\s?%|\bpercent\b|\bbasis points\b|\b(?:in|for|during|to|from) (?:fiscal )?20\d\d\b", s + (before if refers else "")):
+                m = None
             if m and line and moved and not (told and told < this) and not _QUARTER.search(s) and not _DEFINES.search(said):
                 key = re.sub(r"\W+", "", s.lower())
                 if key not in seen:
@@ -143,12 +149,12 @@ def reasons_of(passages, year):
 def discussion(path):
     """([(pages, section, text)] of a filing, its company and year). All text is read, not only what stands under "Management's
     Discussion": in 11 of 81 filings that heading was not recognised (Nike 2025: 12 of its passages). Left out are the risk factors, which
-    say what could happen and not what did, and the notes to the statements, where most hits were accounting rules (7 of 60)."""
+    say what could happen and not what did. For the notes to the statements see reasons_of()."""
     chunks = json.loads(Path(path).read_text(encoding="utf-8"))
     out = []
     for c in chunks:
         sec = SM.section_of(c)
-        if c.get("chunk_type") == "text" and not SM.QUARTER.search(sec) and not _NOT_HERE.search(sec):
+        if c.get("chunk_type") == "text" and not SM.QUARTER.search(sec) and not re.search(r"\bitem\s*1a\b", sec, re.I):
             out.append(([int(p) for p in (c.get("page_numbers") or []) if str(p).isdigit()], sec, " \n".join(str(c.get("text", "")).splitlines())))
     return out, {"company": chunks[0].get("company") if chunks else "", "year": chunks[0].get("year") if chunks else 0}
 

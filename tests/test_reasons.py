@@ -61,7 +61,7 @@ def chunk(sec, text, pages):
 def test_build_report_and_show(tmp_path):
     why = "Net sales increased 5% in 2025 due to higher prices across all products."
     chunks = [chunk("PART II > Item 7 > Net sales", why, [30]), chunk("Overview", why, [3]), chunk("PART I > Item 1A. Risk Factors", why.replace("5%", "6%"), [12]),
-              chunk("Item 8 > Note 14 Income taxes", "Income tax expense increased in 2025 due to a new rule on assets.", [80]),
+              chunk("Item 8 > Note 14 Income taxes", "Revenue is recognised as sales increase because of a new rule on assets.", [80]),
               chunk("PART II > Item 7 > Fourth quarter", "Net sales increased 9% due to a new product line.", [40])]
     f = tmp_path / "Acme_2025_10K_chunks.json"
     f.write_text(json.dumps(chunks), encoding="utf-8")
@@ -71,3 +71,16 @@ def test_build_report_and_show(tmp_path):
     RS.show("acme", 2025, db=tmp_path / "r.db", log=said.append)
     text = "\n".join(said)
     assert "1 filings, 1 reasons" in text and f"p. 30 up   {why}" in text and not list(tmp_path.glob("*.part"))
+
+
+def test_a_discussion_that_hangs_under_the_notes_is_read():
+    # PepsiCo, FedEx, RTX, Estee Lauder: "Report of Independent Registered Public Accounting Firm > PBNA"
+    sec = "Item 8 > Report of Independent Registered Public Accounting Firm > PBNA"
+    assert len(got("Net revenue increased 4%, primarily driven by effective net pricing.", sec=sec)) == 1
+    assert got("Net revenue increases are recorded because of the passing of control.", sec=sec) == []
+
+
+def test_an_outlook_year_is_not_the_filings_own_year():
+    # Dollar General 2021 calls its year 2020 and gives plans for 2021
+    past = [f"Net sales increased in 2020 due to {x}." for x in ("new stores", "higher prices", "more traffic", "larger baskets")]
+    assert len(got(*past, "Costs of sales increased for 2021 due to new wages.", year=2021)) == 5
