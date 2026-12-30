@@ -481,7 +481,7 @@ def contradicts(text, change):
         verb = rf"\s+(?:\w+ly |also |slightly |again )?(?:{wrong})\b"
         if re.search(start + SUBJECTS[m] + verb, text.strip(), re.I):
             return m
-        if m == "net_income" and re.search((r"\b(?:lower|decreased|reduced|declining)" if a > b else r"\b(?:higher|increased|rising|stronger)") + r" net (?:income|earnings)\b", text, re.I):
+        if m == "net_income" and re.search((r"\b(?:lower|declining)" if a > b else r"\b(?:higher|rising|stronger)") + r" net (?:income|earnings)\b", text, re.I):
             return m
     return None
 

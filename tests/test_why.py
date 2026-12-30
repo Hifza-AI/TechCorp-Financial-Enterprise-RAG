@@ -31,6 +31,9 @@ class Chain:
     def __init__(self, says=GOOD):
         self.says, self.prompts = says, []
 
+    def current(self):
+        return "fake"
+
     def generate(self, client, prompt, system=None, log=None):
         self.prompts.append(prompt)
         return "fake", self.says
@@ -142,9 +145,11 @@ def test_what_decides_when_operating_income_goes_the_other_way():
     new = {"revenue": 17606 * M, "operating_income": 6098 * M, "net_income": 4756 * M}
     change = {m: (new[m], old[m]) for m in old}
     said = W.decisive(W.parts_of(old, new, (883 * M, 1252 * M)), change)
-    assert said.startswith("Operating income rose") and "net income down is income tax (-$369.0 million)" in said
+    assert said.startswith("The biggest effect came from income tax: it took $369.0 million, while operating income (sales less operating costs) added $296.0 million")
     boeing = {m: (DATA[2019][m] * M, DATA[2018][m] * M) for m in DATA[2018]}
-    assert W.decisive(W.parts_of({k: v[1] for k, v in boeing.items()}, {k: v[0] for k, v in boeing.items()}, None), boeing) is None
+    said = W.decisive(W.parts_of({k: v[1] for k, v in boeing.items()}, {k: v[0] for k, v in boeing.items()}, None), boeing)
+    assert said.startswith("The biggest effect came from operating income (sales less operating costs): it took $13.96 billion")
+    assert W.decisive([], change) is None and "profit before tax" in W.decisive([("sales", 1, 2, 1)], {"net_income": (2, 1)})
 
 
 def test_one_wrong_sentence_does_not_take_the_paragraph_with_it(agent):
@@ -152,3 +157,57 @@ def test_one_wrong_sentence_does_not_take_the_paragraph_with_it(agent):
     says = GOOD.replace("Net income rose in the end. The loss", "Charges came to $14.5 billion. 2019 was a one-off ke kaaran. The loss")
     text = ask(agent, chain=Chain(says))["answer"]
     assert "14.5" not in text and "2019 was a one-off ki wajah se. The loss hangs" in text
+
+
+def test_strict_on_facts_not_on_the_conclusion(agent):
+    says = GOOD.replace("Net income rose in the end.", "If deliveries return, net income should rise again. Charges of $10.3 billion and $4.2 billion make $14.5 billion.")
+    text = ask(agent, chain=Chain(says))["answer"]
+    assert "net income should rise again" in text and "$14.5 billion" not in text          # the two parts are in no source either
+    given = {10.3, 4.2, 373.0, 232.4}
+    assert W.worked_out("14.5", "Charges of $10.3 billion and $4.2 billion make $14.5 billion.", "", given)
+    assert W.worked_out("140.6", "Net income was $373.0 million, up $140.6 million.", "- net income rose from $232.4 million to $373.0 million", given)
+    assert not W.worked_out("14.9", "Charges of $10.3 billion and $4.2 billion make $14.9 billion.", "", given)
+
+
+def test_tags_and_units_are_written_one_way():
+    assert W.tidy("Costs rose (S1, S4). Tax fell [ S2 ; D1 ]. More (D1, see breakdown in S14).") == "Costs rose [S1][S4]. Tax fell [S2][D1]. More [D1][S14]."
+    assert W.tidy("It grew (by 5% in S1 countries, mostly in the north of Europe and Asia).").count("[") == 0
+    assert W.tidy("Net income was $7,545.2 billion, not $7.55 billion.") == "Net income was $7,545.2 million, not $7.55 billion."
+
+
+def test_a_point_that_only_says_what_facts_say_needs_no_other_source(agent):
+    says = GOOD.replace("- **No source:** Boeing had bad luck.", "- **Sales:** Sales fell from $101.13 billion to $76.56 billion.\n- **Tax:** The passages do not explain the tax.")
+    text = ask(agent, chain=Chain(says))["answer"]
+    assert "to $76.56 billion. [D1]" in text and "do not explain the tax. [D1]" in text
+
+
+def test_every_company_gets_its_hardest_year(agent, monkeypatch, tmp_path, capsys):
+    import eval_why as EW
+    assert EW.hardest_year(agent.panel()["Boeing"]) == 2019 and EW.hardest_year({2019: {"revenue": 5, "net_income": 1}}) is None
+    q, = EW.questions(agent.panel())
+    assert q == {"company": "Boeing", "year": 2019, "question": "Why did Boeing's net income fall in 2019?"}
+    assert EW.look("Boeing", 2019, agent.panel()["Boeing"], agent.db) == ["no income tax in the data", "1 reasons for the main part (sales)"]
+    good = {"answer": "**Reasons**\n- a [S1]\n- b [S1]\n- c [S1]\n\n**What it means**\n" + "word " * 40, "citations": [{"tag": "S1"}]}
+    assert EW.marks_of(good) == [] and EW.marks_of({}) == ["no answer (question not taken)"]
+    assert "says that the filing does not explain it" in EW.marks_of({**good, "answer": good["answer"] + "The passages do not explain it."})
+    # the whole run with a fake model, two at a time
+    monkeypatch.setattr(EW, "OUT", tmp_path / "out" / "w.json")
+    monkeypatch.setattr(EW.AG, "Agent", lambda db: agent)
+    monkeypatch.setattr(EW.A, "load_env", lambda: None)
+    monkeypatch.setattr(EW.A, "make_client", lambda: None)
+    monkeypatch.setattr(EW.A, "build_chain", lambda c: Chain())
+    monkeypatch.setattr(EW.A, "Cache", lambda p: Cache())
+    monkeypatch.setattr(EW.R, "Retriever", lambda p: Empty())
+    monkeypatch.setattr(EW.sys, "argv", ["x", "run", "--parallel", "2"])
+    EW.main()
+    said = capsys.readouterr().out
+    assert "[1/1] Boeing" in said and "1 answers" in said and (tmp_path / "out" / "w.json").exists()
+
+
+def test_a_gain_of_last_year_that_is_gone(agent, monkeypatch):
+    # Emerson FY2024: the gain on the business sold in FY2023 did not come back (figures rounded)
+    monkeypatch.setattr(W.AY, "own_figures", lambda db, c, y: [{"concept": "IncomeLossFromDiscontinuedOperationsNetOfTax", "now": 0.35e9, "before": 10.9e9}])
+    old, new = {"revenue": 15.2e9, "net_income": 13.2e9}, {"revenue": 17.5e9, "net_income": 2.0e9}
+    parts = W.parts_of(old, new, (0.6e9, 0.4e9), W.sold_business("", "Emerson", 2024))
+    assert sum(p[3] for p in parts) == pytest.approx(-11.2e9)
+    assert W.decisive(parts, {"net_income": (2.0e9, 13.2e9)}).startswith("The biggest effect came from businesses sold or split off: it took $10.55 billion")
