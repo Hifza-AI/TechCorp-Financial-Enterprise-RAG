@@ -47,6 +47,15 @@ CAPS = {"NYT": "New York Times", "FIS": "Fidelity National Information Services"
 _APOS = re.compile(r"['’`´]")
 
 
+_ASU = re.compile(r"\bASUs?\b|\bAccounting Standards? Update", re.I)
+
+
+def no_standard_numbers(question):
+    """A question without the numbers of accounting standards: "ASU 2014-09" in a question about a 2017 10-K is no year. It
+    also asked for 2014 and was taken for a comparison of two years (Darden, 30 Dec 2026)."""
+    return re.sub(r"(?<!\d)(?:19|20)\d{2}-\d{2}(?!\d)", " ", question) if _ASU.search(question or "") else question or ""
+
+
 def strip_accents(text):
     return "".join(ch for ch in unicodedata.normalize("NFKD", text) if not unicodedata.combining(ch))
 
