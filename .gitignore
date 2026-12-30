@@ -26,6 +26,8 @@ STAGE_1/answer_cache.json
 answers_*.json
 STAGE_1/answer_cache_gemini.json
 STAGE_1/facts.db
+STAGE_1/summaries/
+STAGE_1/printed_tables.db*
 STAGE_1/xbrl/
 .pytest_cache/
 STAGE_1/.cache/
