@@ -127,3 +127,43 @@ def test_check_units_report():
     assert agree == {"tables": [1, 0], "guess": [0, 2]}
     assert none == [("Nobody", 2019)]
     assert ("Target", 2020, "guess", "thousands", "millions") in wrong
+
+
+# ---------- a table in millions inside a filing in thousands (Domino's 2021, found by hand on 29 Dec 2026) ----------
+STORES = ("Columns: 2021, 2020\nU.S. franchise royalties and fees -- 2021: 539.9, 2020: 503.2\nU.S. franchise advertising -- 2021: 479.5, 2020: 462.2\n"
+          "Total U.S. stores revenues -- 2021: 1,498.4, 2020: 1,451.0")
+STATEMENT = "Columns: 2021, 2020\nU.S. franchise royalties and fees -- 2021: 539,883, 2020: 503,196\nTotal revenues -- 2021: 4,357,373, 2020: 4,117,411"
+
+
+def dominos(text):
+    return src("Dominos Pizza", 2021, text)
+
+
+def test_a_table_with_decimals_is_in_millions(monkeypatch):
+    setup(monkeypatch, {("Dominos Pizza", 2021): "thousands", ("Ametek", 2021): "millions"})
+    assert A.source_unit(dominos(STORES)) == ("millions", "decimals")
+    assert A.source_unit(dominos(STATEMENT)) == ("thousands", "filing")
+    assert A.source_unit(dominos("Diluted EPS 13.54, tax rate 21.6, shares 37,691")) == ("thousands", "filing")
+    assert A.source_unit(src(text=STORES)) == ("millions", "filing")
+    p = A.build_prompt("q", [dominos(STORES)])
+    assert "1,498.4 means $1,498.4 million" in p and "in thousands" not in p
+
+
+def test_the_wrong_thousand_is_repaired(monkeypatch):
+    setup(monkeypatch, {("Dominos Pizza", 2021): "thousands"})
+    both = [dominos(STATEMENT), dominos(STORES)]
+    assert A.fix_decimal_units("revenue of **$539.9 thousand** [S2]", both) == "revenue of **$539.9 million** [S2]"
+    assert A.fix_decimal_units("$539.9 thousand ($0.54 million)", both) == "$539.9 million"
+    assert A.fix_decimal_units("a fee of $12.5 thousand", both) == "a fee of $12.5 thousand"            # not in the table
+    assert A.fix_filing_units("It was $539,883 [S1].", both) == "It was $539,883 thousand ($539.88 million) [S1]."
+
+
+def test_repaired_whatever_unit_the_passage_was_given(monkeypatch):
+    """The first repair looked for a table with 1,498.4 in it and missed the real passage (30 Dec 2026)."""
+    small = "U.S. franchise royalties and fees -- 2021: $539.9, 2020: 503.2"
+    for units in ({("Dominos Pizza", 2021): "thousands"}, {}):
+        setup(monkeypatch, units)
+        for text in (small, "(in thousands)\n" + small):
+            assert A.clean_answer("It was **$539.9 thousand** [S1].", [dominos(text)]) == "It was **$539.9 million** [S1]."
+    said = "The fee was $539.9 thousand in 2021."
+    assert A.fix_decimal_units(said, [dominos(said)]) == said

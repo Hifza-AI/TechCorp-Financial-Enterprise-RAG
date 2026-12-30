@@ -331,12 +331,24 @@ def units_from(con):
     return {**read, **sec}
 
 
+_ONE_DECIMAL = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{3})+\.\d(?![\d%])")
+_NO_DECIMAL = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,]|\.\d)")
+
+
+def in_millions_with_decimals(text):
+    """Does the passage print amounts like 1,498.4? A filing in thousands never does that in its statements: such a table of
+    its MD&A is in millions, and says so only above the first one (Domino's 2021, pages 36-37)."""
+    return len(_ONE_DECIMAL.findall(text or "")) > len(_NO_DECIMAL.findall(text or ""))
+
+
 def source_unit(s):
     """(unit, how): the passage's own heading first, else the filing's statement unit."""
     u = table_unit(s.get("text"))
     if u:
         return u, "heading"
     u = filing_units().get((s.get("company_key"), int(s["year"]) if str(s.get("year", "")).isdigit() else s.get("year")))
+    if u == "thousands" and in_millions_with_decimals(s.get("text")):
+        return "millions", "decimals"
     return (u, "filing") if u else (None, None)
 
 
@@ -448,6 +460,8 @@ def build_prompt(question, sources, compare=False):
         note = ""
         if how == "heading":
             note = f" | figures in {unit} of USD unless marked otherwise"
+        elif how == "decimals":
+            note = " | amounts with one decimal in this passage are in millions of USD: 1,498.4 means $1,498.4 million"
         elif how == "filing":
             note = (f" | this filing reports amounts in {unit} of USD: a bare amount such as $6,355 means "
                     f"$6,355 {unit[:-1]}, unless the passage says otherwise")
@@ -870,7 +884,8 @@ def clean_answer(text, sources=None):
     text = re.sub(r"\[([SD]\d+(?:\s*[,;]\s*[SD]\d+)+)\]",
                   lambda m: "".join(f"[{t}]" for t in re.findall(r"[SD]\d+", m.group(1))), text)
     text, _ = answer_math.check(text)                                       # sums and formulas the model wrote
-    return fix_d1_years(fix_filing_units(fix_units(text, known_values(sources or [])), sources or []), sources or [])
+    return fix_d1_years(fix_filing_units(fix_decimal_units(fix_units(text, known_values(sources or [])), sources or []), sources or []),
+                        sources or [])
 
 
 # Unit slips (docs/ISSUES.md I1): a table in thousands read as millions, e.g. "$45,183,036 million" for Netflix's
@@ -885,13 +900,31 @@ _RESTATED = re.compile(
 
 def _filing_unit_of(sources):
     """The one statement unit of the PDF sources (None if they disagree or are unknown)."""
-    units = {source_unit(s)[0] for s in sources if s.get("type") != "structured"} - {None}
+    found = [source_unit(s) for s in sources if s.get("type") != "structured"]
+    units = {u for u, how in found if how != "decimals"} - {None}           # those figures are repaired by fix_decimal_units
     return units.pop() if len(units) == 1 else None
 
 
 _BARE = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})+)(?!\d|,\d|\.\d|\s*(?:thousand|million|billion|per\b|a share|shares|[kmb]\b|%))", re.I)
 _BIG_MILLION = re.compile(r"\$\s?(\d{1,3}(?:,\d{3}){1,})\s*million\b", re.I)
 _SMALL_THOUSAND = re.compile(r"\$\s?(\d{1,3}(?:\.\d+)?)\s*thousand\b", re.I)
+
+
+_DECIMAL_THOUSAND = re.compile(r"\$\s?(\d{1,3}(?:,\d{3})*\.\d)\s*thousand\b(?:\s*\([^()]*\$[^()]*\))?", re.I)
+
+
+def fix_decimal_units(text, sources):
+    """"$539.9 thousand" for a 539.9 in a table in millions (Domino's 2021, 29 Dec 2026). A filing prints dollars in thousands
+    without decimals, so such a figure that stands in a passage is in millions, whatever unit the passage was given. It
+    stays when a passage itself writes "539.9 thousand"."""
+    passages = " ".join(s.get("text") or "" for s in sources if s.get("type") != "structured")
+
+    def one(m):
+        figure = r"(?<![\d.,])" + re.escape(m.group(1)) + r"(?!\d)"
+        if not re.search(figure, passages) or re.search(figure + r"\s*thousand", passages, re.I):
+            return m.group(0)
+        return f"${m.group(1)} million"
+    return _DECIMAL_THOUSAND.sub(one, text)
 
 
 def fix_filing_units(text, sources):
