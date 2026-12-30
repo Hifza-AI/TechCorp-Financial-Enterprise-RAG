@@ -143,7 +143,13 @@ DISPLAY_NAMES = {
 # These names are also common English words -- count them as companies only when capitalised (Block, Workday...)
 AMBIGUOUS = {"block", "workday", "southwest", "apple", "amazon", "meta", "graco", "intel", "nike", "cat"}
 # Do not make the first word an alias (too common): "union" (labor union), "home", "palo"...
-NO_FIRST_WORD = {"union", "home", "general", "united", "american", "first", "national"}
+# 30 Dec 2026: "new" was a name of the New York Times ("the new revenue standard" in a Darden question brought its filing
+# too), "best" of Best Buy, "take" of Take-Two. The names people do use ("take two", "old dominion") are in company_names.py.
+NO_FIRST_WORD = {"union", "home", "general", "united", "american", "first", "national", "new", "best", "old", "take", "live",
+                 "global", "western", "texas", "electronic", "dollar", "church"}
+# Names that are ordinary words in small letters: "target asset allocation" is not Target. In small letters they count only
+# when no other company is named, or beside another name ("compare walmart and target").
+SMALL_WORDS = {"target", "charter", "delta", "marathon", "square"}
 
 
 def display_name(company):
@@ -975,7 +981,7 @@ class Retriever:
         # possessive dropped ("Nike's" -> nike); accents removed ("Estée" -> estee). See company_names.py.
         qs = [f" {v} " for v in CN.normalize(query)]
         tick = self.features.get("tickers", True)
-        found = set()
+        found, small = set(), set()
         for a, ns in self.aliases.items():
             if a and any(re.search(r"\b" + re.escape(a) + r"\b", q) for q in qs):
                 if a in getattr(self, "_upper_only", ()):           # "PH" yes, "ph" / "Ph" no
@@ -984,8 +990,13 @@ class Retriever:
                 elif a in AMBIGUOUS and not re.search(r"\b(?:" + re.escape(a.capitalize()) + "|" + re.escape(a.upper()) + r")\b", query):
                     if not (tick and re.search(r"\b" + re.escape(a) + r"['’]s\b", query, re.I)):
                         continue                     # "block of shares" -> not the Block company;  "nike's" -> Nike
+                elif a in SMALL_WORDS and not re.search(r"\b(?:" + a.capitalize() + "|" + a.upper() + r")\b|\b" + a + r"['’]s\b"
+                                                        r"|(?:\b(?:and|or|vs\.?|versus|than|with)|,)\s+" + a + r"\b(?!\s+[a-z]+ing\b)|\b"
+                                                        + a + r"\s+(?:and|or|vs\.?|versus)\b", query):
+                    small |= ns
+                    continue
                 found |= ns
-        return found
+        return found or small
 
     def _detect_company(self, query):          # legacy name (one company or None)
         f = self._detect_companies(query)
@@ -1194,7 +1205,7 @@ class Retriever:
             unknown = self._unknown_subject(query)
             if unknown:
                 return NONE(f"No indexed data for '{unknown}'.")
-        years = {int(y) for y in self.YEAR_PATTERN.findall(query)} | {2000 + int(y) for y in self.FY_SHORT.findall(query)}
+        years = {int(y) for y in self.YEAR_PATTERN.findall(CN.no_standard_numbers(query))} | {2000 + int(y) for y in self.FY_SHORT.findall(query)}
         if year:
             years = {int(year)}
         recency_rx = self.RECENCY_V2 if F["recency"] else self.RECENCY_KEYWORDS
