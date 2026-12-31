@@ -26,6 +26,7 @@ Every number is "as originally reported": what that year's 10-K printed (not res
 value: in USD (EPS: USD per share).
 """
 import argparse
+import csv
 import re
 import sqlite3
 import time
@@ -340,6 +341,11 @@ def build(db):
             rows[(comp, fy, "cash")] = (v, "sec_only", "sec", files[(comp, fy)], None, None, None, None,
                                         concept, sec_url(cik.get(comp), a), f"computed from the SEC: {how}")
 
+    for key, (value, page) in hand_checked().items():
+        r = rows.get(key)
+        if r and r[2] == "pdf" and r[0] and matches(r[0], value, key[2]):
+            rows[key] = (r[0], "pdf_verified") + r[2:10] + (f"read by a person in the PDF, page {page}",)
+
     # sanity guard: a PDF-only number more than 5x away from the company's SEC numbers (same metric) -> pdf_suspect
     # (e.g. Boeing "total assets" taken from a small segment balance sheet, which passes its own checks)
     suspect = unit_fixed = 0
@@ -381,6 +387,116 @@ def build(db):
           f"prior-year comparatives {priors}, "
           f"PDF row differs from the standard concept {standard_differs})")
     report(db)
+
+
+# ---------------------------------------------------------------- figures checked by hand, and what a rebuild changed
+
+HAND = Path(__file__).resolve().parent / "hand_checked.csv"
+_LIKE_REVENUE = re.compile(r"^RevenueFromContract")
+
+
+def hand_checked():
+    """{(company, year, metric): (value, page)}: figures that a person has read in the PDF, because the SEC data lack them."""
+    if not HAND.exists():
+        return {}
+    with open(HAND, newline="", encoding="utf-8") as f:
+        return {(r["company"], int(r["fiscal_year"]), r["metric"]): (float(r["value"]), r["page"]) for r in csv.DictReader(f)}
+
+
+def confirm(db, company, year, metric, printed, page):
+    """A person has read `printed` (as it stands in the PDF, "21,865") on `page`. Counts only when our number from the PDF is the same."""
+    con = sqlite3.connect(db)
+    comp, metric = resolve_company(con, company), resolve_metric(metric)
+    row = con.execute("SELECT value, status, pdf_value_text FROM financials WHERE company=? AND fiscal_year=? AND metric=?", (comp, year, metric)).fetchone()
+    if not row or row[0] is None:
+        raise SystemExit(f"No number for {comp} FY{year} {metric}")
+    if row[1] in SEC_STATUSES:
+        raise SystemExit(f"{comp} FY{year} {metric} is checked against the SEC already: {fmt(row[0], metric)}")
+    if not matches(float(printed.replace(",", "").strip("$ ")), row[0], metric):
+        raise SystemExit(f"Not the same: you read {printed}, our number is {fmt(row[0], metric)} (\"{row[2]}\"). Nothing was changed.")
+    new = not HAND.exists()
+    with open(HAND, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new:
+            w.writerow(["company", "fiscal_year", "metric", "value", "page"])
+        w.writerow([comp, year, metric, row[0], page])
+    con.execute("UPDATE financials SET status='pdf_verified', note=? WHERE company=? AND fiscal_year=? AND metric=?", (f"read by a person in the PDF, page {page}", comp, year, metric))
+    con.commit()
+    con.close()
+    print(f"{comp} FY{year} {metric}: {fmt(row[0], metric)} is confirmed (PDF page {page}) and is used in the analysis now.")
+
+
+def doubts(db, since=2019):
+    """Years in which we serve the SEC's "contracts with customers" although the filing prints a larger total: rent, interest or other
+    revenue may be missing, as with American Express."""
+    con = sqlite3.connect(db)
+    out = []
+    for c, y, v, concept, ours in con.execute("SELECT f.company, f.fiscal_year, f.value, f.xbrl_concept, v.our_value FROM financials f JOIN validation v USING(company, fiscal_year, metric) "
+                                              "WHERE metric = 'revenue' AND fiscal_year >= ? AND f.value > 0 AND v.our_value IS NOT NULL", (since,)):
+        x = next((abs(ours) * k / v for k in (1, 1e3, 1e6, 1e9) if 0.2 < abs(ours) * k / v < 5), None)
+        if _LIKE_REVENUE.match(concept or "") and x and 1.02 < x:
+            out.append((c, y, v, x * v))
+    con.close()
+    print(f"\n{len(out)} years where the filing prints a larger revenue than the SEC number we serve:")
+    for c, y, v, x in sorted(out):
+        print(f"  {c} FY{y}: we serve {fmt(v, 'revenue')}, the PDF row says {fmt(x, 'revenue')}")
+    return out
+
+
+def rebuild(db):
+    """validate_xbrl run + build, and then every number that is different from before. The old table stays as financials_old
+    ("undo" brings it back)."""
+    import validate_xbrl as V
+    con = sqlite3.connect(db)
+    if con.execute("SELECT COUNT(*) FROM financials").fetchone()[0]:       # empty after a stopped build: the older copy is the good one
+        con.executescript("DROP TABLE IF EXISTS financials_old; CREATE TABLE financials_old AS SELECT * FROM financials;")
+    con.close()
+    V.run(db)
+    build(db)
+    differences(db)
+    doubts(db)
+
+
+def differences(db):
+    con = sqlite3.connect(db)
+    old, new = ({(c, y, m): (v, s) for c, y, m, v, s in con.execute(f"SELECT company, fiscal_year, metric, value, status FROM {t}")}
+                for t in ("financials_old", "financials"))
+    con.close()
+    same = lambda a, b: a == b or (a and b and None not in (a[0], b[0]) and abs(a[0] - b[0]) <= 1e-6 * max(abs(a[0]), 1) and a[1] == b[1])
+    changed = [k for k in sorted(old.keys() | new.keys()) if not same(old.get(k), new.get(k))]
+    print(f"\n{len(changed)} numbers are different from before (of {len(new):,}):")
+    show_ = lambda r, m: "nothing" if r is None else f"{fmt(r[0], m)} [{r[1]}]"
+    for k in changed[:80]:
+        print(f"  {k[0]} FY{k[1]} {k[2]}: {show_(old.get(k), k[2])} -> {show_(new.get(k), k[2])}")
+    return changed
+
+
+def undo(db):
+    con = sqlite3.connect(db)
+    con.execute("DELETE FROM financials")
+    con.execute("INSERT INTO financials SELECT * FROM financials_old")
+    con.commit()
+    con.close()
+    print("The table is as it was before the last rebuild.")
+
+
+def look(db, company, year, words="revenue|sales|InterestIncome|NoninterestIncome"):
+    """What the SEC data and our table hold for one company and year: for a number that is missing or looks wrong."""
+    con = sqlite3.connect(db)
+    comp = resolve_company(con, company)
+    print(f"\n{comp} FY{year}, our table:")
+    for m, v, s, c, n, t, u, p, f in con.execute("SELECT metric, value, status, xbrl_concept, note, pdf_value_text, pdf_unit, page, file_name FROM financials WHERE company=? AND fiscal_year=? AND metric IN "
+                                     "('revenue','net_income','total_assets')", (comp, year)):
+        print(f"  {m}: {fmt(v, m)} [{s}] {c or ''} {n or ''}" + (f"  PDF: \"{t}\" {u or ''}, page {p}, {f}" if t else ""))
+    print("  the SEC's yearly figures:")
+    rows = con.execute("SELECT DISTINCT concept, value, start, end, accn FROM xbrl_facts WHERE company=? AND unit='USD' AND start IS NOT NULL AND substr(end,1,4) IN (?,?) "
+                       "AND julianday(end) - julianday(start) BETWEEN 300 AND 380", (comp, str(year), str(year + 1))).fetchall()
+    rows = [r for r in rows if re.search(words, r[0], re.I) and abs(r[1] or 0) > 1e9]
+    for c, v, s, e, a in sorted(rows, key=lambda r: (r[3], -abs(r[1])))[:14]:
+        print(f"  {s}..{e}  {fmt(v, 'revenue'):>18}  {c}  ({a})")
+    if not rows:
+        print("  none")
+    con.close()
 
 
 # ---------------------------------------------------------------- for the answer layer (import these)
@@ -890,10 +1006,24 @@ def main():
     s.add_argument("company")
     s.add_argument("metric")
     s.add_argument("year", nargs="?", type=int)
+    sub.add_parser("rebuild", help="validate and build again, then list every number that changed")
+    sub.add_parser("undo", help="back to the table before the last rebuild")
+    s = sub.add_parser("look", help="what the SEC data hold for one company and year")
+    s.add_argument("company")
+    s.add_argument("year", type=int)
+    sub.add_parser("doubts", help="revenue that may be only a part of the total")
+    s = sub.add_parser("confirm", help='a figure you have read in the PDF:  confirm L3Harris 2025 revenue "21,865" 45')
+    s.add_argument("company")
+    s.add_argument("year", type=int)
+    s.add_argument("metric")
+    s.add_argument("printed")
+    s.add_argument("page")
     a = ap.parse_args()
     if not Path(a.db).exists():
         raise SystemExit(f"Database not found: {a.db}")
-    {"build": lambda: build(a.db), "report": lambda: report(a.db),
+    {"build": lambda: build(a.db), "report": lambda: report(a.db), "rebuild": lambda: rebuild(a.db),
+     "undo": lambda: undo(a.db), "doubts": lambda: doubts(a.db),
+     "confirm": lambda: confirm(a.db, a.company, a.year, a.metric, a.printed, a.page), "look": lambda: look(a.db, a.company, a.year),
      "show": lambda: show(a.db, a.company, a.metric, a.year)}[a.cmd]()
 
 
