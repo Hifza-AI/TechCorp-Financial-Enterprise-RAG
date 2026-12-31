@@ -266,7 +266,7 @@ def like_for_like(db, company, rows, y):
     """Last year's figures as THIS year's filing shows them. 3M spun off its health care business in 2024: $32.68 billion of the old report
     against $24.57 billion of the new one looked like -25%, and the answer blamed weak demand; like for like sales were flat (30 Dec 2026)."""
     old, own = dict(rows.get(y - 1) or {}), AY.own_figures(db, company, y)
-    for m, words in (("revenue", re.compile(r"^(?:Revenue|SalesRevenue)")), ("operating_income", re.compile(r"^OperatingIncomeLoss$"))):
+    for m, words in (("revenue", re.compile(r"^(?:Revenue|SalesRevenue|RegulatedAndUnregulatedOperatingRevenue)")), ("operating_income", re.compile(r"^OperatingIncomeLoss$"))):
         now = rows[y].get(m)
         found = {f["before"] for f in own if words.search(f["concept"]) and f["before"] and AY.close(f["now"], now, 0.0005)}
         if old.get(m) and len(found) == 1 and not AY.close(next(iter(found)), old[m], 0.02):
