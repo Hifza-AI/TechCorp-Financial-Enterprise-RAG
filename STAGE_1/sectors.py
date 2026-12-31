@@ -94,6 +94,15 @@ ALIASES = {
                     "electrical equipment", "pumps", "water technology"],
 }
 
+# A narrower group than a sector: "beverages" means Coca-Cola and PepsiCo, not Nike and Clorox (30 Dec 2026)
+GROUPS = {
+    "Beverages": (("beverage", "beverages", "drinks", "soft drinks", "cola"), ("KO", "PEP")),
+    "Airlines": (("airline", "airlines"), ("DAL", "LUV", "UAL")),
+    "Railroads": (("railroad", "railroads", "railway", "railways"), ("CSX", "NSC", "UNP")),
+    "Computers": (("computer", "computers", "laptop", "laptops", "pc", "pcs"), ("AAPL", "DELL")),
+    "Coffee": (("coffee",), ("SBUX",)),
+}
+
 SCHEMA = """
 DROP TABLE IF EXISTS company_sectors;
 CREATE TABLE company_sectors(company TEXT PRIMARY KEY, ticker TEXT, cik INTEGER, sector TEXT,
@@ -125,6 +134,18 @@ def find_sectors(text):
                 found.append(sector)
                 break
     return found
+
+
+def find_group(text):
+    """(name, tickers) when the question names ONE narrow group and no other sector word; else None."""
+    low = (text or "").lower()
+    has = lambda words: any(re.search(rf"\b{re.escape(w)}\b", low) for w in words)
+    found = [(name, words, tickers) for name, (words, tickers) in GROUPS.items() if has(words)]
+    if len(found) != 1:
+        return None
+    name, words, tickers = found[0]
+    others = [w for ws in ALIASES.values() for w in ws if w not in words and w not in ("it", "ai")]
+    return None if has(others) else (name, tickers)
 
 
 def companies_in(sector, db="STAGE_1/facts.db"):
