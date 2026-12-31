@@ -33,9 +33,11 @@ from pathlib import Path
 
 # metric -> us-gaap concepts (first preferred). Companies use different concepts, hence a list.
 CONCEPTS = {
-    "revenue": ["Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax",
-                "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueNet", "SalesRevenueGoodsNet",
-                "RevenuesNetOfInterestExpense", "SalesRevenueServicesNet", "RevenueNet"],
+    # The totals come before "contracts with customers", which is only a part of the revenue of a lender (American Express: interest is
+    # missing, its net margin looked like 26% instead of 15%) and of a utility (NextEra: $25.8 billion instead of $27.41). 31 Dec 2026
+    "revenue": ["RevenuesNetOfInterestExpense", "Revenues", "RegulatedAndUnregulatedOperatingRevenue",
+                "RevenueFromContractWithCustomerExcludingAssessedTax", "RevenueFromContractWithCustomerIncludingAssessedTax",
+                "SalesRevenueNet", "SalesRevenueGoodsNet", "SalesRevenueServicesNet", "RevenueNet"],
     "gross_profit": ["GrossProfit"],
     "operating_income": ["OperatingIncomeLoss"],
     "net_income": ["NetIncomeLoss", "ProfitLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"],
