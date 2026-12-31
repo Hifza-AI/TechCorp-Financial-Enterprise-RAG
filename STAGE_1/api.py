@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import analyst as AY  # noqa: E402
+import sector_math as SX  # noqa: E402
 import why as WY  # noqa: E402
 import answer as A  # noqa: E402
 import query_understanding as Q  # noqa: E402
@@ -196,13 +197,25 @@ class Backend:
 
     def ask(self, question, k=5):
         with self.lock:
-            entry = self.analyst(question)
+            entry = self.sector(question)
+            if entry is None:
+                entry = self.analyst(question)
             if entry is None:
                 entry = self.why(question)
             if entry is None:
-                entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, question, k)
+                entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, Q.with_names(question), k)
         self._log(question, entry)
         return entry
+
+    def sector(self, question):
+        """"Which sector grows fastest?", "Is Apple above the sector average?" -> sector_math.py; else None."""
+        if self.agent is None:
+            return None
+        try:
+            return SX.answer(question, self.client, self.chain, self.cache, self.agent, log=lambda m: log.info(m))
+        except Exception as e:                 # noqa: BLE001  -- the other parts still answer
+            log.warning("sector answer failed, trying the others: %s", e)
+            return None
 
     def analyst(self, question):
         """An analysis question (ranking, company analysis, comparison, advice) -> analyst.py; else None."""
