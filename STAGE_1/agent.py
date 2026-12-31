@@ -51,6 +51,8 @@ class ToolResult:
 # ---------- routing ----------
 
 def route(plan):
+    if plan.companies and plan.metrics == ["dividends"] and plan.intent != "advice":
+        return "rag"                                 # the analyst has no dividends; the filings and SEC figures do
     if plan.intent == "sector_rank":
         return "sector_rank"
     if plan.intent == "advice":
