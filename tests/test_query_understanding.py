@@ -133,7 +133,7 @@ def test_sector_we_do_not_cover_is_named(aliases):
 
 def test_dividends_of_computers(aliases):
     p = plan("tell me about the Dividends of computers", aliases)
-    assert p.sectors == ["Technology"] and "dividends" in p.metrics and p.intent == "sector_rank"
+    assert p.companies == ["Apple", "Dell"] and p.group == "Computers" and "dividends" in p.metrics      # the computer makers, not all of Technology
 
 
 def test_company_details_is_an_analysis(aliases):
