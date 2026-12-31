@@ -101,6 +101,7 @@ class QueryPlan(BaseModel):
     rewritten: str = ""                          # the question in plain financial English
     unknown_sectors: List[str] = Field(default_factory=list)   # "power sector": a sector we do not cover
     notes: List[str] = Field(default_factory=list)              # e.g. a year outside FY2016-FY2026
+    group: str = ""                              # "Beverages": a part of a sector; companies holds its members
     source: str = "rules"                        # rules | llm | llm+rules
 
 
@@ -184,12 +185,28 @@ def find_metrics(question):
     return [m for m in found if m in METRICS]
 
 
+def shown_name(company):
+    from retriever import display_name
+    return display_name(company)
+
+
+def with_names(question):
+    """"dividends of computers" -> "dividends of computers (Apple, Dell)": the ordinary pipeline searches by company names."""
+    plan = rules_plan(question)
+    return f"{question} ({', '.join(shown_name(c) for c in plan.companies)})" if plan.group else question
+
+
 # ---------- layer 1: rules ----------
 
 def rules_plan(question, aliases=None):
     aliases = company_aliases() if aliases is None else aliases
     comps = find_companies(question, aliases)
     secs = S.find_sectors(question)
+    narrow = S.find_group(question) if not comps else None      # "beverages": Coca-Cola and PepsiCo, not all of Consumer Goods
+    if narrow:
+        by_ticker = company_caps()
+        comps = [by_ticker[t] for t in narrow[1] if t in by_ticker]
+        secs, narrow = ([], narrow[0]) if comps else (secs, None)
     mets = find_metrics(question)
     years = sorted({int(y) for y in YEAR.findall(question)})
     m = LAST_N.search(question)
@@ -201,7 +218,11 @@ def rules_plan(question, aliases=None):
                                                                         "which", "top", "five", "best", "our", "this", "us", "american",
                                                                         "big", "large", "small", "public", "listed",
                                                                         "good", "major", "many", "some", "such",
-                                                                        "different", "same", "of", "in", "your")
+                                                                        "different", "same", "of", "in", "your", "sa", "si", "se",
+                                                                        "ka", "ki", "ke", "kis", "kaunsa", "konsa", "har", "sab", "is", "us", "apne",
+                                                                        "its", "their", "whole", "entire", "each", "every", "between", "what", "tez",
+                                                                        "two", "ten", "and", "aur", "growing", "margin", "margins", "growth",
+                                                                        "revenue", "profit", "debt", "average", "median", "strongest", "weakest", "fastest")
                and not secs and not find_companies(w, aliases)]
 
     if ABOUT.search(question) and not comps:
@@ -214,6 +235,8 @@ def rules_plan(question, aliases=None):
         intent = "compare"
     elif WHY.search(question):
         intent = "why"
+    elif narrow and not mets:                                # "tell me about coffee"
+        intent = "company_analysis"
     elif comps and (STATUS.search(question) or (DETAILS.search(question) and not mets and not years)):
         intent = "company_analysis"
     elif comps and (TREND.search(question) or period):
@@ -225,10 +248,13 @@ def rules_plan(question, aliases=None):
     if intent in ("sector_rank", "advice") and LOSS.search(question) and "net_income" not in mets:
         mets.append("net_income")
     notes = [f"FY{y} is outside the filings we have (FY2016-FY2026)" for y in years if y not in COVERED_YEARS]
+    if narrow:
+        notes.append(f"{narrow} in our data: {', '.join(shown_name(c) for c in comps)}")
     if unknown:
         notes.append(f"No '{unknown[0]}' sector in our {S.N_COMPANIES} companies; sectors covered: {', '.join(S.all_sectors())}")
     return QueryPlan(intent=intent, companies=comps, sectors=secs, metrics=mets, years=years, period_years=period,
-                     rewritten=question.strip(), unknown_sectors=unknown, notes=notes, source="rules")
+                     rewritten=question.strip(), unknown_sectors=unknown, notes=notes,
+                     group=narrow or "", source="rules")
 
 
 # ---------- layer 2: LLM ----------
@@ -294,6 +320,8 @@ def merge(llm, rules):
     """LLM plan + what the rules found and the LLM missed (names in the question are facts, not guesses)."""
     if llm is None:
         return rules
+    if rules.group:                                          # the group is exact; the model would widen it to the sector
+        return rules.model_copy(update={"metrics": list(dict.fromkeys(rules.metrics + llm.metrics)), "source": "llm+rules"})
     out = llm.model_copy(deep=True)
     added = False
     for field in ("companies", "sectors", "years"):
