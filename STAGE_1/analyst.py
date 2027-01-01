@@ -2241,7 +2241,7 @@ def method_text(table, years):
     return "\n".join([
         "## How we reached this",
         f"1. **Years.** The last {years} fiscal years of each company ({span}). The figures come from the 10-K filings and are "
-        f"checked against the SEC data; no share price is used [F].",
+        f"checked against the SEC data [F].",
         f"2. **Measures.** Revenue growth per year is {100 * w['growth']:.0f}% of the score, average net margin "
         f"{100 * w['profitability']:.0f}%, and strength {100 * w['strength']:.0f}%: the free-cash-flow margin and liabilities/equity. "
         f"Every company is ranked against the others of its sector, so a small and a large one compare fairly.",
