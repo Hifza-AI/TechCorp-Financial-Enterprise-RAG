@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import analyst as AY  # noqa: E402
+import reports as RP  # noqa: E402
 import sector_math as SX  # noqa: E402
 import why as WY  # noqa: E402
 import answer as A  # noqa: E402
@@ -169,8 +170,9 @@ def make_agent():
 class Backend:
     """Loads the retriever, model chain and cache once; every question goes through answer.answer_one (the CLI path)."""
 
-    def __init__(self, retriever, client, chain, cache, request_log=None, agent=None, qllm=None, analyst_llm=False):
+    def __init__(self, retriever, client, chain, cache, request_log=None, agent=None, qllm=None, analyst_llm=False, writers=None):
         self.retriever, self.client, self.chain, self.cache = retriever, client, chain, cache
+        self.writers = writers or chain            # the models of the full reports (company_report.writers)
         self.agent, self.qllm = agent, qllm        # Step 6: rankings, analysis, comparisons and advice (analyst.py)
         self.analyst_llm = analyst_llm             # build the question-understanding model on first use
         self.request_log = Path(request_log) if request_log else None
@@ -193,11 +195,14 @@ class Backend:
             request_log=os.environ.get("REQUEST_LOG", str(HERE / "logs" / "requests.jsonl")),
             agent=make_agent(),
             analyst_llm=os.environ.get("ANALYST", "1") != "0",
+            writers=RP.C.writers(client),
         )
 
     def ask(self, question, k=5):
         with self.lock:
-            entry = self.sector(question)
+            entry = self.report(question)
+            if entry is None:
+                entry = self.sector(question)
             if entry is None:
                 entry = self.analyst(question)
             if entry is None:
@@ -206,6 +211,17 @@ class Backend:
                 entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, Q.with_names(question), k)
         self._log(question, entry)
         return entry
+
+    def report(self, question):
+        """An analysis question that the rules understand -> a full report (company_report.py, reports.py) with a page of its own; else None."""
+        if self.agent is None:
+            return None
+        try:
+            entry = RP.answer(question, self.retriever, self.client, self.writers, self.cache, self.agent, log=lambda m: log.info(m))
+            return entry                       # also "no model": the older part would name "the 5 strongest companies" to who asked for losses (31 Dec 2026)
+        except Exception as e:                 # noqa: BLE001  -- the older parts still answer
+            log.warning("report failed, trying the older parts: %s", e)
+            return None
 
     def sector(self, question):
         """"Which sector grows fastest?", "Is Apple above the sector average?" -> sector_math.py; else None."""
