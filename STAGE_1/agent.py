@@ -283,7 +283,7 @@ class Agent:
                                   if r["company"] == c), None)
                 res.table[i]["signal"] = signal(p, score)
                 res.lines[i] += f" Signal: {res.table[i]['signal']}."
-        res.notes.append("Based only on the 10-K numbers in our data (no share price or valuation)")
+        res.notes.append("Based on the companies' annual reports")
         return res
 
     # ---- entry ----
