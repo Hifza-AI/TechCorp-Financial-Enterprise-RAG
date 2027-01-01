@@ -535,3 +535,83 @@ def test_a_minus_under_gain_is_a_loss(monkeypatch):
     gain = {"what": "gain on selling a business or assets", "amount": 1.9e9, "before_tax": 1e9, "without": -0.9e9}
     words = [{"year": 2023, "text": "a gain on the sale of a small unit. The Company recorded a loss on the assets held for sale of Worldpay"}]
     assert C.signed([gain], words, 2023) == [] and C.signed([gain], words, 2023, True) == [gain]
+
+
+def test_what_the_reading_of_the_comparisons_found():
+    """1 Jan 2027, evening: a name cut in two, sentences that hang on a removed one, a true loss on investments taken out."""
+    assert C.sentences("Costs rose on the Delbert D. Black destroyer [S1]. Sales fell.") == ["Costs rose on the Delbert D. Black destroyer [S1].", "Sales fell."]
+    hangs = "Revenue fell to $334 billion and net income to $36 billion. So profit fell faster than revenue."
+    assert C.without_opening(hangs) == hangs
+    c = C.Check("3.8", "", [], rows={"Walmart": [{"year": 2021, "net_income": 13.5e9, "revenue": 559e9}, {"year": 2022, "net_income": 13.7e9, "revenue": 573e9}]})
+    assert not c.false_loss("The company made a profit that year, even though falling stock prices caused a loss of $3.8 billion.", 2022, "Walmart")
+    assert not c.false_loss("Falling prices of its investments led to a net loss of $3.8 billion on them.", 2022, "Walmart")
+    assert c.false_loss("Walmart reported a loss of $2.4 billion.", 2022, "Walmart")
+    assert C.smoothed(C.Said("Technology comes first, and Energy comes next and last."), False) == "Technology comes first, and Energy comes second."
+
+
+def test_what_the_reading_of_all_659_answers_found(monkeypatch):
+    """1 Jan 2027, after the first run in which every company has an answer from every tool."""
+    say = lambda t: str(C.smoothed(C.Said(t), False))
+    assert say("A figures decides the answer: profit. But the figures still says no for it.") == "The figures decide the answer: profit. But the figures still say no for it."
+    assert say("Nothing in the figures weighs against it.") == "Nothing in the figures weighs against it."
+    assert say("The verdict follows a fixed test: profit and growth. The fixed decision test asks for more.") == "The verdict rests on these points: profit and growth. This view asks for more."
+    assert say("Sales shrink -7.5% a year, and eBay keeps $18.30 of every sale.") == "Sales shrink 7.5% a year, and eBay keeps $18.30 of every $100 of sales."
+    assert say("Its free cash flow was a loss of $4.95 billion. It added $1,214 million [S3][26].") == "Its free cash flow was a shortfall of $4.95 billion. It added $1.21 billion [S3]."
+    assert say("It kept 23.6%. That gap is there.") == "It kept 23.6%." and say("Sales grew 1.1% a year, second lowest.") == "Sales grew 1.1% a year."
+    monkeypatch.setattr(C.A, "filing_units", lambda: {})
+    src = [{"tag": "S1", "year": 2025, "company_key": "Marathon Petroleum", "text": "costs decreased $6.69 billion, fully depreciated, 7.0 18.3"}]
+    c = C.Check("6.69 7.0 18.3", "", src)
+    c.table = [{"company": k, "name": n, "growth": g, "last": g, "margin": m} for k, n, g, m in (("Amazon", "Amazon", 13.2, 10.8), ("Ebay", "eBay", 4.5, 18.3), ("Target", "Target", 2.3, 3.5))]
+    assert c("Costs fell by $6.69 billion, largely because some refining equipment was fully depreciated [S1].") == ""
+    assert c("The average is 7.0% because Amazon's very large profit pulls it up.", own=True) == ""
+    assert c("The average is 7.0% because eBay's margin of 18.3% pulls it up.", own=True) != ""
+    assert c("The average growth is higher because Amazon grew so fast that it lifts it.", own=True) != ""
+    assert c("profit fell [1].", own=True) == "Profit fell [S1]."
+
+
+def test_the_result_before_tax_counts_the_part_of_outside_owners(monkeypatch):
+    """Comcast FY2022: $5.37 billion of its own and a loss of $0.45 billion of outside owners, tax $4.36 billion: $9.28 billion before tax, not $9.73."""
+    figures = [{"concept": k, "now": v, "before": v} for k, v in (("ProfitLoss", 4.925e9), ("NetIncomeLoss", 5.370e9), (C.AY.TAX, 4.359e9), ("GoodwillImpairmentLoss", 8.583e9))]
+    monkeypatch.setattr(C.AY, "own_figures", lambda *a: figures)
+    o = C.one_offs("", "Comcast", 2022, {2022: {"net_income": 5.370e9, "revenue": 121.4e9}})[0]
+    assert round(o["before_tax"] / 1e9, 2) == 9.28 and round(o["without"] / 1e9, 2) == 17.87
+    figures[0]["now"] = 5.369e9
+    assert round(C.one_offs("", "Comcast", 2022, {2022: {"net_income": 5.370e9, "revenue": 121.4e9}})[0]["before_tax"] / 1e9, 2) == 9.73
+
+
+def test_remarks_about_the_filing_are_taken_out_and_the_rest_stays():
+    """Found while reading all comparisons (1 Jan 2027)."""
+    say = lambda s: str(C.smoothed(C.Said(s), False))
+    assert say("Sales grew 5% [S1]. The available filing text does not explain that drop.") == "Sales grew 5% [S1]."
+    assert say("ConocoPhillips also moved from a loss to a profit that year, though the excerpt gives no reason.") == "ConocoPhillips also moved from a loss to a profit that year."
+    assert say("Costs rose, and the account does not name a sales driver [S1]. Cash fell.") == "Costs rose [S1]. Cash fell."
+    assert say("Carlisle owes 2.5 times the owners' money. No debt figure is given for the company in the middle of their sector.") == "Carlisle owes 2.5 times the owners' money."
+    assert say("The verdict comes from a figures: profit and cash.") == "The verdict comes from the figures: profit and cash."
+    assert say("The decided call on both is yes.") == "This view on both is yes."
+    assert say("No figure in the report weighs against it.") == "No figure in the report weighs against it."
+
+
+def test_a_sentence_about_one_company_does_not_stand_on_the_filing_of_another():
+    """Ametek got the licence fees of Graco in the Industrials average (1 Jan 2027)."""
+    srcs = [{"tag": "S1", "company": "Ametek", "company_key": "ametek", "year": 2025, "text": "sales"}, {"tag": "S2", "company": "Graco", "company_key": "graco", "year": 2025, "text": "license fees"}]
+    check = C.Check("", "", srcs)
+    assert check("Ametek's segment gain came from upfront license fees [S2].", own=True) == ""
+    assert "another company" in check.gone[0]
+    assert check("Graco's segment gain came from upfront license fees [S2].", own=True)
+    assert check("Ametek and Graco both bought businesses [S1][S2].", own=True)
+    assert check("Higher demand at Ametek helped [S2].", own=True)      # a customer may be named inside the sentence
+
+
+def test_an_amount_that_lost_its_million():
+    check = C.Check("costs were $5.10 billion, $39 less; a barrel cost $12 less", "", [{"tag": "S1", "company": "Emerson Electric", "company_key": "emerson", "year": 2025, "text": ""}])
+    assert check("Selling costs were $5.10 billion, $39 less than in 2024 [S1].", own=True) == ""
+    assert check("Profit was $12 less than before per barrel [S1].", own=True)
+
+
+def test_both_above_the_middle_must_be_true_of_both():
+    """Meta owes 0.7 times, the middle company 0.9 (1 Jan 2027)."""
+    check = C.Check("", "", [])
+    check.against_middle = {"debt": [(0.91, 0.9), (0.7, 0.9)], "margin": [(0.21, 0.196), (0.30, 0.196)]}
+    said = "Both are above the middle company in their sector."
+    assert not check.items([{"title": "Debt and safety", "text": said}], own=True)
+    assert check.items([{"title": "Profit", "text": said}], own=True)
