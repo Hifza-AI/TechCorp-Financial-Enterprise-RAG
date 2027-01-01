@@ -111,7 +111,7 @@ def test_compare_two(agent):
 def test_advice_for_a_weak_company(agent):
     plan, res = run(agent, "Intel mein invest karun?")
     assert res.tool == "advice" and res.table[0]["signal"].startswith("weak")
-    assert any("no share price" in n for n in res.notes)
+    assert any("annual reports" in n for n in res.notes) and not any("share price" in n for n in res.notes)
 
 
 def test_advice_across_a_sector(agent):
