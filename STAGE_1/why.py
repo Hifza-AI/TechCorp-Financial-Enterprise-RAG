@@ -33,8 +33,9 @@ RESTATED = ("Not like for like: a business left the company, so the FY{y} report
 METRICS = {"net_income": "net income", "revenue": "revenue", "operating_income": "operating income"}
 # which sentences of the library explain which part of the move
 LIBRARY = {"sales": ("revenue",), "operating costs": ("operating income", "cost", "expense"), "costs and other items before tax": ("income before tax", "operating income", "cost", "expense",
-           "interest and other"), "income tax": ("tax",), "businesses sold or split off": ("net income",), "interest, investments and other items": ("interest and other",)}
-HINDI = (("k[ei] kaa?ran", "ki wajah se"), ("kaa?ran", "wajah"), ("anya", "doosre"), ("mukhya", "aham"), ("sambhavna", "imkan"), ("badhoti", "izafa"), ("uttar-chadhav", "utaar charhao"))
+           "interest and other"), "income tax": ("tax",), "businesses sold or split off": ("net income",), "interest, investments and other items": ("interest and other",),
+           "gain on selling a business or assets": ("operating income", "interest and other")}
+HINDI = (("k[ei] kaa?ran", "ki wajah se"), ("kaa?ran", "wajah"), ("anya", "doosre"), ("karmchariyon", "mulazimeen"), ("(?:grahakon|gahakon|gahkon)", "customers"), ("(?:grahak|gahak)", "customer"), ("maang", "demand"), ("chhod", "chor"), ("mukable", "muqable"), ("karmchari", "mulazim"), ("badlav", "tabdeeli"), ("ke roop mein", "ke tor par"), ("badhawa", "izafa"), ("barhawa", "izafa"), ("Lagaat", "Lagat"), ("lagaat", "lagat"), ("mukhya", "aham"), ("sambhavna", "imkan"), ("badhoti", "izafa"), ("bikri", "sales"), ("badi", "bari"), ("bade", "bare"), ("karz", "qarz"), ("Karz", "Qarz"), ("Bikri", "Sales"), ("uttar-chadhav", "utaar charhao"))
 MAX_REASONS, MAX_YEARS = 16, 10
 MEANING = re.compile(r"(?m)^\s*(?:#+\s*)?\**\s*(short answer|reasons|year by year|what it means)\s*:?\s*\**\s*:?\s*", re.I)
 
@@ -141,6 +142,10 @@ def pick(rows, lines, want):
     return sorted(mine, key=lambda r: (-r["whole"], not re.search(r"\d\s?%|\$", r["sentence"]), lines.index(r["line"])))[:want]
 
 
+# "The lower benefits in 2025 were due to lower expected return on plan assets": a smaller gain, told as lower costs in three Boeing reports (31 Dec 2026)
+CRYPTIC = re.compile(r"\b(?:lower|higher|decreased?|increased?) benefits?\b.{0,160}\b(?:pension|plan assets)", re.I | re.S)
+
+
 def library(company, year, parts, metric, limit):
     """Management's sentences about the parts that moved the result, the biggest part first; [] without reasons.db."""
     if not RS.DB.exists():
@@ -151,6 +156,7 @@ def library(company, year, parts, metric, limit):
         rows = [dict(r) for r in con.execute("SELECT * FROM reasons WHERE company = ? AND year = ? ORDER BY rowid", (company, year))]
     finally:
         con.close()
+    rows = [r for r in rows if not CRYPTIC.search(r["sentence"])]
     if metric == "revenue":
         return pick(rows, ("revenue",), limit)
     out = pick(rows, ("net income", "income before tax"), 3)
