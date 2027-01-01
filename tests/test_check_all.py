@@ -39,7 +39,10 @@ def test_marks_find_a_wrong_number_and_a_wrong_tool():
     q = {"id": "number: Apple", "tool": "number", "companies": ["Apple"], "question": "?", "want": "", "year": 2025}
     assert C.marks(q, {"answer": "Revenue was $110.0 billion.", "companies": []}, Agent()) == []
     assert C.marks(q, {"answer": "Revenue was $90 billion."}, Agent()) == ["the SEC says $110.00 billion"]
-    assert C.marks({**q, "tool": "place", "want": "sector_company"}, {"answer": "x", "kind": "why"}, Agent()) == ["answered by why, not by sector_company"]
+    assert C.marks({**q, "tool": "place", "want": "measure"}, {"answer": "x", "kind": "why"}, Agent()) == ["answered by the ordinary pipeline, not by measure"]
+    rep = {"kind": "why", "urdu": False, "headline": "x", "blocks": [{"id": "summary", "type": "text", "lead": ""}]}
+    got = C.marks({**q, "tool": "why", "want": "why"}, {"answer": "Apple x", "tool": "why", "report": rep, "citations": []}, Agent())
+    assert got[0] == "missing: causes, meaning, once, summary without text" and "short: 2 words" in got and "only 0 sources" in got
     assert C.marks(q, {"answer": "", "error": "no_model"}, Agent()) == ["no answer (no_model)"]
 
 
@@ -73,3 +76,13 @@ def test_page(tmp_path):
 @pytest.mark.parametrize("bad", ["<img src=x onerror=1>"])
 def test_text_is_never_html(bad):
     assert "<img" not in P.rendered(bad)
+
+
+def test_new_questions_are_english_and_old_answers_stay():
+    import check_all as K
+    every = [{"id": "why: Dell", "tool": "why", "sector": "Technology", "companies": ["Dell"], "question": "Dell ka net income 2024 mein kyun barha?", "year": 2024},
+             {"id": "pair: Apple + Dell", "tool": "pair", "sector": "Technology", "companies": ["Apple", "Dell"], "question": "Apple aur Dell ka muqabla karo"},
+             {"id": "sir: 08", "tool": "sir", "sector": "", "companies": [], "question": "Top 5 companies in Technology"}]
+    got = K.in_english(every, {})
+    assert [q["question"] for q in got] == ["Why did Dell's net income rise in 2024?", "Compare Apple and Dell", "Top 5 companies in Technology"]
+    assert K.in_english(every, {q["id"]: {**q, "error": None} for q in every}) == every
