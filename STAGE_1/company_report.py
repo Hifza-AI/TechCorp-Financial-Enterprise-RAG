@@ -766,7 +766,7 @@ def put_in(x, new):
 
 
 TAIL = re.compile(r"(?:[,;] (?:but|and|though|although) |; |, )(?:the )?(?:amount is not given|(?:filing|source|report|text)s? (?:does|do) not (?:name|say|give|explain|describe|break)\b[^.]*|(?:available )?facts do not support [^.]*|its cause is not (?:fully )?(?:described|explained|given)|its comparison is not clear[^.]*)(?=\.)", re.I)
-META = re.compile(r"\b(?:the source (?:excerpt|shows only|only says)\b|in the FACTS\b|there is no sector comparison here\b|the figures do not give\b|the (?:provided |given )?(?:text|sources?|filings?|facts|report) (?:[^.]{0,80}\bbut )?(?:does|do|did) not (?:break|name|separate|describe|list|tie)\b|the filing has a table\b|no filing sentence\b|\bsource gives [^.]*\bdoes not say\b|without a source explanation|company ki filing [^.]*wajah nahi batat\w*|no (?:filing|source) (?:says|explains|identifies|names|gives)\b|(?:figure|number)s? for (?:the|its) [\w ]{3,40} is not given\b|we cannot say\b|cannot be told\b|no prior-year figure\b|the (?:text|sources?|filings?|facts) (?:does|do|did) not (?:say|explain|give|state|tell|report|show)|the sources? for this company\b|(?:sources?|facts) (?:yeh?|ye) (?:seedha )?nahi (?:batat|kehte)\w*|koi wajah nahi batayi|a different company reported|sources here do not\b|there is no reliable figure|no comparison with [^.]*\bis given|is its own figure, not a comparison|is not compared with [^.]*in the sources|belongs to another company|is what I mean|high profit is not the reason|that gap is there|(?:the|no) (?:company )?(?:available )?(?:filings?|disclosures?|excerpts?|accounts?|stor(?:y|ies)|reports?)(?: text| note| excerpt)? (?:does not|do not|did not|gives? no|names? (?:no|that)|only explains?|excerpt)|the (?:company's )?filings? do(?:es)? not (?:clearly )?(?:name|promise)|nothing in the (?:story|stories|accounts?) (?:says|shows)|(?:no|not) [^.]{0,60}\bfigure\b[^.]{0,60}\b(?:is given|in the comparison)|(?:cash flow|debt) is not given|that is (?:what|all) the (?:reported )?(?:[a-z]+ )?(?:figures|filing)[^.]{0,20}(?:shows?|makes? clear)|the checklist gives)\b", re.I)
+META = re.compile(r"\b(?:the source (?:excerpt|shows only|only says)\b|in the FACTS\b|there is no sector comparison here\b|the figures do not give\b|the (?:provided |given )?(?:text|sources?|filings?|facts|report) (?:[^.]{0,80}\bbut )?(?:does|do|did) not (?:break|name|separate|describe|list|tie)\b|the filing has a table\b|no filing sentence\b|\bsource gives [^.]*\bdoes not say\b|without a source explanation|company ki filing [^.]*wajah nahi batat\w*|no (?:filing|source) (?:says|explains|identifies|names|gives)\b|(?:figure|number)s? for (?:the|its) [\w ]{3,40} is not given\b|we cannot say\b|cannot be told\b|no prior-year figure\b|the (?:text|sources?|filings?|facts) (?:does|do|did) not (?:say|explain|give|state|tell|report|show)|the sources? for this company\b|(?:sources?|facts) (?:yeh?|ye) (?:seedha )?nahi (?:batat|kehte)\w*|koi wajah nahi batayi|a different company reported|sources here do not\b|there is no reliable figure|no comparison with [^.]*\bis given|is its own figure, not a comparison|is not compared with [^.]*in the sources|belongs to another company|is what I mean|high profit is not the reason|that gap is there|(?:the|no) (?:company )?(?:available )?(?:filings?|disclosures?|excerpts?|accounts?|stor(?:y|ies)|reports?)(?: text| note| excerpt)? (?:does not|do not|did not|gives? no|names? (?:no|that)|only explains?|excerpt)|the (?:company's )?filings? do(?:es)? not (?:clearly )?(?:name|promise)|nothing in the (?:story|stories|accounts?) (?:says|shows)|(?:no|not) [^.]{0,60}\bfigure\b[^.]{0,60}\b(?:is given|in the comparison)|(?:cash flow|debt) is not given|that is (?:what|all) the (?:reported )?(?:[a-z]+ )?(?:figures|filing)[^.]{0,20}(?:shows?|makes? clear)|the checklist gives|the company gives no reason)\b", re.I)
 # only the half sentence goes: "..., and the account does not name a sales driver"
 HALF = re.compile(r"(?:[,;] (?:but|and|though|although|so) |; )(?:the (?:company's )?(?:account|excerpt|filing|filing excerpt|checklist|filings) (?:gives? no|does not|do not)|no figure is given)\b[^.;\[]*?(?=\s*(?:\[S\d+\]\s*)*[.;])", re.I)
 THOUSANDS = re.compile(r"\$(\d{1,3},\d{3}(?:\.\d+)?) million\b")                # "$1,214 million" beside "$1.21 billion" in the same report
@@ -782,7 +782,7 @@ SMOOTH = ((r"\bcomes next and (?:is )?last\b", "comes second"), (r"\bin the (?:f
           (r", (?:the )?(?:second|third|fourth|fifth)[- ](?:lowest|slowest|highest|fastest)(?=\.)", ""),
           (r"\b(?:[Ii]n the |the )?pichle saal\b", "last year"), (r"\bThe rule that decides this view looks at\b", "This view rests on"), (r"\b[Tt]he rule\b", "this view"),
           # found while reading all pairs and places (1 Jan 2027)
-          (r"\b([Cc])omes from a figures\b", r"\1omes from the figures"), (r"\b([Tt])he (?:decided|decision) (?:call|judge?ment|standard|test|verdict)\b", r"\1his view"), (r"\b([Ss])ame decided (?:call|judge?ment|verdict)\b", r"\1ame view"), 
+          (r"(^|[.!?\]] )Neither: ", r"\1Neither for nor against: "), (r"\b([Cc])omes from a figures\b", r"\1omes from the figures"), (r"\b([Tt])he (?:decided|decision) (?:call|judge?ment|standard|test|verdict)\b", r"\1his view"), (r"\b([Ss])ame decided (?:call|judge?ment|verdict)\b", r"\1ame view"), 
           (r"; the written explanation says ((?:the )?costs of)", r" because \1"))
 
 
@@ -967,6 +967,11 @@ BOTH_SIDES = re.compile(r"\bboth\b[^.;]{0,60}\b(?:(?P<up>above|more than)|(?P<do
 ABOUT = (("debt", re.compile(r"\b(?:debt|owes?|qarz)\b", re.I)), ("margin", re.compile(r"\bprofit\b", re.I)), ("growth", re.compile(r"\bsales\b", re.I)))
 
 
+CURRENCY = re.compile(r"\b(?:dollar|currenc\w+|exchange rates?)\b[^.;]*?\b(?P<n>\d+(?:\.\d+)?) ?(?:%|percent)(?=[^.;]*\b(?:foreign|international) sales\b)|\b(?:dollar|currenc\w+)\b[^.;]*\bsales\b[^.;]*?\b(?P<m>\d+(?:\.\d+)?) ?(?:%|percent)", re.I)
+SALES_MOVED = re.compile(r"(?:^|, |\b(?:and|but|while|as) )(?:last year,? |its |total |the company's )*(?:sales|revenue) (?:still |also |even )?(?:(?P<up>rose|grew|increased|climbed)|(?P<down>fell|dropped|declined|decreased|slipped)) (?:by |about )?(?P<n>\d+(?:\.\d+)?)%(?! a year| per year| each year)", re.I)
+PART_ONLY = re.compile(r"\b(?:without|outside|excluding|leaving out|setting aside|aside from|apart from|existing|comparable|organic|currency|segment|division|unit|america|europe|asia|china|same)\b", re.I)
+
+
 class Check:
     """Takes out what nothing supports and keeps a list of it. `rows`: the figures of the years {company: rows}; `tax`: +1 when tax added to the
     profit of the year in question, -1 when it took from it; `growth`: (last year, sector median per year) of one company, as they are printed."""
@@ -975,6 +980,10 @@ class Check:
         self.given = {float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", basis) if x.strip(",")}
         self.facts, self.year, self.owner, self.gone = facts, {s["tag"]: str(s["year"]) for s in srcs}, {s["tag"]: s.get("company_key") for s in srcs}, []
         self.names = {re.sub(r"\W", "", str(n)).lower(): s.get("company_key") for s in srcs for n in (s.get("company"), s.get("company_key")) if n}
+        self.text, self.years_named = {s["tag"]: str(s.get("text") or "") for s in srcs}, {}
+        for s in srcs:                                       # Home Depot calls our FY2025 "fiscal 2024": the reader gets our name of the year
+            if s.get("company_key") in A.fiscal_naming_info()[0] and str(s["year"]).isdigit() and not re.search(rf"\bfiscal (?:years? )?(?:20\d\d(?:,| and|, and) )*{s['year']}\b", self.text[s["tag"]], re.I):
+                self.years_named[s["tag"]] = int(s["year"])
         self.begins = {s["company_key"]: re.compile(rf"(?:\*\*)?{re.escape(str(s['company']))}(?:'s|’s)?\s", re.I) for s in srcs if s.get("company") and s.get("company_key")}
         self.rows, self.tax, self.growth = {c: {str(r["year"]): r for r in rs} for c, rs in (rows or {}).items()}, tax, growth
         units = A.filing_units()
@@ -1020,6 +1029,24 @@ class Check:
         k = next((k for k, rx in ABOUT if rx.search(self.topic)), None)
         pairs = self.against_middle.get(k) or []
         return bool(m and len(pairs) > 1 and all(None not in p for p in pairs) and any((a < b) if m["up"] else (a > b) for a, b in pairs))
+
+    def currency_on_profit(self, plain, tags):
+        """Coca-Cola: "a stronger dollar took 11% off the value of foreign sales", and the filing says it of the operating income (2 Jan 2027)."""
+        m = CURRENCY.search(plain)
+        n = m and (m["n"] or m["m"])
+        if not n or re.search(r"\b(?:profit|income|earnings)\b", plain, re.I):
+            return False
+        said = [q for t in tags for q in re.split(r"(?<=[a-z%)]\.)\s+|\n", self.text.get(t, "")) if re.search(rf"\b(?:currenc|exchange)[^.;]*?\b{re.escape(n)} ?(?:%|percent)", q, re.I)]
+        return bool(said) and all(re.search(r"\b(?:operating income|earnings|net income|profit)\b", q[:200], re.I) and not re.search(r"\b(?:sales|revenues?)\b", q[:80], re.I) for q in said)
+
+    def other_growth(self, plain, company):
+        """Nike: "last year revenue fell 2%" (without currency moves) above a table with +0.2% (2 Jan 2027)."""
+        last = next((r.get("last") for r in self.table if r["company"] == company), None)
+        m = SALES_MOVED.search(plain)
+        if last is None or not m or PART_ONLY.search(plain[:m.end() + 11]) or re.search(r"\b(?:FY ?)?20\d\d\b", plain):
+            return False
+        v = float(m["n"]) * (1 if m["up"] else -1)
+        return abs(v - 100 * last) > 1.1
 
     def company_of(self, written):
         """The key of a company name in a reply, None when no source belongs to it."""
@@ -1089,6 +1116,10 @@ class Check:
             sent = BY.sub(r"\1 ", re.sub(r"(?<![\w$])-(?=\$\d)(?=[^.;]*\b(?:nuqsan|loss))", "", sent))
             plain = re.sub(r"\[[SD]\d+\]|\*\*", "", sent)
             tags = set(re.findall(r"\[(S\d+)\]", sent))
+            named = {self.years_named.get(t) for t in tags}
+            if len(named) == 1 and None not in named:
+                y = next(iter(named))
+                sent, plain = (re.sub(rf"\bfiscal (?:year )?{y - 1}\b", f"fiscal {y}", x, flags=re.I) for x in (sent, plain))
             printed, scale = plain, {self.units.get(t) for t in tags}
             if len(scale) == 1 and next(iter(scale)):        # Nordson: "a large charge of $87,371", from a table in thousands; without the sentence the next one hung in the air
                 in_words = lambda m: m[0] if m[1].endswith(",000") else money(float(m[1].replace(",", "")) * next(iter(scale)))
@@ -1103,6 +1134,8 @@ class Check:
                    "an amount without its unit" if NO_UNIT.search(plain) or TINY.search(plain) or (LESS.search(plain) and not re.search(r"\b(?:per|each|every|a) (?:share|barrel|ton|unit|customer|visit|package|piece)\b", plain, re.I)) else
                    "far apart, not close" if not_near(plain) else
                    "the small part of the fall in costs" if WRITTEN_OFF.search(plain) else      # Marathon: $86 million of a fall of $6.69 billion
+                   "the currency moved the profit by this, not the sales" if tags and self.currency_on_profit(plain, tags) else
+                   "another growth than in the table" if company and self.other_growth(plain, company) else
                    "not true of both sides" if self.not_both(plain) else
                    "a rating word" if RATING.search(plain.replace("Best Buy", "")) else
                    "it made a profit in that year" if self.false_loss(plain, year, company) else
