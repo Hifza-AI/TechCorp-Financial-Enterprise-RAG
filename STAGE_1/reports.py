@@ -503,6 +503,7 @@ def sector(job, plan):
     def fresh():
         c = C.Check(text + blocks(srcs), text, srcs)
         c.table = rows
+        c.rows = {r["company"]: {str(y["year"]): y for y in r["rows"]} for r in rows}      # Texas Roadhouse: "profit fell to $405.6 million" beside $414.3 million everywhere else
         return c
     check = fresh()
     got = job.ask(SECTOR, f"{text}\n\nSOURCES:\n\n{blocks(srcs)}", f"Rank the companies of {group if plan.sectors else 'all sectors'} by {how}: top {n} and lowest {n}", fresh, srcs, text)
