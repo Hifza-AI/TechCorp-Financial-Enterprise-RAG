@@ -120,7 +120,7 @@ def test_default_chain_puts_the_evaluated_model_first(monkeypatch, tmp_path):
     monkeypatch.setenv("REQUEST_LOG", str(tmp_path / "r.jsonl"))
     monkeypatch.setattr(A, "load_env", lambda: None)
     monkeypatch.setattr(A, "make_client", lambda: None)
-    monkeypatch.setattr(A, "build_chain", lambda c: A.ModelChain(["gemini-2.5-flash", api.EVALUATED_MODEL, "groq:x"]))
+    monkeypatch.setattr(A, "build_chain", lambda c, **k: A.ModelChain(["gemini-2.5-flash", api.EVALUATED_MODEL, "groq:x"]))
     monkeypatch.setitem(sys.modules, "retriever", types.SimpleNamespace(Retriever=lambda path: "R"))
     b = api.Backend.from_env()
     assert b.chain.models == [api.EVALUATED_MODEL, "gemini-2.5-flash", "groq:x"]
