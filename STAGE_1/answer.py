@@ -31,6 +31,7 @@ import re
 import ssl
 import sqlite3
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -758,6 +759,10 @@ def effort(base=None):
     return EFFORT or os.environ.get("ANSWER_EFFORT") or default
 
 
+SPENT = {"dollars": 0.0, "calls": 0}                       # what OpenRouter says that the calls of this process cost
+LIGHT = threading.local()                                  # LIGHT.on: this thread asks for little thinking (translating, mending)
+
+
 def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None):
     """One chat request to an OpenAI-style API: Groq (default) or OpenRouter (base=OPENROUTER_URL)."""
     import urllib.request
@@ -769,6 +774,9 @@ def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=
         body["max_tokens"] = budget
         if model.startswith("openai/gpt-oss"):
             body["reasoning"] = {"effort": effort(base), "exclude": True}
+        elif getattr(LIGHT, "on", False) and "deepseek" in model:
+            body["reasoning"] = {"effort": "low", "exclude": True}
+        body["usage"] = {"include": True}
         order = [x.strip() for x in os.environ.get("OPENROUTER_PROVIDER", "").split(",") if x.strip()]
         if order:                                # the same model answers differently from host to host
             body["provider"] = {"order": order, "allow_fallbacks": True}
@@ -806,7 +814,7 @@ def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=Non
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
         code, low = e.code, body.lower()
-        if code == 402:                                       # OpenRouter: no credits left -> next model
+        if code == 402 or code == 403 and "limit" in low:      # OpenRouter: no credits left, or the limit of the key is reached -> next model
             raise DailyQuota(tag + model)
         if code == 429:
             if "per day" in low or "(tpd)" in low or "(rpd)" in low:
@@ -846,6 +854,8 @@ def call_groq(key, model, prompt, system=SYSTEM_PROMPT, base=GROQ_URL, max_token
     except (http.client.HTTPException, ConnectionError, ssl.SSLError, json.JSONDecodeError, TimeoutError):  # SSL: 9 of 110 with 6 at a time
         # TimeoutError: the connection opened but the reply stopped mid-way (slow network); retry like a busy model
         raise Busy(("or:" if base == OPENROUTER_URL else "groq:") + model, 5)
+    SPENT["dollars"] += float((data.get("usage") or {}).get("cost") or 0)
+    SPENT["calls"] += 1
     LAST_CALL.clear()
     LAST_CALL.update(provider=data.get("provider") or ("Groq" if base == GROQ_URL else None),
                      tokens=(data.get("usage") or {}).get("completion_tokens"))
@@ -894,6 +904,7 @@ class ModelChain:
         self.models = [m for i, m in enumerate(models) if m and m not in models[:i]]
         self.dead = set()
         self.max_tokens = None      # answer budget for Groq / OpenRouter (None = default); summaries need more
+        self.patient = 0            # how often the first model is asked again when it is busy, before a dearer one steps in
         self.timeout = None         # seconds per request (None = REQUEST_TIMEOUT_MS); long summary prompts need more
 
     def current(self):
@@ -922,6 +933,12 @@ class ModelChain:
                 if m in self.dead:
                     continue
                 try:
+                    for again in range(self.patient if m == self.models[0] else 0):
+                        try:
+                            return m, fn(m)
+                        except Busy as b:
+                            log(f"{m}: busy -- asked again")
+                            time.sleep(min(b.args[1], 20))
                     return m, fn(m)
                 except DailyQuota:
                     log(f"{m}: free daily limit used up -- next model")
@@ -964,6 +981,8 @@ def clean_answer(text, sources=None):
     """Different models' citation / unicode styles made uniform: 【S3】 / 【S1†L1-L9】 -> [S3], [S1, S2] -> [S1][S2], dashes/spaces.
     sources given: figures are also checked against the SEC values in D1 (fix_units)."""
     text = text.translate(_UNI)
+    # "$2,215,543,000 thousand ($2,215.54 billion)": whole dollars of D1 with the unit of the table beside it (Jack Henry, Domino's, 1 Jan 2027)
+    text = re.sub(r"(\$\d{1,3}(?:,\d{3}){3,}) \(?(?:in )?thousands?\)?(?: \(\$[\d,.]+ (?:billion|million)\))?", r"\1", text)
     text = re.sub(r"[【〔［]\s*([SD]\d+)(?:\s*†[^】〕］]*)?\s*[】〕］]", r"[\1]", text)   # 【S1†L1-L9】 too
     text = re.sub(r"\(\s*([SD]\d+)\s*\)", r"[\1]", text)                 # (S3) -> [S3]
     text = re.sub(r"\[\[\s*([SD]\d+)\s*\]\]", r"[\1]", text)             # [[S5]] -> [S5]
@@ -1053,6 +1072,8 @@ def fix_filing_units(text, sources):
     if unit == "thousands":
         def bare(m):
             v = float(m.group(1).replace(",", "")) * 1e3
+            if v >= 1e12:                                    # "$2,215,543,000" are whole dollars of D1, not two trillion (Jack Henry and Domino's, 1 Jan 2027)
+                return m.group(0)
             return f"${m.group(1)} thousand ({_usd(v)})"
         text = _BARE.sub(bare, text)
 
@@ -1204,7 +1225,24 @@ LOSS_CLAIM = re.compile(r"\b(?:net loss|lost money|(?:report|reported|post|poste
                         r"nuq?s(?:a|aa)n (?:hua|hui|huwa|hoa|tha|thi|uthaya)|nuksaan (?:hua|hui|huwa|tha|thi))\b", re.I)
 
 
+PLAIN_NUMBER = re.compile(r"\s*(?:what (?:was|is) .+?(?:'s|’s|s'|’) (?:total )?(?:revenue|net income|sales) (?:in|for) (?:fiscal |FY ?)?(20\d\d)|.+? ki (?:total )?(?:revenue|sales|net income) (20\d\d) mein kitni thi)\s*\??\s*", re.I)
+
+
+def known_number(question, text, sources):
+    """"Not stated" to "What was Home Depot's revenue in fiscal 2024?" while D1 holds the figure: the figure is the answer (1 Jan 2027)."""
+    m = PLAIN_NUMBER.fullmatch(question or "")
+    if not m or not text.strip().startswith(NOT_STATED[:20]) or len(text) > 200:
+        return text
+    want = "net_income" if re.search(r"net income", question, re.I) else "revenue"
+    hits = [(r, s["tag"]) for s in sources or [] for r in (s.get("rows") or []) if r.get("metric") == want and r.get("fiscal_year") == int(m[1] or m[2]) and r.get("value") is not None]
+    if len({(r.get("company"), r["value"]) for r, _ in hits}) != 1:
+        return text
+    r, tag = hits[0]
+    return f"{r['company']}: {want.replace('_', ' ')} in fiscal {r['fiscal_year']} was **{fmt(r['value'], want) if fmt else format(r['value'], ',.0f')}** [{tag}]."
+
+
 def premise_note(question, text, sources):
+    text = known_number(question, text, sources)
     if not LOSS_CLAIM.search(question or ""):
         return text
     rows = [r for s in sources or [] for r in (s.get("rows") or [])
