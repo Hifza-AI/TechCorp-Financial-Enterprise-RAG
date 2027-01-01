@@ -152,7 +152,12 @@ def compare(job, companies, years):
     text = "FACTS\n\n" + "\n\n".join(facts) + "\n\nSIDE BY SIDE:\n" + bullets(side)
     if job.client is None and job.chain is None:
         return text + "\n\n" + "\n\n".join(views) + "\n\n" + blocks(srcs)
-    fresh = lambda: C.Check(text + "\n".join(views) + blocks(srcs), text, srcs, {f["company"]: f["rows"] for f in figs})
+    middle = {k: [next(((n["a"], n["b"]) for key, _, n in f["checks"] if key == k), (None, None)) for f in figs] for k in ("debt", "margin", "growth")}
+
+    def fresh():
+        c = C.Check(text + "\n".join(views) + blocks(srcs), text, srcs, {f["company"]: f["rows"] for f in figs})
+        c.against_middle = middle
+        return c
     check, task = fresh(), f"Compare {' and '.join(f['name'] for f in figs)} over {span} years"
     told = []
     for f, own in zip(figs, facts):
