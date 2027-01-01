@@ -615,3 +615,27 @@ def test_both_above_the_middle_must_be_true_of_both():
     said = "Both are above the middle company in their sector."
     assert not check.items([{"title": "Debt and safety", "text": said}], own=True)
     assert check.items([{"title": "Profit", "text": said}], own=True)
+
+
+def test_what_the_comparison_with_the_sources_found(monkeypatch):
+    """Every sourced sentence of the 549 reports was laid beside its source (2 Jan 2027)."""
+    monkeypatch.setattr(C.A, "fiscal_naming_info", lambda: ({"depot"}, {}))
+    src = lambda tag, year, text, co="cola": {"tag": tag, "company": co.title(), "company_key": co, "year": year, "text": text}
+    check = C.Check("", "fell 2% 11% 9% 5%", [
+        src("S1", 2024, "The decrease in operating income was primarily driven by higher commodity costs and an unfavorable foreign currency exchange rate impact of 11%."),
+        src("S2", 2024, "Net sales fell due to an unfavorable foreign currency exchange rate impact of 5%."),
+        src("S3", 2025, "The increase in net sales for fiscal 2024 was driven by an extra week.", "depot"),
+        src("S4", 2025, "Net sales for fiscal 2025 rose more than in fiscal 2024.", "depot")])
+    check.given |= {2.0, 11.0, 9.0, 5.0, 2024.0, 2025.0}
+    assert check("A stronger dollar took 11% off the value of foreign sales [S1].") == ""
+    assert check("A stronger dollar took 11% off profit from the daily business [S1].")
+    assert check("A stronger dollar took 5% off the value of foreign sales [S2].")
+    assert "fiscal 2025" in check("In fiscal 2024, sales increased because an extra week helped [S3].")
+    assert "fiscal 2024" in check("In fiscal 2024, sales were lower [S4].")
+    monkeypatch.setattr(C.A, "fiscal_naming_info", lambda: (set(), {}))
+    check = C.Check("2024", "", [src("S3", 2025, "The plan of fiscal 2024 cut costs.", "taketwo")])      # Take-Two names a year by its end, like us
+    assert "fiscal 2024" in check("The plan started in fiscal 2024 [S3].")
+    check.table = [{"company": "nike", "name": "Nike", "growth": .008, "last": .002, "margin": .067}]
+    assert check.other_growth("Last year revenue fell 2% as Greater China weakened.", "nike")
+    assert not check.other_growth("Without currency moves, revenue fell 2%.", "nike")
+    assert not check.other_growth("Sales grew just 0.8% a year.", "nike")
