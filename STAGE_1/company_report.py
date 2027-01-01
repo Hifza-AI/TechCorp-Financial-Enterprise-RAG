@@ -163,13 +163,23 @@ def way_up(what):
     return what.startswith("gain")
 
 
+def outside_owners(figures, pre):
+    """The part of the result that belongs to outside owners. Comcast FY2022: its net income of $5.37 billion is without their loss of $0.45 billion, so the result before tax stood $0.4 billion too high (1 Jan 2027).
+    0 when it is less than 1% of the result before tax: no other report changes."""
+    v = {f["concept"]: f["now"] for f in figures if f["concept"] in ("ProfitLoss", "NetIncomeLoss") and f["now"] is not None}
+    part = v["ProfitLoss"] - v["NetIncomeLoss"] if len(v) == 2 else 0
+    return part if abs(part) >= 0.01 * abs(pre) else 0
+
+
 def one_offs(db, company, year, rows):
     """[{what, amount, before_tax, without}] of one-off items that weigh at least a quarter of the profit before tax and 1% of sales."""
     r, tax = rows.get(year) or {}, W.income_tax(db, company, year)
     if r.get("net_income") is None or not r.get("revenue") or tax is None:
         return []
     pre, best = r["net_income"] + tax[1], {}
-    for f in AY.own_figures(db, company, year):
+    figures = AY.own_figures(db, company, year)
+    pre += outside_owners(figures, pre)
+    for f in figures:
         for rx, what, way in ONE_OFF:
             if f["now"] and rx.search(f["concept"]) and abs(f["now"]) > abs(best.get(what, 0)):
                 best[what] = abs(f["now"]) * way if way < 0 else -f["now"] if "LossGain" in f["concept"] else f["now"]
@@ -556,8 +566,12 @@ def placed(got, key="", company=None, year=None):
     return [(key, got, company, year)] if isinstance(got, str) and got.strip() else []
 
 
+# not after the initial of a name: "the Delbert D. Black destroyer" left "Black destroyer, and year-to-year changes ..." in the comparison of Huntington Ingalls
+ENDS = re.compile(r"(?<![a-z] [A-Z]\.)(?<=[.!?\]])\s+(?=[A-Z0-9\"\u201c])")
+
+
 def sentences(text):
-    return [s.strip() for s in re.split(r"(?<=[.!?\]])\s+(?=[A-Z0-9\"\u201c])", W.tidy(text).strip()) if s.strip()]
+    return [s.strip() for s in ENDS.split(W.tidy(text).strip()) if s.strip()]
 
 
 def swapped(got, new):
@@ -752,13 +766,24 @@ def put_in(x, new):
 
 
 TAIL = re.compile(r"(?:[,;] (?:but|and|though|although) |; |, )(?:the )?(?:amount is not given|(?:filing|source|report|text)s? (?:does|do) not (?:name|say|give|explain|describe|break)\b[^.]*|(?:available )?facts do not support [^.]*|its cause is not (?:fully )?(?:described|explained|given)|its comparison is not clear[^.]*)(?=\.)", re.I)
-META = re.compile(r"\b(?:the source (?:excerpt|shows only|only says)\b|in the FACTS\b|there is no sector comparison here\b|the figures do not give\b|the (?:provided |given )?(?:text|sources?|filings?|facts|report) (?:[^.]{0,80}\bbut )?(?:does|do|did) not (?:break|name|separate|describe|list|tie)\b|the filing has a table\b|no filing sentence\b|\bsource gives [^.]*\bdoes not say\b|without a source explanation|company ki filing [^.]*wajah nahi batat\w*|no (?:filing|source) (?:says|explains|identifies|names|gives)\b|(?:figure|number)s? for (?:the|its) [\w ]{3,40} is not given\b|we cannot say\b|cannot be told\b|no prior-year figure\b|the (?:text|sources?|filings?|facts) (?:does|do|did) not (?:say|explain|give|state|tell|report|show)|the sources? for this company\b|(?:sources?|facts) (?:yeh?|ye) (?:seedha )?nahi (?:batat|kehte)\w*|koi wajah nahi batayi|a different company reported|sources here do not\b|there is no reliable figure|no comparison with [^.]*\bis given|is its own figure, not a comparison|is not compared with [^.]*in the sources|belongs to another company)\b", re.I)
+META = re.compile(r"\b(?:the source (?:excerpt|shows only|only says)\b|in the FACTS\b|there is no sector comparison here\b|the figures do not give\b|the (?:provided |given )?(?:text|sources?|filings?|facts|report) (?:[^.]{0,80}\bbut )?(?:does|do|did) not (?:break|name|separate|describe|list|tie)\b|the filing has a table\b|no filing sentence\b|\bsource gives [^.]*\bdoes not say\b|without a source explanation|company ki filing [^.]*wajah nahi batat\w*|no (?:filing|source) (?:says|explains|identifies|names|gives)\b|(?:figure|number)s? for (?:the|its) [\w ]{3,40} is not given\b|we cannot say\b|cannot be told\b|no prior-year figure\b|the (?:text|sources?|filings?|facts) (?:does|do|did) not (?:say|explain|give|state|tell|report|show)|the sources? for this company\b|(?:sources?|facts) (?:yeh?|ye) (?:seedha )?nahi (?:batat|kehte)\w*|koi wajah nahi batayi|a different company reported|sources here do not\b|there is no reliable figure|no comparison with [^.]*\bis given|is its own figure, not a comparison|is not compared with [^.]*in the sources|belongs to another company|is what I mean|high profit is not the reason|that gap is there|(?:the|no) (?:company )?(?:available )?(?:filings?|disclosures?|excerpts?|accounts?|stor(?:y|ies)|reports?)(?: text| note| excerpt)? (?:does not|do not|did not|gives? no|names? (?:no|that)|only explains?|excerpt)|the (?:company's )?filings? do(?:es)? not (?:clearly )?(?:name|promise)|nothing in the (?:story|stories|accounts?) (?:says|shows)|(?:no|not) [^.]{0,60}\bfigure\b[^.]{0,60}\b(?:is given|in the comparison)|(?:cash flow|debt) is not given|that is (?:what|all) the (?:reported )?(?:[a-z]+ )?(?:figures|filing)[^.]{0,20}(?:shows?|makes? clear)|the checklist gives)\b", re.I)
+# only the half sentence goes: "..., and the account does not name a sales driver"
+HALF = re.compile(r"(?:[,;] (?:but|and|though|although|so) |; )(?:the (?:company's )?(?:account|excerpt|filing|filing excerpt|checklist|filings) (?:gives? no|does not|do not)|no figure is given)\b[^.;\[]*?(?=\s*(?:\[S\d+\]\s*)*[.;])", re.I)
+THOUSANDS = re.compile(r"\$(\d{1,3},\d{3}(?:\.\d+)?) million\b")                # "$1,214 million" beside "$1.21 billion" in the same report
 _VERBS = {"gives": "give", "says": "say", "looks": "look", "favors": "favor", "treats": "treat", "notes": "show", "shows": "show", "follows": "follow", "counts": "count"}
-SMOOTH = ((r"\bin the (?:fixed )?test (counts|weighs)\b", r"in the figures \1"), (r"\b([Tt])he (?:fixed |decided )?(?:test|assessment)((?: still)?) (gives|says|looks|favors|treats|notes|shows|counts)\b", lambda m: f"{m[1]}he figures{m[2]} {_VERBS[m[3]]}"), (r"\bpass(es)? (?:the (?:fixed )?tests?(?: on (?:the|their|its) figures)?|all of those tests)\b", lambda m: "do" + (m[1] or "") + " well on the figures"),
+SMOOTH = ((r"\bcomes next and (?:is )?last\b", "comes second"), (r"\bin the (?:fixed )?test (counts|weighs)\b", r"in the figures \1"), (r"\b([Tt])he (?:fixed |decided )?(?:test|assessment)((?: still)?) (gives|says|looks|favors|treats|notes|shows|counts)\b", lambda m: f"{m[1]}he figures{m[2]} {_VERBS[m[3]]}"), (r"\bpass(es)? (?:the (?:fixed )?tests?(?: on (?:the|their|its) figures)?|all of those tests)\b", lambda m: "do" + (m[1] or "") + " well on the figures"),
           (r"\b([Tt]he|[Oo]ur) decided view\b", r"\1 view"), (r"\bdecided view\b", "figures"), (r"\b([Tt])he figures says\b", r"\1he figures say"),
           (r"\b(\d+) hundredths of a percentage point\b", lambda m: f"{int(m[1]) / 100:g} percentage point" + ("s" if m[1] != "100" else "")), (r"\b([Tt]he|[Oo]ur) fixed view\b", r"\1 view"), (r"\bin the test (weigh)", r"\1"), (r"(\bFY\d{4})-(?=[a-z]{2,})", r"\1, "),
           (r"\b[Tt]he (?:verdict|decision|view|answer) follows a fixed (?:checklist|rule|test)\.\s*", ""), (r"\b[Tt]he fixed rule gives\b", "The figures give"), (r"\bon the fixed (?:decision )?(?:standard|rule|test)\b", "on the figures"), (r"\bfixed (?:decision )?(?:rule|standard|checklist)\b", "figures"),
-          (r"\b(?:[Ii]n the |the )?pichle saal\b", "last year"), (r"\bThe rule that decides this view looks at\b", "This view rests on"), (r"\b[Tt]he rule\b", "this view"))
+          # all found while reading the 659 answers of 1 Jan 2027: "the figures still says no", "the fixed decision test asks", "sales shrink -7.5% a year", "$18.30 of every sale"
+          (r"(?<!in )(?<!of )(?<!from )\b(?:[Aa]|([Tt])he) figures((?: still| therefore| also)?) (says|decides|asks|looks|gives|favors|treats|shows|follows|counts)\b", lambda m: f"{m[1] or 'T'}he figures{m[2]} {_VERBS.get(m[3], m[3][:-1])}"),
+          (r"\bfollows a (?:fixed|decided) (?:decision )?(?:test|assessment)(?=:)", "rests on these points"), (r"\bfrom a fixed (?:decision )?test\b", "from the figures"), (r"\b([Tt])he (?:fixed|decided)(?: decision)? (?:test|assessment)\b", lambda m: f"{m[1]}his view"), (r"\b([Tt])he fixed calls\b", r"\1he views"),
+          (r"\b(shrinks?|shrank|fell|falls?|declined?)((?: by)?) -(?=\d)", r"\1\2 "), (r"(\$\d{1,2}\.\d0 of (?:every|each)) sale\b", r"\1 $100 of sales"), (r"\b([Ff])ree cash flow was a loss of\b", r"\1ree cash flow was a shortfall of"), (r"\b([Ff]ree cash flow(?:, [^.,]{5,60},)?) was a loss\b(?! of)", r"\1 was negative"),
+          (r", (?:the )?(?:second|third|fourth|fifth)[- ](?:lowest|slowest|highest|fastest)(?=\.)", ""),
+          (r"\b(?:[Ii]n the |the )?pichle saal\b", "last year"), (r"\bThe rule that decides this view looks at\b", "This view rests on"), (r"\b[Tt]he rule\b", "this view"),
+          # found while reading all pairs and places (1 Jan 2027)
+          (r"\b([Cc])omes from a figures\b", r"\1omes from the figures"), (r"\b([Tt])he (?:decided|decision) (?:call|judge?ment|standard|test|verdict)\b", r"\1his view"), (r"\b([Ss])ame decided (?:call|judge?ment|verdict)\b", r"\1ame view"), 
+          (r"; the written explanation says ((?:the )?costs of)", r" because \1"))
 
 
 def smoothed(x, urdu):
@@ -769,7 +794,7 @@ def smoothed(x, urdu):
         return [smoothed(v, urdu) for v in x]
     if not isinstance(x, Said):
         return x
-    s = TAIL.sub("", str(x))
+    s = THOUSANDS.sub(lambda m: money(float(m[1].replace(",", "")) * 1e6), re.sub(r"\s*\[\d{1,3}\]", "", HALF.sub("", TAIL.sub("", str(x)))))
     if META.search(s):
         s = " ".join(p for p in sentences(s) if not META.search(p)) or s
     if urdu:
@@ -874,7 +899,7 @@ def in_roman_urdu(x, client, chain, cache, log):
 
 # ---------- the check ----------
 FALSE_LOSS = re.compile(r"\b(?:posted|reported|made|recorded|suffered|with|ended|into) (?:a|an|its|another) (?:\w+ ){0,2}loss\b|\bnet loss of\b|\b(?:contributed to|led to|leading to|caused|widened|narrowed) (?:the|a|its) (?:net )?loss\b", re.I)
-DOLLAR = re.compile(r"\b(?:weak|weaker|weakening) (?:US |U\.S\. )?dollar\b[^.;]*\b(?:reduc|lower|hurt|squeez|pressur|cut|drag)|\b(?:strong|stronger|strengthening) (?:US |U\.S\. )?dollar\b[^.;]*\b(?:lift|rais|improv|boost|help|support)|\b(?:lift|rais|improv|boost|help)\w*[^.;]*\b(?:from|by|due to|thanks to|and) (?:a |the )?(?:strong|stronger) (?:US |U\.S\. )?dollar\b", re.I)
+DOLLAR = re.compile(r"\b(?:weak|weaker|weakening) (?:US |U\.S\. )?dollar\b[^.;]*\b(?:reduc|lower|hurt|squeez|pressur|cut|drag|shav|trim)|\b(?:strong|stronger|strengthening) (?:US |U\.S\. )?dollar\b[^.;]*\b(?:lift|rais|improv|boost|help|support)|\b(?:lift|rais|improv|boost|help)\w*[^.;]*\b(?:from|by|due to|thanks to|and) (?:a |the )?(?:strong|stronger) (?:US |U\.S\. )?dollar\b", re.I)
 TAX_HELPED = re.compile(r"\b(?:lower|smaller|reduced|falling|lighter|favou?rable)\b[^.;,]*\btax\w*|\btax\w*\b[^.;,]*\b(?:fell|dropped|declined|decreased|was lower|helped|lifted|benefit(?:ed)?|reduction)\b|\b(?:reduction|decrease|drop) in (?:income |the )?tax", re.I)
 TAX_HURT = re.compile(r"\b(?:higher|larger|rising|heavier)\b[^.;,]*\btax\w*|\btax\w*\b[^.;,]*\b(?:rose|increased|climbed|was higher|cut into|weighed)\b", re.I)
 
@@ -931,6 +956,16 @@ BARE = re.compile(r"\$(\d{1,3}(?:,\d{3}){1,2})(?![\d,.]*\d)(?!\s*(?:million|bill
 # Chipotle: "a total loss of $200 on its Nuro investment", from a table in thousands
 TINY = re.compile(r"\b(?:loss|gain|charge|expense|benefit|write-down|impairment)s? of \$\d{1,3}(?![\d,.%]|\s*(?:million|billion|thousand|per\b|an?\b))", re.I)
 
+LESS = re.compile(r"\b(?:costs?|expenses?|sales|revenue|income|profit)\b[^.;]*(?:\.\d[^.;]*)*[\s(]\$\d{1,3} (?:less|more|lower|higher) than\b", re.I)       # Emerson: costs "$39 less than in 2024", from a table in millions
+
+
+RAISES = re.compile(r"\baverage\b[^.;]*(?:\.\d[^.;]*)*\b(?:because|as|since)\b[^.;]*\b(?:pull|lift|rais)\w*\b", re.I)
+WRITTEN_OFF = re.compile(r"\bcosts?\b[^.;]*\b(?:fell|drop\w*|decreas\w*|down)\b(?:[^.;]|\.(?=\d))*\bfully (?:depreciated|written off)\b", re.I)
+
+
+BOTH_SIDES = re.compile(r"\bboth\b[^.;]{0,60}\b(?:(?P<up>above|more than)|(?P<down>below|less than)) the (?:middle|company in the middle|sector (?:middle|median))", re.I)
+ABOUT = (("debt", re.compile(r"\b(?:debt|owes?|qarz)\b", re.I)), ("margin", re.compile(r"\bprofit\b", re.I)), ("growth", re.compile(r"\bsales\b", re.I)))
+
 
 class Check:
     """Takes out what nothing supports and keeps a list of it. `rows`: the figures of the years {company: rows}; `tax`: +1 when tax added to the
@@ -940,6 +975,7 @@ class Check:
         self.given = {float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", basis) if x.strip(",")}
         self.facts, self.year, self.owner, self.gone = facts, {s["tag"]: str(s["year"]) for s in srcs}, {s["tag"]: s.get("company_key") for s in srcs}, []
         self.names = {re.sub(r"\W", "", str(n)).lower(): s.get("company_key") for s in srcs for n in (s.get("company"), s.get("company_key")) if n}
+        self.begins = {s["company_key"]: re.compile(rf"(?:\*\*)?{re.escape(str(s['company']))}(?:'s|’s)?\s", re.I) for s in srcs if s.get("company") and s.get("company_key")}
         self.rows, self.tax, self.growth = {c: {str(r["year"]): r for r in rs} for c, rs in (rows or {}).items()}, tax, growth
         units = A.filing_units()
         self.units = {s["tag"]: {"thousands": 1e3, "millions": 1e6}.get(units.get((s.get("company_key"), int(s["year"])) if str(s["year"]).isdigit() else None)) for s in srcs}
@@ -953,6 +989,10 @@ class Check:
         low = re.sub(r"\W", "", plain).lower()
         at = [r for r in self.table if re.sub(r"\W", "", r["name"]).lower() in low] or [r for r in self.table if r["company"] == company]
         both = [r for r in at if None not in (r.get("growth"), r.get("last"))]
+        if len(at) == 1 and RAISES.search(plain):            # "the average margin is 7.0% because Amazon's very large profit pulls it up": eBay does, by its margin
+            keys = ("margin",) if re.search(r"\b(?:margin|profit)", plain, re.I) and not re.search(r"\bgr(?:ow|ew)", plain, re.I) else ("margin", "growth", "last")
+            if not any(at[0].get(k) is not None and at[0][k] in (f(r[k] for r in self.table if r.get(k) is not None) for f in (min, max)) for k in keys):
+                return "not the company that moves the average"
         if any(r["last"] > r["growth"] for r in both) and SLOWER.search(plain):
             return "its last year was faster, not slower"
         if any(r["last"] < r["growth"] for r in both) and FASTER.search(plain):
@@ -967,6 +1007,20 @@ class Check:
             return "not the " + next(x for x in m.groups() if x) + " margin of the group"
         return ""
 
+    def others(self, plain, tags):
+        """"Ametek's segment gain came from upfront license fees [S2]", and S2 is a filing of Graco: the sentence begins with one company and cites only others (1 Jan 2027)."""
+        at = {k for k, rx in self.begins.items() if rx.match(plain.strip())}
+        return len(at) == 1 and not at & {self.owner[t] for t in tags}
+
+    against_middle, topic = {}, ""                           # a comparison (reports.compare): {"debt": [(own, median) of each side]}; the title of the part that is read
+
+    def not_both(self, plain):
+        """"Both Intuit and Meta Platforms are above the middle company" under "Debt and safety", where Meta owes less than it (1 Jan 2027)."""
+        m = BOTH_SIDES.search(plain)
+        k = next((k for k, rx in ABOUT if rx.search(self.topic)), None)
+        pairs = self.against_middle.get(k) or []
+        return bool(m and len(pairs) > 1 and all(None not in p for p in pairs) and any((a < b) if m["up"] else (a > b) for a, b in pairs))
+
     def company_of(self, written):
         """The key of a company name in a reply, None when no source belongs to it."""
         w = re.sub(r"\W", "", str(written or "")).lower()
@@ -974,7 +1028,8 @@ class Check:
 
     def false_loss(self, plain, year, company):
         """"A loss of $2.44 billion in 2023" when that was a smaller profit (Dell, 31 Dec 2026)."""
-        if not FALSE_LOSS.search(plain) or re.search(r"\b(?:without|would|no|never|avoid\w*|instead|not)\b", plain, re.I):
+        # "the company made a profit that year, even though falling prices of investments caused a loss of $3.8 billion" is right (Walmart)
+        if not FALSE_LOSS.search(plain) or re.search(r"\bmade a profit\b|\binvestments?\b[^.;]*\bloss of \$", plain, re.I) or re.search(r"\b(?:without|would|no|never|avoid\w*|instead|not)\b", plain, re.I):
             return False
         rows = self.rows.get(company) or (next(iter(self.rows.values())) if len(self.rows) == 1 else {})
         named = [y for y in re.findall(r"\b(20\d\d)\b", plain) if y in rows] or ([str(year)] if year and str(year) in rows else [])
@@ -1025,8 +1080,9 @@ class Check:
         """The text without wrong sentences. `year`, `company`: only sources of these. `own`: a judgement, a cause needs no tag."""
         kept = []
         text = " ".join(map(str, text)) if isinstance(text, list) else str(text or "")
+        text = re.sub(r"\[(\d{1,3})\]", r"[S\1]", text)        # "[26]" after "[S3][S7]"
         text = re.sub(r"\s*\[(?!S\d+\]|D1\])[^\]\d]{0,40}\]", "", text)                 # "[facts]", "[VIEW]"
-        for sent in re.split(r"(?<=[.!?\]])\s+(?=[A-Z0-9\"\u201c])", W.tidy(text).strip()):
+        for sent in ENDS.split(W.tidy(text).strip()):
             if not kept and self.gone and re.match(r"So [a-z]", sent):      # its first half was taken out
                 sent = sent[3].upper() + sent[4:]
             sent = re.sub(r"((?:\[S\d+\]){3})(?:\[S\d+\])+", r"\1", sent)
@@ -1041,10 +1097,13 @@ class Check:
             why = (f"{', '.join(wrong)} is in no source" if wrong else "no such source" if tags - set(self.year) else
                    "a source of another year" if year and any(self.year[t] != str(year) for t in tags) else
                    "a source of another company" if company and any(self.owner[t] != company for t in tags) else
+                   "a source of another company" if tags and not company and self.others(plain, tags) else
                    "a cause without a source" if CAUSE.search(plain) and not tags and not own and not D.figures(plain) and not any("[S" in k for k in kept) else
                    "not the net income of the table" if self.other_profit(plain, company) else
-                   "an amount without its unit" if NO_UNIT.search(plain) or TINY.search(plain) else
+                   "an amount without its unit" if NO_UNIT.search(plain) or TINY.search(plain) or (LESS.search(plain) and not re.search(r"\b(?:per|each|every|a) (?:share|barrel|ton|unit|customer|visit|package|piece)\b", plain, re.I)) else
                    "far apart, not close" if not_near(plain) else
+                   "the small part of the fall in costs" if WRITTEN_OFF.search(plain) else      # Marathon: $86 million of a fall of $6.69 billion
+                   "not true of both sides" if self.not_both(plain) else
                    "a rating word" if RATING.search(plain.replace("Best Buy", "")) else
                    "it made a profit in that year" if self.false_loss(plain, year, company) else
                    self.against_table(plain, company) or ("not in every one of these years" if self.not_every_year(plain, company) else "") or (
@@ -1055,7 +1114,7 @@ class Check:
             if why:
                 self.gone.append(f"{sent.strip()}  << {why}")
             elif sent.strip():
-                kept.append(sent.strip())
+                kept.append(re.sub(r"^(?!eBay|i[A-Z])[a-z]", lambda m: m[0].upper(), sent.strip()))
         return Said(" ".join(kept))
 
     def against_tax(self, plain, year=None):
@@ -1073,7 +1132,9 @@ class Check:
         for x in got if isinstance(got, list) else []:
             if isinstance(x, dict) and x.get(first):
                 wrong = self.against_tax(str(x[first]))
+                self.topic = str(x[first])
                 text = "" if wrong else self(x.get("text"), **how)
+                self.topic = ""
                 if wrong:
                     self.gone.append(f"{x[first]}: {str(x.get('text'))[:160]}  << {wrong}")
                 if text:
@@ -1086,10 +1147,14 @@ def clean(x):
     return Said(re.sub(r"\s*\[(?:[SD]\d+|facts)\]", "", str(x or "")).strip(" ."))
 
 
+HANGS = re.compile(r"(?:So|That|This|Those|These|Even so|But|And|Still|It also|Is se|Is liye|Ye|Yeh|Wo|Woh|Lekin|Magar|Phir bhi)\b")
+
+
 def without_opening(text):
     """The text of a year without a first sentence that only repeats the figures beside it."""
     s = sentences(text)
-    return Said(" ".join(s[1:])) if len(s) > 1 and len(AMOUNT.findall(s[0])) > 1 and "[S" not in s[0] else text
+    hangs = len(s) > 1 and HANGS.match(s[1])                 # "So profit fell faster than revenue." says nothing without the sentence before it (Exxon, Carlisle)
+    return Said(" ".join(s[1:])) if len(s) > 1 and not hangs and len(AMOUNT.findall(s[0])) > 1 and "[S" not in s[0] else text
 
 
 def bare(r, urdu):
