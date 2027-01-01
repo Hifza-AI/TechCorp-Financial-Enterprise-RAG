@@ -87,7 +87,7 @@ main{overflow:auto;padding:28px 36px 90px}.read{max-width:860px}
 details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;color:var(--link)}details pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 inherit;font-family:inherit;margin:10px 0 0}
 .step{display:flex;gap:8px;margin-top:22px}.step button{padding:7px 14px;background:none;border:1px solid var(--line);border-radius:4px;cursor:pointer}
 @media(max-width:820px){.app{display:block;height:auto}aside{border-right:0}#list{max-height:38vh}main{padding:22px 16px 70px}}
-</style></head><body>
+.open{color:var(--link);font-weight:600}</style></head><body>
 <div class="app"><aside><div class="find"><h1>All answers</h1>
 <input id="q" type="search" placeholder="Company or words" aria-label="Search">
 <select id="tool" aria-label="Kind of question"></select><select id="state" aria-label="State"><option value="">Every answer</option><option value="look">Read these first</option><option value="none">Not marked yet</option><option value="good">Marked good</option><option value="half">Marked incomplete</option><option value="bad">Marked wrong</option></select>
@@ -103,7 +103,7 @@ function list(){const q=$('q').value.toLowerCase(),t=$('tool').value,s=$('state'
  $('list').innerHTML=shown.map(r=>{const v=(M[r.id]||{}).v;return `<li><button data-id="${esc(r.id)}" aria-current="${D.rows[at]===r}">${esc(r.question)}<small>${esc(r.word)}${v?` <b class="${v}">${W[v]}</b>`:r.marks.length?' <b class="half">read first</b>':''}</small></button></li>`}).join('');
  const m=D.rows.filter(r=>(M[r.id]||{}).v).length;$('count').textContent=`${shown.length} shown, ${D.rows.length} of ${D.total} answered, ${m} marked by you`}
 function open_(r){if(!r)return;at=D.rows.indexOf(r);const m=M[r.id]||{};
- $('read').innerHTML=`<h2>${esc(r.question)}</h2><p class="meta">${esc(r.meta)}</p>${r.marks.length?`<p class="look"><b>Look at this:</b> ${r.marks.map(esc).join('; ')}</p>`:''}${r.html||'<p>No answer yet.</p>'}
+ $('read').innerHTML=`<h2>${esc(r.question)}</h2><p class="meta">${esc(r.meta)}</p>${r.page?`<p><a class="open" href="${esc(r.page)}" target="_blank" rel="noopener">Open the full page with its pictures</a></p>`:''}${r.marks.length?`<p class="look"><b>Look at this:</b> ${r.marks.map(esc).join('; ')}</p>`:''}${r.html||'<p>No answer yet.</p>'}
  <div class="verdict"><span>This answer is</span>${Object.entries(W).map(([k,w])=>`<button class="${k}" data-v="${k}" aria-pressed="${m.v===k}">${w}</button>`).join('')}<textarea id="note" placeholder="What is missing or wrong?" aria-label="Your note">${esc(m.n)}</textarea></div>
  <h3>Sources</h3>${r.sources.map(s=>`<details id="s-${s.tag}"><summary>${s.tag}: ${esc(s.head)}</summary><pre>${esc(s.text)}</pre></details>`).join('')||'<p>None cited.</p>'}
  <div class="step"><button data-go="-1">Previous</button><button data-go="1">Next</button></div>`;
@@ -131,7 +131,7 @@ def page(rows, total):
             sources.append({"tag": s["tag"], "text": s.get("text") or "", "head": " ".join(str(x) for x in (s.get("company"), s.get("year"), f"PDF page {pages}" if pages else "",
                                                                                                           str(s.get("section") or "").split(" > ")[-1][:80]) if x)})
         out.append({"id": r["id"], "tool": r["tool"], "word": TOOL_WORDS.get(r["tool"], r["tool"]), "question": r["question"], "html": rendered(r.get("answer")),
-                    "marks": r.get("marks") or [], "meta": ", ".join(x for x in [TOOL_WORDS.get(r["tool"], r["tool"]), *meta] if x), "sources": sources,
+                    "marks": r.get("marks") or [], "meta": ", ".join(x for x in [TOOL_WORDS.get(r["tool"], r["tool"]), *meta] if x), "sources": sources, "page": r.get("page") or "",
                     "find": " ".join([r["question"], r.get("sector") or "", *(r.get("companies") or [])]).lower()})
     data = {"rows": out, "total": total, "tools": [[k, w, count[k]] for k, w in TOOL_WORDS.items() if k in count]}
     return PAGE.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/"))
