@@ -1,6 +1,8 @@
 """
 check_all.py  -  is every tool good for EVERY company? The examiner may ask anything about any of the 110.
 
+Since 31 Dec 2026 the answers are the full reports of company_report.py and reports.py; each one is also saved as its page in eval/reports/all.
+
 For each company: one number, the company analysis, "should I invest", "why did profit move" and its place in the sector; every company also
 stands in a comparison with another one of its sector. For each sector: top 5, average, stable growth, losses, fastest growth.
 Then the questions over all sectors and the teacher's own 13. Half of the questions are in Roman Urdu.
@@ -18,6 +20,8 @@ import collections
 import concurrent.futures as cf
 import copy
 import json
+import logging
+import os
 import re
 import sys
 import threading
@@ -30,15 +34,18 @@ import agent as AG                                         # noqa: E402
 import analyst as AY                                       # noqa: E402
 import answer as A                                         # noqa: E402
 import answers_page                                        # noqa: E402
+import company_report as CR                                # noqa: E402
 import eval_why as EW                                      # noqa: E402
 import financials_db as F                                  # noqa: E402
 import query_understanding as Q                            # noqa: E402
+import report_page                                         # noqa: E402
+import reports as RP                                       # noqa: E402
 import retriever as R                                      # noqa: E402
 import sector_math as X                                    # noqa: E402
 import sectors as S                                        # noqa: E402
-import why as W                                            # noqa: E402
 
-OUT = HERE / "eval" / "all_answers.json"
+VERSION = 14                                                # raise it when the tools change: older answers are asked again
+OUT, PAGES = HERE / "eval" / "all_answers.json", HERE / "eval" / "reports" / "all"
 TOOLS = ("sir", "sector", "place", "pair", "advice", "why", "number", "company")
 SAID = {"Aerospace & Defense": "aerospace and defense", "Consumer Goods": "consumer goods", "Energy": "energy", "Industrials": "industrial",
         "Media & Entertainment": "media", "Payments & Fintech": "payments", "Restaurants": "restaurant", "Retail & E-commerce": "retail",
@@ -55,16 +62,16 @@ FORMS = {
     "losses": ("Which {s} companies are losing money?", "{s} sector mein kis company ko loss ho raha hai?"),
     "growth": ("Which {s} companies have the fastest revenue growth?", "{s} sector mein kis company ki revenue sab se tez barh rahi hai?")}
 # the teacher's questions, as he asked them; the tool that should answer ("" = the ordinary pipeline or the front door)
-SIR = (("Tell me about any five companies whose revenue increases recent year", "sector_rank"), ("Tell me about the dividends of computers", ""),
-       ("Tell me about coffee", "company_analysis"), ("Give me the company details of Dell", "company_analysis"), ("Carlisle cash equivalent 2028", ""),
-       ("Compare Apple with Dell", "compare"), ("Who are you? Who built you?", ""), ("Top 5 companies in Technology", "sector_rank"),
-       ("Beverages: who is going up most and how?", "compare"), ("Transportation: who has losses and whose earnings grow?", "sector_rank"),
-       ("Apple: what is going on, should I invest or not?", "advice"), ("Compare Apple and Boeing over the last 5 years: why and how did the loss happen?", "compare"),
+SIR = (("Tell me about any five companies whose revenue increases recent year", "sector"), ("Tell me about the dividends of computers", ""),
+       ("Tell me about coffee", "company"), ("Give me the company details of Dell", "company"), ("Carlisle cash equivalent 2028", ""),
+       ("Compare Apple with Dell", "compare"), ("Who are you? Who built you?", ""), ("Top 5 companies in Technology", "sector"),
+       ("Beverages: who is going up most and how?", "compare"), ("Transportation: who has losses and whose earnings grow?", "sector"),
+       ("Apple: what is going on, should I invest or not?", "invest"), ("Compare Apple and Boeing over the last 5 years: why and how did the loss happen?", "compare"),
        ("What was Apple's deferred revenue in 2024? Explain it.", ""))
-EVERY = (("Which sector grows fastest?", "sector_sectors"), ("Kaun sa sector sab se zyada munafa kamata hai?", "sector_sectors"), ("Which company has the most stable growth?", "sector_stable"),
-         ("Compare the technology and energy sectors", "sector_sectors"))
-WANT = {"number": "", "company": "company_analysis", "advice": "advice", "pair": "compare", "place": "sector_company", "why": "why",
-        "top": "sector_rank", "average": "sector_average", "stable": "sector_stable", "losses": "sector_rank", "growth": "sector_rank"}
+EVERY = (("Which sector grows fastest?", "measure"), ("Kaun sa sector sab se zyada munafa kamata hai?", "measure"), ("Which company has the most stable growth?", "measure"),
+         ("Compare the technology and energy sectors", "measure"))
+WANT = {"number": "", "company": "company", "advice": "invest", "pair": "compare", "place": "measure", "why": "why",
+        "top": "sector", "average": "measure", "stable": "measure", "losses": "sector", "growth": "sector"}
 
 
 # ---------- the questions ----------
@@ -103,17 +110,30 @@ def questions(panel, sector_of):
     return sorted(out, key=lambda q: TOOLS.index(q["tool"]))
 
 
+def in_english(every, done):
+    """The questions that have no answer yet, in English: the Roman Urdu report is a translation of the English one and is made from the saved report on demand,
+    so 110 companies in both languages would pay twice for the same facts. What was already asked in Roman Urdu stays."""
+    out = []
+    for q in every:
+        form, c = q["tool"] if q["tool"] != "sector" else q["id"].split()[1], q["companies"]
+        said = q["question"]
+        if q["tool"] == "why":
+            m = re.match(r"(.+) ka net income (\d{4}) mein kyun (barha|gira)\?$", said)
+            said = f"Why did {m[1]}'s net income {'rise' if m[3] == 'barha' else 'fall'} in {m[2]}?" if m else said
+        elif form in FORMS:
+            said = FORMS[form][0].format(a=R.display_name(c[0]) if c else "", b=R.display_name(c[-1]) if c else "", y=q.get("year"), s=SAID.get(q["sector"], q["sector"].lower()))
+            said = said[0].upper() + said[1:]
+        old = done.get(q["id"])
+        out.append(q if old and not old.get("error") and old["question"] == q["question"] else {**q, "question": said})
+    return out
+
+
 # ---------- without a model ----------
 
 def route(question):
-    """(tool, companies) by the rules, in the order of api.Backend.ask."""
+    """(tool, companies) by the rules, as reports.py chooses."""
     plan = Q.rules_plan(question)
-    kind = X.question_kind(question, plan)
-    if kind:
-        return f"sector_{kind}", plan.companies
-    if plan.intent in AY.ANALYSIS_INTENTS and AG.route(plan) != "rag":
-        return AG.route(plan), plan.companies
-    return ("why" if W.question_kind(plan) else ""), plan.companies
+    return RP.kind_of(question, plan), plan.companies
 
 
 def problems(q, agent):
@@ -151,10 +171,35 @@ def check(todo, agent):
     print(f"\n{len(todo)} questions, {bad} to look at")
 
 
+def gains(agent):
+    """Free, without the model: every one-off gain on a sale that the reports use, in every year, and what the words of the filings make of it."""
+    import why as WY
+    retriever = R.Retriever(str(HERE / "vector_store"))
+    for c in sorted({c for s in S.all_sectors() for c in S.companies_in(s, agent.db)}):
+        f = CR.figures(agent, c)
+        if not f:
+            continue
+        before = {r["year"]: [o for o in r["one_off"] if o["amount"] > 0] for r in f["rows"]}
+        CR.check_signs(f, retriever)
+        for r in f["rows"]:
+            for o in before[r["year"]]:
+                now = [x for x in r["one_off"] if "selling" in x["what"]]
+                print(f"{f['name']}, FY{r['year']}: {CR.money(o['amount'])} in the SEC data -> {now[0]['what'] + ' ' + CR.money(abs(now[0]['amount'])) if now else 'left out, no gain in the words of the filing'}")
+            if r.get("sold"):
+                print(f"{f['name']}, FY{r['year']}: businesses sold moved net income by {CR.money(r['sold'])}")
+        last, tax = f["rows"][-1], WY.income_tax(agent.db, c, f["last"])
+        if tax and not any(o["amount"] > 0 for o in last["one_off"]):
+            found = WY.searched(retriever, f"{f['name']} fiscal {f['last']} earnings increased due to gain on the sale or divestiture of a business", c, {str(f["last"])}, [], 8)
+            words = CR.gains_in_words(found, last, tax[1])
+            if words:
+                print(f"{f['name']}, FY{f['last']}: ${words[0][0] / 1e9:.2f} billion, in words\n    {words[0][1][:400]}")
+
+
 # ---------- with the model ----------
 
 class Turns:
     """The model chain of one question: while it waits for the model, the other questions go on."""
+    one_at_a_time = True                                    # the lock belongs to one thread
 
     def __init__(self, chain, lock):
         self.__dict__.update(chain=copy.copy(chain), lock=lock)
@@ -173,16 +218,46 @@ class Turns:
             self.lock.acquire()
 
 
+LEAST = {"company": 700, "compare": 900, "why": 350, "sector": 600, "measure": 300, "invest": 450}
+SHOULD = {"company": {"lead", "summary", "business", "numbers", "strengths", "risks", "view", "change"}, "compare": {"summary", "points", "years", "turning", "view"}, "why": {"summary", "causes", "once", "meaning"},
+          "sector": {"summary", "top", "low", "average", "all", "view"}, "measure": {"summary", "average", "all", "view"}, "invest": {"summary", "scales", "numbers", "view"}}
+
+
+def report_marks(q, e):
+    """What a full report lacks: a part, a reason, sources, length, the language of the question."""
+    r, out, text = e["report"], [], e["answer"]
+    kind = r.get("kind", "company")
+    have = {k for k in SHOULD["company"] if r.get(k)} if kind == "company" else {b["id"] for b in r["blocks"]} | ({"why"} if kind == "why" else set())
+    gone = SHOULD[kind] - have
+    if kind != "company":
+        gone |= {f"{b['id']} without text" for b in r["blocks"] if b["type"] in ("text", "view") and not (b.get("lead") or "").strip() and b["id"] in ("summary", "view")}
+    out += [f"missing: {', '.join(sorted(gone))}"] if gone else []
+    out += [f"{e['stayed_english']} texts stayed English"] if e.get("stayed_english") else []
+    for b in r.get("blocks", []):
+        if b["type"] == "faces":
+            out += [f"no reason with a source for {n}" for i, n in enumerate(b["names"]) if sum(bool(y["sides"][i]) and "[S" in y["sides"][i]["text"] for y in b["years"]) < 2]
+    years = [y for y in r.get("years", []) if "do not give the reason" in y["text"] or "nahi mili" in y["text"]]
+    out += [f"no reason for {', '.join(str(y['year']) for y in years)}"] if years else []
+    n = len(text.split())
+    told = [x for _, x in CR.texts({k: v for k, v in r.items() if k in ("lead", "summary", "business", "numbers", "strengths", "risks", "view", "change", "years")} if kind == "company" else [b for b in r["blocks"] if b["type"] not in ("table", "scales")])]
+    words, figs = sum(len(x.split()) for x in told), sum(len(CR.AMOUNT.findall(x)) for x in told)
+    out += [f"many figures: {figs} in {words} words"] if words and figs / words > (0.06 if kind == "sector" else 0.03) else []
+    out += [f"short: {n} words"] if n < LEAST[kind] else []
+    out += ["no headline"] if not r.get("headline") else []
+    out += [f"only {len(e.get('citations') or [])} sources"] if len(e.get("citations") or []) < (2 if kind == "measure" else 4) else []
+    out += [f"{len(e.get('removed') or [])} sentences taken out"] if len(e.get("removed") or []) > 5 else []
+    return out
+
+
 def marks(q, e, agent):
     """What a person should look at first; an empty list is no proof that the answer is right."""
     text = e.get("answer") or ""
     if e.get("error") or not text:
         return [f"no answer ({e.get('error') or 'empty'})"]
-    out, tool = [], e.get("tool") or e.get("kind") or ""
-    tool = tool if tool in set(WANT.values()) | {"sector_sectors", "company_analysis"} else ""
+    out, tool = [], {"company_analysis": "company"}.get(e.get("tool"), e.get("tool") or "") if e.get("report") else ""
     if tool != q["want"]:
         out.append(f"answered by {tool or 'the ordinary pipeline'}, not by {q['want'] or 'the ordinary pipeline'}")
-    got = e.get("companies") or []
+    got = [c for c in q["companies"] if R.display_name(c) in text or c in text] if e.get("report") and q["companies"] else []
     if q["companies"] and got and set(got) != set(q["companies"]):
         out.append(f"about {', '.join(got)}")
     if q["tool"] == "number":
@@ -192,19 +267,24 @@ def marks(q, e, agent):
             out.append(f"the SEC says {F.fmt(v, 'revenue')}")
     if e.get("not_stated"):
         out.append("says that the filings do not state it")
-    if q["tool"] == "why":
-        out += EW.marks_of(e)
-    if e.get("notice"):
-        out.append(e["notice"])
-    out += [f"left: {x[:120]}" for x in ((e.get("check") or {}).get("left") or [])]
-    if q["tool"] in ("company", "advice", "pair") and len(text.split()) < 250:
-        out.append("short answer")
+    if e.get("report"):
+        out += report_marks(q, e)
     return out
+
+
+def save_page(q, e):
+    """The report as its own page; -> its address seen from eval/, or ""."""
+    if not e.get("report"):
+        return ""
+    PAGES.mkdir(parents=True, exist_ok=True)
+    path = PAGES / (re.sub(r"[^A-Za-z0-9]+", "_", q["id"]).strip("_") + ".html")
+    path.write_text(report_page.page(e), encoding="utf-8")
+    return f"reports/all/{path.name}"
 
 
 def kept(q, e, agent):
     cited = {c["tag"] for c in e.get("citations") or []}
-    return {**q, "answer": e.get("answer") or "", "error": e.get("error"), "model": e.get("model"), "seconds": e.get("seconds"), "marks": marks(q, e, agent),
+    return {**q, "version": VERSION, "answer": e.get("answer") or "", "error": e.get("error"), "model": e.get("model"), "seconds": e.get("seconds"), "page": save_page(q, e), "marks": marks(q, e, agent),
             "removed": e.get("removed") or [], "sources": [{**{k: s.get(k) for k in ("tag", "company", "year", "section", "pages")}, "text": str(s.get("text") or "")[:1500]}
                                                            for s in e.get("sources") or [] if s["tag"] in cited]}
 
@@ -228,11 +308,22 @@ def run(todo, done, agent, a):
     client = A.make_client()
     chain, plans = A.build_chain(client), A.build_chain(client, env_name="QUERY_MODELS")
     lock, retr, cache = threading.Lock(), R.Retriever(str(HERE / "vector_store")), A.Cache(str(HERE / "answer_cache.json"))
-    began, n, stop = spent(client), 0, ""
+    pens = CR.writers(client) or chain
+    pens.patient = 3                                       # a busy first writer is asked again: the next one costs many times as much
+    chain.waits = pens.waits = (10, 30, 60, 120)
+    print(f"The reports are written by {pens.current()}, numbers by {chain.current()}")
+    logging.basicConfig(level=logging.WARNING)
+    (HERE / "eval").mkdir(exist_ok=True)
+    why = logging.FileHandler(HERE / "eval" / "check_all.log", encoding="utf-8")       # why a report was not written
+    why.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+    api.log.addHandler(why)
+    api.log.setLevel(logging.INFO)
+    api.log.propagate = False
+    began, n, stop, lost = spent(client), 0, "", 0
 
     def one(q):
         turns, asks = Turns(chain, lock), Turns(plans, lock)
-        backend = api.Backend(retr, client, turns, cache, agent=agent, qllm=lambda p, s: asks.generate(client, p, system=s, log=lambda *x: None)[1])
+        backend = api.Backend(retr, client, turns, cache, agent=agent, qllm=lambda p, s: asks.generate(client, p, system=s, log=lambda *x: None)[1], writers=Turns(pens, lock))
         backend.lock = lock                                # one lock for all questions; Turns opens it during a model call
         return backend.ask(q["question"])
     for tool in TOOLS:
@@ -255,9 +346,10 @@ def run(todo, done, agent, a):
                     done[q["id"]] = kept(q, e, agent)
                     save(done)
                     print(f"[{n}/{len(todo)}] {q['id'][:44]:<44} {'; '.join(done[q['id']]['marks'])[:110] or 'ok'}", flush=True)
-                    if chain.current() is None or e.get("error") in ("no_model", "too_large", "network"):
+                    lost = lost + 1 if e.get("error") == "network" else 0
+                    if None in (chain.current(), pens.current()) or e.get("error") == "no_model" or lost > 2:
                         stop = "no model is left, or no internet; look with  python STAGE_1/check_openrouter.py"
-                    elif n % 10 == 0 and began is not None and (spent(client) or began) - began > a.budget:
+                    elif A.SPENT["dollars"] > a.budget or n % 10 == 0 and began is not None and (spent(client) or began) - began > a.budget:
                         stop = f"${a.budget:.2f} are spent"
                     if stop:
                         [j.cancel() for j in jobs]
@@ -266,7 +358,7 @@ def run(todo, done, agent, a):
         pool.shutdown(wait=True, cancel_futures=True)
         now = spent(client)
         if None not in (began, now):
-            print(f"{tool} done. Spent in this run: ${now - began:.2f}")
+            print(f"{tool} done. Spent in this run: ${max(now - began, A.SPENT['dollars']):.2f} in {A.SPENT['calls']} calls")
     if stop:
         print(f"\nStopped: {stop}. The same command goes on from here.")
 
@@ -285,13 +377,15 @@ def main():
     except (AttributeError, ValueError):
         pass
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["check", "run", "page"])
+    ap.add_argument("cmd", choices=["check", "run", "page", "gains"])
     ap.add_argument("--tool", choices=TOOLS)
     ap.add_argument("--only", default="", help="companies or sectors, with commas")
     ap.add_argument("--again", action="store_true", help="ask again although an answer is saved")
-    ap.add_argument("--parallel", type=int, default=6)
+    ap.add_argument("--parallel", type=int, default=10)
     ap.add_argument("--budget", type=float, default=2.0, help="dollars after which the run stops")
     a = ap.parse_args()
+    for k, v in (("EMBED_ENGINE", "onnx"), ("ONNX_THREADS", "10"), ("LLM_MODELS", "or:openai/gpt-oss-120b,groq:openai/gpt-oss-120b")):
+        os.environ.setdefault(k, v)                        # before .env: a new terminal window had lost them, and Gemini answered instead
     A.load_env()
     agent = AG.Agent(str(HERE / "facts.db"))
     every = questions(agent.panel(), {c: s for s in S.all_sectors() for c in S.companies_in(s, agent.db)})
@@ -300,9 +394,12 @@ def main():
             and (not only or any(x in " ".join([*q["companies"], *map(R.display_name, q["companies"]), q["sector"]]).lower() for x in only))]
     if a.cmd == "check":
         return check(todo, agent)
+    if a.cmd == "gains":
+        return gains(agent)
     done = {d["id"]: d for d in json.loads(OUT.read_text(encoding="utf-8"))} if OUT.exists() else {}
+    todo = in_english(todo, done)
     if a.cmd == "run":
-        left = [q for q in todo if a.again or q["id"] not in done or done[q["id"]].get("error") or done[q["id"]]["question"] != q["question"]]
+        left = [q for q in todo if a.again or q["id"] not in done or done[q["id"]].get("error") or done[q["id"]]["question"] != q["question"] or done[q["id"]].get("version") != VERSION or (q["want"] and not done[q["id"]].get("page"))]
         if left:
             run(left, done, agent, a)
     summary(done, every)
