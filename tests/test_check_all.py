@@ -86,3 +86,30 @@ def test_new_questions_are_english_and_old_answers_stay():
     got = K.in_english(every, {})
     assert [q["question"] for q in got] == ["Why did Dell's net income rise in 2024?", "Compare Apple and Dell", "Top 5 companies in Technology"]
     assert K.in_english(every, {q["id"]: {**q, "error": None} for q in every}) == every
+
+
+def test_an_error_does_not_replace_a_good_answer():
+    good, bad = {"question": "?", "answer": "x", "error": None}, {"question": "?", "answer": "", "error": "no_model"}
+    assert C.better(good, bad) == (good, True) and C.better(None, bad) == (bad, False) and C.better(bad, good) == (good, False) and C.better(good, dict(good, answer="y"))[0]["answer"] == "y"
+
+
+def test_a_run_of_everything_leaves_out_the_questions_of_sir(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(C.A, "load_env", lambda *a: None)
+    monkeypatch.setattr(C.AG, "Agent", lambda p: type("X", (Agent,), {"db": ""})())
+    monkeypatch.setattr(C.S, "all_sectors", lambda: sorted(set(SECTOR.values())))
+    monkeypatch.setattr(C.S, "companies_in", lambda s, db=None: [c for c in SECTOR if SECTOR[c] == s])
+    monkeypatch.setattr(C, "OUT", tmp_path / "all.json")
+    monkeypatch.setattr(C, "run", lambda todo, done, agent, a: asked.extend(todo))
+    monkeypatch.setattr(C, "summary", lambda *a: None)
+    monkeypatch.setattr(C.webbrowser, "open", lambda u: None)
+    monkeypatch.setattr(C.sys, "argv", ["check_all.py", "run"])
+    C.main()
+    assert asked and not [q for q in asked if q["tool"] == "sir"]
+    asked.clear()
+    monkeypatch.setattr(C.sys, "argv", ["check_all.py", "run", "--tool", "sir"])
+    C.main()
+    assert len(asked) == 13 and {q["tool"] for q in asked} == {"sir"}
+    monkeypatch.setattr(C.sys, "argv", ["check_all.py", "run", "--fresh"])
+    with pytest.raises(SystemExit):
+        C.main()
