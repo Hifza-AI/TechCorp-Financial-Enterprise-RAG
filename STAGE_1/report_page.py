@@ -14,7 +14,7 @@ WEB = HERE / "web"
 WORDS = {
     False: {"year": "Year", "sales": "Sales", "profit": "Net income", "cash": "Free cash flow", "summary": "Summary", "does": "What the company does", "numbers": "The numbers", "years": "What happened each year",
             "steps_title": "How the {year} profit came about", "steps_text": "From last year's net income to this year's. Blue added to the profit, red took from it, yellow comes only once.", "sector": "Its place in the sector",
-            "good": "Strengths", "bad": "Risks", "view": "Our view", "change": "What would change this view", "basis": "Based on 10-K filings only. The share price is not part of it.", "all_sources": "Show all sources",
+            "good": "Strengths", "bad": "Risks", "view": "Our view", "change": "What would change this view", "basis": "Based on the company's own annual reports, checked against SEC data.", "all_sources": "Show all sources",
             "verdict_short": {"yes": "Yes", "wait": "Wait", "no": "No"},
             "verdict": {"yes": "Yes, the figures speak for investing", "wait": "Not yet, wait for clearer signs", "no": "No, do not invest now"},
             "checks": "What the view is built on", "for": "Reasons to invest", "against": "Reasons not to", "neither": "Neither",
@@ -35,7 +35,7 @@ WORDS = {
                       "costs and other items before tax": "Costs and other", "gain on selling a business or assets": "Gain on a sale, once"}, "once": {}},
     True: {"year": "Saal", "sales": "Sales", "profit": "Net income", "cash": "Free cash flow", "summary": "Khulasa", "does": "Company kya karti hai", "numbers": "Numbers", "years": "Har saal kya hua",
            "steps_title": "{year} ka munafa kaise bana", "steps_text": "Pichle saal ke net income se is saal tak. Neela hissa munafa barhata hai, laal ghatata hai, peela sirf aik dafa aata hai.", "sector": "Apne sector mein jagah",
-           "good": "Taqat", "bad": "Khatre", "view": "Hamari rai", "change": "Rai kab badlegi", "basis": "Ye rai sirf 10-K filings par hai. Share ka price is mein shamil nahi.", "all_sources": "Sab sources dekhein",
+           "good": "Taqat", "bad": "Khatre", "view": "Hamari rai", "change": "Rai kab badlegi", "basis": "Ye rai company ki apni salana reports par hai, aur figures SEC ke data se check kiye gaye hain.", "all_sources": "Sab sources dekhein",
            "verdict_short": {"yes": "Haan", "wait": "Intezar", "no": "Nahi"},
            "verdict": {"yes": "Haan, numbers invest karne ke haq mein hain", "wait": "Abhi intezar karein", "no": "Abhi invest na karein"},
            "checks": "Rai kin baaton par bani", "for": "Invest karne ki wajah", "against": "Na karne ki wajah", "neither": "Dono taraf nahi",
