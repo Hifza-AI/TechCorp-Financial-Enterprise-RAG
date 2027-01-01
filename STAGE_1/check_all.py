@@ -44,7 +44,7 @@ import retriever as R                                      # noqa: E402
 import sector_math as X                                    # noqa: E402
 import sectors as S                                        # noqa: E402
 
-VERSION = 14                                                # raise it when the tools change: older answers are asked again
+VERSION = 16                                                # raise it when the tools change: older answers are asked again
 OUT, PAGES = HERE / "eval" / "all_answers.json", HERE / "eval" / "reports" / "all"
 TOOLS = ("sir", "sector", "place", "pair", "advice", "why", "number", "company")
 SAID = {"Aerospace & Defense": "aerospace and defense", "Consumer Goods": "consumer goods", "Energy": "energy", "Industrials": "industrial",
@@ -303,11 +303,19 @@ def spent(client):
         return None
 
 
+def better(old, new):
+    """(the answer to keep, is it the old one?): a run without credit must not replace a good answer by "no model"."""
+    lasts = bool(new.get("error") and old and not old.get("error") and old.get("question") == new.get("question"))
+    return (old if lasts else new), lasts
+
+
 def run(todo, done, agent, a):
     import api
     client = A.make_client()
     chain, plans = A.build_chain(client), A.build_chain(client, env_name="QUERY_MODELS")
     lock, retr, cache = threading.Lock(), R.Retriever(str(HERE / "vector_store")), A.Cache(str(HERE / "answer_cache.json"))
+    if getattr(a, "fresh", False):
+        cache.get = lambda k: None                         # nothing is read, everything new is saved
     pens = CR.writers(client) or chain
     pens.patient = 3                                       # a busy first writer is asked again: the next one costs many times as much
     chain.waits = pens.waits = (10, 30, 60, 120)
@@ -343,9 +351,10 @@ def run(todo, done, agent, a):
                         continue
                     except Exception as err:               # noqa: BLE001  one bad question must not stop the run
                         e = {"error": f"{type(err).__name__}: {err}"[:200]}
-                    done[q["id"]] = kept(q, e, agent)
+                    new = kept(q, e, agent)
+                    done[q["id"]], lasts = better(done.get(q["id"]), new)
                     save(done)
-                    print(f"[{n}/{len(todo)}] {q['id'][:44]:<44} {'; '.join(done[q['id']]['marks'])[:110] or 'ok'}", flush=True)
+                    print(f"[{n}/{len(todo)}] {q['id'][:44]:<44} {'; '.join(new['marks'])[:110] or 'ok'}{' (the earlier answer stays)' if lasts else ''}", flush=True)
                     lost = lost + 1 if e.get("error") == "network" else 0
                     if None in (chain.current(), pens.current()) or e.get("error") == "no_model" or lost > 2:
                         stop = "no model is left, or no internet; look with  python STAGE_1/check_openrouter.py"
@@ -381,6 +390,7 @@ def main():
     ap.add_argument("--tool", choices=TOOLS)
     ap.add_argument("--only", default="", help="companies or sectors, with commas")
     ap.add_argument("--again", action="store_true", help="ask again although an answer is saved")
+    ap.add_argument("--fresh", action="store_true", help="write anew, without the saved report (only together with --only)")
     ap.add_argument("--parallel", type=int, default=10)
     ap.add_argument("--budget", type=float, default=2.0, help="dollars after which the run stops")
     a = ap.parse_args()
@@ -390,8 +400,11 @@ def main():
     agent = AG.Agent(str(HERE / "facts.db"))
     every = questions(agent.panel(), {c: s for s in S.all_sectors() for c in S.companies_in(s, agent.db)})
     only = [x.strip().lower() for x in a.only.split(",") if x.strip()]
-    todo = [q for q in every if (not a.tool or q["tool"] == a.tool)
-            and (not only or any(x in " ".join([*q["companies"], *map(R.display_name, q["companies"]), q["sector"]]).lower() for x in only))]
+    if a.cmd == "run" and a.fresh and not only:
+        ap.error("--fresh pays for every answer again: name the companies with --only")
+    # Sir's questions are the last test: a run of everything leaves them out, only --tool sir asks them
+    todo = [q for q in every if (q["tool"] == a.tool if a.tool else a.cmd != "run" or q["tool"] != "sir")
+            and (not only or any(x in " ".join([*q["companies"], *map(R.display_name, q["companies"]), q["sector"], q["id"]]).lower() for x in only))]
     if a.cmd == "check":
         return check(todo, agent)
     if a.cmd == "gains":
