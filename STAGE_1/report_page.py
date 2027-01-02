@@ -6,6 +6,7 @@ import base64
 import csv
 import json
 import math
+import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -69,7 +70,7 @@ TEXT = {
             "both": "Both sides of the scales", "line": "Everyone side by side", "reasons": "Why they stand there", "reason_one": "Why it stands there", "all_sectors": "All sectors in one table", "by_sector": "Sector by sector, and why", "one_each": "Each sector with the company that is ahead in it. One company is an example, not the whole sector.", "figures": "The figures", "record": "The last five years", "rule": "The view follows a fixed rule: a loss, or a profit that exists only through a one-off gain, always means no; otherwise the points of both sides are counted.",
             "t_years": "{n} years compared", "t_why": "{a} compared with {b}", "t_companies": "{n} companies compared", "t_checks": "{n} checks on the figures", "t_understood": "Question understood: {kind}",
             "kinds": {"compare": "comparison", "why": "reasons", "sector": "ranking", "measure": "average and place", "invest": "invest or not"},
-            "measure": {"growth": "Sales growth per year", "last": "Sales growth, last year", "margin": "Net margin", "operating": "Operating margin", "cash_share": "Free cash flow, share of sales", "debt": "Liabilities/equity"},
+            "measure": {"growth": "Sales growth per year", "last": "Sales growth, last year", "margin": "Net margin", "operating": "Operating margin", "cash_share": "Free cash flow, share of sales", "debt": "Liabilities/equity", "sales_size": "Sales", "profit_size": "Net income"},
             "focus": {"invest": "our view: the points for investing against those that speak against it", "loss": "net income, the biggest loss first", "profit": "how much net income rose in the last year, measured against sales", "last": "sales growth in the latest year",
                       "growth": "sales growth per year over five years", "score": "growth, net margin and financial strength together"},
             "heads": {}},
@@ -82,7 +83,7 @@ TEXT = {
            "both": "Tarazu ke dono palre", "line": "Sab aik sath", "reasons": "Ye wahan kyun hain", "reason_one": "Ye wahan kyun hai", "all_sectors": "Sab sectors aik table mein", "by_sector": "Har sector, aur wajah", "one_each": "Har sector ke sath us ki sab se aage wali company. Aik company misal hai, poora sector nahi.", "figures": "Numbers", "record": "Pichle paanch saal", "rule": "Rai aik tay shuda usool se nikalti hai: nuqsan ho, ya munafa sirf aik dafa ke faide se bana ho, to jawab hamesha nahi hai. Warna dono taraf ke points gine jate hain.",
            "t_years": "{n} saal ka muqabla", "t_why": "{a} ka {b} se muqabla", "t_companies": "{n} companies ka muqabla", "t_checks": "Numbers par {n} sawal", "t_understood": "Sawal samjha: {kind}",
            "kinds": {"compare": "muqabla", "why": "wajah", "sector": "ranking", "measure": "average aur jagah", "invest": "invest ya nahi"},
-           "measure": {"growth": "Sales ki growth, har saal", "last": "Sales ki growth, pichla saal", "margin": "Net margin", "operating": "Operating margin", "cash_share": "Free cash flow, sales ka hissa", "debt": "Qarz/equity"},
+           "measure": {"growth": "Sales ki growth, har saal", "last": "Sales ki growth, pichla saal", "margin": "Net margin", "operating": "Operating margin", "cash_share": "Free cash flow, sales ka hissa", "debt": "Qarz/equity", "sales_size": "Sales", "profit_size": "Net income (munafa)"},
            "focus": {"invest": "hamari rai, yani invest ke haq aur khilaf ke points", "loss": "net income, sab se bara nuqsan pehle", "profit": "pichle saal munafa kitna barha, sales ke hisab se", "last": "pichle saal sales ki growth",
                      "growth": "paanch saal mein sales ki salana growth", "score": "growth, net margin aur maali mazbooti mila kar"},
            "heads": {"Measure": "Paimana", "Sector average": "Sector ka average", "Sector median": "Sector ka median", "Against the median": "Median se farq", "Place": "Number", "Year": "Saal", "Growth per year": "Growth har saal", "Growth last year": "Growth pichla saal",
@@ -184,6 +185,13 @@ def as_text(r, words):
     return "\n\n".join(x for x in out if x)
 
 
+def own_figures_text(text):
+    """The lines behind [D1] for a reader: what moved the net income, year by year, before all other figures."""
+    lines = [x.strip().removeprefix("- ") for x in text.split("\n") if x.strip()]
+    moved = [re.sub(r"^(FY\d{4}), what moved net income against the year before: ", r"\1: ", x).replace("MAIN REASON", "Main reason") for x in lines if "what moved net income" in x]
+    return "\n\n".join((["What moved the net income against the year before"] + moved if moved else []) + [x for x in lines if "what moved net income" not in x])[:4500]
+
+
 def data_of(entry):
     """What the script of the page needs: the report, the cited sources and the words of its language."""
     r, cited = entry["report"], {c["tag"] for c in entry["citations"]}
@@ -191,7 +199,9 @@ def data_of(entry):
     path, rule = GENERAL if "kind" in r and not r["sector"] else sign(r["company"], r["sector"])
     srcs = {}
     for s in entry["sources"]:
-        if s["tag"] in cited:
+        if s["tag"] in cited and s["tag"].startswith("D"):   # our own figures: a button of their own, so a reader sees where a sentence without a passage comes from
+            srcs[s["tag"]] = {"label": "SEC figures", "head": "From the figures that the company filed with the SEC", "text": own_figures_text(str(s["text"]))}
+        elif s["tag"] in cited:
             page = ", ".join(map(str, s.get("pages") or []))
             srcs[s["tag"]] = {"label": f"{s['year']}, p. {page}" if page else str(s["year"]), "head": f"{s['company']} 10-K {s['year']}" + (f", page {page}" if page else ""), "text": str(s["text"])[:1600]}
     if "kind" in r:
