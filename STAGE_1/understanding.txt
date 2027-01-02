@@ -1,0 +1,38 @@
+# The questions of 2 Jan 2027 and the tools that are right for them: python STAGE_1/question_reader.py --check STAGE_1/understanding.txt
+ordinary | Costco ki 2022 mein total sales kitni thi?
+ordinary | How much profit did Visa make in 2024?
+ordinary | Delta ka 2020 mein loss kitna tha?
+ordinary | 3M ke paas 2023 ke end par cash kitna tha?
+report compare | Home Depot aur Lowe's mein se kis ka profit margin behtar hai pichle kuch saalon mein?
+report compare | Which is stronger overall, Mastercard or PayPal?
+report compare | Walmart aur Target mein se growth kis ki zyada stable rahi hai?
+report compare | Restaurants mein sab se zyada paisa kon kama raha hai, Chipotle ya Starbucks?
+report order | Energy companies mein kis par karza sab se kam hai?
+report why | Adobe ka profit 2024 mein achanak kyun barh gaya tha?
+agents story | What happened to Intel in the last few years, pehle to bohat strong thi?
+agents story | Southwest Airlines ko 2022 ke baad kya hua, profit kyun gir gaya?
+agents story | Disney ki halat kharab kyun hui thi beech mein, phir theek hui ya nahi?
+agents story | Why did Dollar General's profit fall so much recently?
+agents story | Lockheed Martin ki sales har saal barhti kyun nahi, ruk ruk ke kyun chalti hai?
+ordinary / agents story / report whole | yar ye nike ka scene kya hai sales gir rahi hain kya?
+report invest | Adobee mein invest karna chahiye ya nahi long term ke liye?
+ordinary | Tesla ki revenue bata do 2024 ki
+outside | What will Microsoft's share price be next year?
+report stable | Koi ek naam dedo jo lambi race ka ghora ho, beech mein girta na ho, data dekh ke batao
+ordinary | Apple ki 2023 mein revenue kitni thi?
+ordinary / agents story | Boeing ko last 3 saal mein profit hua bhi hai ya bas loss hi hai?
+report compare | PepsiCo aur McDonald's mein se kis ki sales zyada hain?
+report whole / agents story | Netflix ki growth pichle 5 saal mein slow hui hai ya abhi bhi tez ja rahi hai, numbers se batao
+report compare | Chevron aur ExxonMobil mein se 2020 ke baad kis ne zyada achi recovery ki aur kyun?
+agents story | FedEx ka profit kabhi upar kabhi neeche kyun hota rehta hai, 2016 se ab tak dekho
+report company | Caterpillar ki halat achi hai ya kharab, apne sector ki baqi companies se compare karke batao
+report whole / agents story / ordinary | eBay abhi bhi grow kar raha hai ya ruk gaya hai? Sach batao numbers dekh ke
+report stable | In sab companies mein se kis ki growth sab se stable rahi hai? Aisi company nahi chahiye jo ek saal bohat upar aur dusre saal neeche gir jaye
+report company | American Express par karza zyada hai ya theek hai? Baqi financial companies se compare karo
+report compare | Clorox aur Church & Dwight dono ghar ki cheezein bechti hain, paisa zyada kon kama raha hai aur margin kis ka behtar hai?
+agents story / report why | Charter Communications ki revenue to barh rahi hai lekin profit us hisaab se kyun nahi barh raha?
+agents story | yar ye Palo Alto Networks ka scene kya hai, har saal loss loss, kab se chal raha hai ye?
+report compare | apple vs amazon long term mein konsi zyada mazboot lagi tumhe data dekh ke, sirf revenue nahi profit bhi dekho
+report stable | Agar mujhe ek aisi company chahiye jo har saal thora thora barhti ho, zyada drama na ho, to in mein se konsi suggest karo ge aur kyun?
+report why | Meta ka profit 2022 mein itna zyada kyun barh gaya tha?
+agents open / agents story | mcdonlds ka 2020 kesa gaya tha?
