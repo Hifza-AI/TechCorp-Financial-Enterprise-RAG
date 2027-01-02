@@ -1030,6 +1030,16 @@ class Check:
         pairs = self.against_middle.get(k) or []
         return bool(m and len(pairs) > 1 and all(None not in p for p in pairs) and any((a < b) if m["up"] else (a > b) for a, b in pairs))
 
+    def example_of_one(self, plain, tags):
+        """"Graco and Ametek both got help from high-margin items such as license fees": only Graco's filing knows them (2 Jan 2027)."""
+        m = re.search(r"\bboth\b[^.;]*\bsuch as ([^.;,]+)", plain, re.I)
+        at = {self.owner[t] for t in tags}
+        if not m or len(at) < 2:
+            return False
+        words = [w[:6] for w in re.findall(r"[a-z]{5,}", m[1].lower())]
+        of = {c: " ".join(x for t, x in self.text.items() if self.owner[t] == c).lower() for c in at}
+        return any(w in of[c] and any(w not in x for x in of.values()) for w in words for c in at)
+
     def currency_on_profit(self, plain, tags):
         """Coca-Cola: "a stronger dollar took 11% off the value of foreign sales", and the filing says it of the operating income (2 Jan 2027)."""
         m = CURRENCY.search(plain)
@@ -1134,6 +1144,7 @@ class Check:
                    "an amount without its unit" if NO_UNIT.search(plain) or TINY.search(plain) or (LESS.search(plain) and not re.search(r"\b(?:per|each|every|a) (?:share|barrel|ton|unit|customer|visit|package|piece)\b", plain, re.I)) else
                    "far apart, not close" if not_near(plain) else
                    "the small part of the fall in costs" if WRITTEN_OFF.search(plain) else      # Marathon: $86 million of a fall of $6.69 billion
+                   "an example that only one of them has" if tags and self.example_of_one(plain, tags) else
                    "the currency moved the profit by this, not the sales" if tags and self.currency_on_profit(plain, tags) else
                    "another growth than in the table" if company and self.other_growth(plain, company) else
                    "not true of both sides" if self.not_both(plain) else
