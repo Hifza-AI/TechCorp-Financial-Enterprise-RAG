@@ -203,13 +203,60 @@ def close(a, b, by=0.005):
 
 
 # Cash flow lines that may continue a missing capital spending or operating cash flow figure.
-CONTINUES = {"capex": re.compile(r"^Payments(?:To|For)(?:Acquire|Explore|Develop|Purchase|Capital|Construct|Productive|Additions|Property)", re.I),
+CONTINUES = {"capex": re.compile(r"^(?:Payments(?:To|For)(?:Acquire|Explore|Develop|Purchase|Capital|Construct|Productive|Additions|Property)|SegmentExpenditureAdditionToLongLivedAssets$)", re.I),
              "operating_cash_flow": re.compile(r"^NetCashProvidedByUsedInOperatingActivities", re.I)}
 # NextEra's cash flow statement splits capital spending into Florida Power & Light and the rest of the group. The figure
 # in the data is the first part only (about $8 billion of some $25 billion), so its free cash flow looked like +$5.27
-# billion and helped it to a Buy (answers A07 and A08, 29 Dec 2026). No free cash flow is better than a wrong one.
+# billion and helped it to a Buy (answers A07 and A08, 29 Dec 2026). No free cash flow is better than a wrong one: without
+# the printed total (below) it has none.
 PARTIAL_CAPEX = {"NextEra Energy": "its cash flow statement splits capital spending into several lines, and our data holds "
                                    "only one of them"}
+TOTAL_CAPEX = {"NextEra Energy": re.compile(r"^(?:total )?capital expenditures (?:acquisitions )?independent power and other investments and nuclear fuel purchases$")}
+# Spending that a company prints in a line of its own beside "capital expenditures". Found on 1 Jan 2027 by laying the figure of all
+# 110 companies beside the printed statement: FIS spent $154 million on equipment and $835 million on software, Fiserv prints both in one
+# line. "Cash left after all investments" has to count both, or the two are not comparable.
+MORE_CAPEX = {
+    "Caterpillar": (r"^expenditures for equipment leased to others",), "EOG Resources": (r"^additions to other property plant and equipment",),
+    "Fidelity National Information Services": (r"^additions to software",), "Mastercard": (r"^capitalized software",),
+    "Jack Henry": (r"^computer software developed", r"^purchased software"), "Roper Technologies": (r"^capitalized software expenditures",),
+    "Intuit": (r"^capitalization of internal use software",), "Western Union": (r"^payments for internal use software", r"^payments for capitalized contract costs"),
+    "Schlumberger": (r"^(?:exploration data|multiclient seismic data)(?: costs)? capitalized", r"^aps investments"), "Darden Restaurants": (r"^purchases of capitalized software",),
+    "Comcast": (r"^cash paid for intangible assets",)}
+SPENDING = re.compile(r"^(?:cash flows? )?(?:from )?(?:investing activities )?(?:capital expenditures|purchases (?:of|related to) property|additions to property)")
+
+
+def printed_cash_flow(db, company):
+    """{filing year: [(row, {year: dollars})]}: the lines of a company's printed cash flow statements (facts_db.py). The unit of a table is
+    sometimes wrong in the data (Clorox: "(220) thousands"), so the scale is the one at which the filing's operating cash flow is the SEC's."""
+    out = {}
+    try:
+        with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as con:
+            known = {int(y): abs(v) for y, v in con.execute("SELECT fiscal_year, value FROM financials WHERE company=? AND metric='operating_cash_flow' "
+                                                            "AND value IS NOT NULL", (company,)) if v}
+            tables = {}
+            for tid, year, title, section, row, col, v in con.execute(
+                    "SELECT t.id, t.year, t.title, t.section, f.row_norm, f.col_year, f.value_num FROM facts f JOIN tables t ON t.id = f.table_id "
+                    "WHERE t.company=? AND f.pct=0 AND f.col_year IS NOT NULL AND f.value_num IS NOT NULL ORDER BY t.id, f.rowid", (company,)):
+                if re.search(r"cash ?flow", f"{title} {section}", re.I):
+                    tables.setdefault((year, tid), {}).setdefault(row or "", {}).setdefault(int(col), abs(v))
+    except sqlite3.Error:
+        return {}
+    for year in {y for y, _ in tables}:
+        mine = [(row, cells) for (y, _), rows in tables.items() if y == year for row, cells in rows.items()]
+        scale = next((k for row, cells in mine if "operating activities" in row for k in (1e6, 1e3, 1.0)
+                      for y, v in cells.items() if close(v * k, known.get(y), 0.0006)), None)
+        if scale:
+            out[year] = [(row, {y: v * scale for y, v in cells.items()}) for row, cells in mine]
+    return out
+
+
+def printed(rows, rx, year):
+    """The amount of a line for a year: from the filing of that year, else from a later one, which shows it again."""
+    for filed in sorted(y for y in rows if year <= y <= year + 2):
+        for row, cells in rows[filed]:
+            if re.search(rx, row) and year in cells:
+                return cells[year]
+    return None
 
 
 def complete(agent):
@@ -220,19 +267,61 @@ def complete(agent):
         return
     agent.completed = True
     for c, by_year in agent.panel().items():
-        if c in PARTIAL_CAPEX:
-            for row in by_year.values():
-                row.pop("capex", None)
-            continue
-        years = sorted(y for y, r in by_year.items() if r.get("revenue") is not None)[-6:]
-        for y in years[1:]:
-            for metric, rx in CONTINUES.items():
-                old = by_year.get(y - 1, {}).get(metric)
-                if by_year[y].get(metric) is None and old:
-                    same = {round(f["now"]) for f in own_figures(agent.db, c, y)
-                            if rx.search(f["concept"]) and close(f["before"], old)}
-                    if len(same) == 1:
-                        by_year[y][metric] = float(same.pop())
+        complete_one(agent.db, c, by_year)
+
+
+def complete_one(db, c, by_year):
+    """complete() for one company: {year: {metric: value}} is filled in place."""
+    years = sorted(y for y, r in by_year.items() if r.get("revenue") is not None)[-8:]
+    if c in PARTIAL_CAPEX:
+        rows = printed_cash_flow(db, c)
+        for y, row in by_year.items():
+            row.pop("capex", None)
+            total = printed(rows, TOTAL_CAPEX[c], y) if y in years else None
+            if total:
+                row["capex"] = total
+        return
+    for y in years[1:]:
+        for metric, rx in CONTINUES.items():
+            old = by_year.get(y - 1, {}).get(metric)
+            if by_year[y].get(metric) is None and old:
+                same = {round(f["now"]) for f in own_figures(db, c, y)
+                        if rx.search(f["concept"]) and close(f["before"], old)}
+                if len(same) == 1:
+                    by_year[y][metric] = float(same.pop())
+    if c in MORE_CAPEX or any(by_year[y].get("capex") is None for y in years):
+        fill_printed(by_year, years, printed_cash_flow(db, c), MORE_CAPEX.get(c, ()))
+
+
+def whole_capex(db, company):
+    """{year: capital spending in all its lines}, for the tool that answers a single number (financials_db.py)."""
+    by_year = AN.load_panel(db, [company]).get(company, {})
+    complete_one(db, company, by_year)
+    recent = sorted(y for y, r in by_year.items() if r.get("revenue") is not None)[-8:]      # older years hold one line only
+    return {y: abs(r["capex"]) for y, r in by_year.items() if r.get("capex") is not None and (company not in MORE_CAPEX or y in recent)}
+
+
+def fill_printed(by_year, years, rows, more):
+    """What the SEC data lacks, from the printed statement: first the years without a figure, then the lines beside it."""
+    line = {}                                                # {year: the name of the line that holds the figure we know}
+    for y in years:
+        v, own = by_year[y].get("capex"), [r for r in rows.get(y, []) if SPENDING.search(r[0]) and y in r[1]]
+        if v is None:
+            old = by_year.get(y - 1, {}).get("capex")
+            found = {c[y] for row, c in own if old and (close(c.get(y - 1), old) or row == line.get(y - 1))}
+            if len(found) == 1:
+                v = by_year[y]["capex"] = found.pop()
+        line[y] = next((row for row, c in own if v and close(c[y], v)), None)
+    for y in reversed(years[:-1]):                           # Nvidia FY2021: the filing of FY2022 shows it again
+        new = by_year.get(y + 1, {}).get("capex")
+        if by_year[y].get("capex") is None and new:
+            found = {c[y] for row, c in rows.get(y + 1, []) if SPENDING.search(row) and y in c and close(c.get(y + 1), new)}
+            if len(found) == 1:
+                by_year[y]["capex"] = found.pop()
+    for y in years if more else ():
+        extra = [printed(rows, rx, y) for rx in more]
+        if by_year[y].get("capex") is not None and any(extra):
+            by_year[y]["capex"] = abs(by_year[y]["capex"]) + sum(x for x in extra if x)
 
 
 def tax_shares(db, company, rows):
