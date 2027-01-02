@@ -44,8 +44,9 @@ FLAT = 0.005                 # a change below half a percent is no fall (Take-Tw
 MAX_FALLS, MAX_SWING = 1, 0.10
 MIN_GROWTHS = 4              # "stable" needs at least four yearly changes
 SECTOR = re.compile(r"\b(?:sectors?|industr(?:y|ies)|shob[ae]y?|peers?|competitors?)\b", re.I)
-STABLE = re.compile(r"\b(?:stable|stability|stead(?:y|ily|iest)|consistent\w*|mustaqil|mustahkam|musalsal|lagatar)\b", re.I)
+STABLE = re.compile(r"\b(?:thor[ai] thor[ai]|little by little|a little every year|drama|smooth\w*|gradual\w*|utaa?r charh?aa?[ow]|stable|stability|stead(?:y|ily|iest)|consistent\w*|mustaqil|mustahkam|musalsal|lagatar)\b", re.I)
 NORMAL = re.compile(r"\b(?:average|avg|median|ausat|typical|normal)\b", re.I)
+PEERS = re.compile(r"\b(?:baa?qi|doo?sr[iey]|other|rest of the|similar|same kind of)\b[^.?]{0,40}\bcompan\w+", re.I)          # "baqi financial companies se compare karo"
 AGAINST = re.compile(r"\b(?:above|below|against|versus|vs|than|compar\w+|muqabl[ae]|rank\w*|position|stand|se (?:behtar|zyada|ziada|kam|upar|neeche|ooper))\b", re.I)
 COMPANIES = re.compile(r"\bcompan(?:y|ies|yan|iyan|iyon)\b|\btop\s+\w+\b|\bfirms?\b", re.I)
 LOWEST = re.compile(r"\b(?:slowest|lowest|worst|weakest|least|declin\w+|fall\w*|sab ?se (?:kam|bura|buri|kamzor|peeche|slow)|gir)\b", re.I)
@@ -62,9 +63,19 @@ MEASURES = {
 }
 
 
+# sizes in dollars: only to rank by, never in the tables of averages
+SIZES = {"sales": ("sales", "dollars", True, "revenue"), "profit": ("net income", "dollars", True, "net_income")}
+
+
+def measure_of(key):
+    return MEASURES.get(key) or SIZES[key]
+
+
 def show(key, v):
     if v is None:
         return "n/a"
+    if key in SIZES:
+        return ("-" if v < 0 else "") + AY.spell(AN.money(abs(v)))
     return AY.share(v) if MEASURES[key][1] == "share" else f"{v:.1f}x"
 
 
@@ -201,6 +212,8 @@ def question_kind(question, plan):
     sector_word = SECTOR.search(question)
     if plan.group or (plan.unknown_sectors and not plan.companies):
         return None
+    if len(plan.companies) == 1 and PEERS.search(question) and plan.intent != "advice":
+        return "company"
     if len(plan.companies) == 1:
         return "company" if sector_word and (NORMAL.search(question) or AGAINST.search(question)) and plan.intent != "advice" else None
     if plan.companies:
@@ -342,12 +355,43 @@ def about_stable(agent, question, plan, year):
     more = ["How it is chosen: growth per year at least the median of its own sector, at most one year with falling revenue, and a swing (standard deviation of the yearly growth) of at most 10 points; "
             "the smallest swing first." + (f" Only {len(order)} of {len(rows)} companies pass." if few else ""),
             f"The opposite is {wild['name']}: its yearly growth ran from {AY.share(min(wild['yearly'].values()))} to {AY.share(max(wild['yearly'].values()))}."]
-    facts = [lead.replace("*", "")] + [f"{r['name']}: growth per year {AY.share(r['growth'])}, revenue fell {falls(r)}, swing {AY.points(0, r['swing'])} points, yearly growth "
+    facts = [lead.replace("*", "")] + [f"{r['name']}: growth per year {AY.share(r['growth'])}, revenue fell {falls(r)}, in a usual year its growth is {AY.points(0, r['swing'])} points away from its own average (NOT the distance between its best and worst year), yearly growth "
                                        + ", ".join(f"FY{y} {AY.share(v)}" for y, v in r["yearly"].items()) for r in order] + more[1:]
     return lead, more, table(["#", "Company", "Growth per year", "Years with a fall", "Swing", "Yearly growth, oldest first"], body), facts, order[:3], "growth", rows, missing
 
 
-ABOUT = {"sectors": about_sectors, "average": about_average, "company": about_company, "stable": about_stable}
+RANKING = re.compile(r"\bby (growth|last|margin|operating|cash|debt|sales|profit), (highest|lowest) first$")
+
+
+def about_order(agent, question, plan, year):
+    """Companies in the order of one measure, as question_reader.py asks for it: "companies of the Energy sector by debt, lowest first". "Energy companies mein kis par karza sab se kam hai?"
+    got the strongest companies instead (2 Jan 2027)."""
+    m = RANKING.search(question)
+    names = plan.sectors or S.all_sectors()
+    rows, missing = [], []
+    for s in names:
+        mine, gone = group(agent, S.companies_in(s, agent.db), year=year)
+        rows, missing = rows + mine, missing + gone
+    key, low = m[1], m[2] == "lowest"
+    rows = [{**r, "sales": r["revenue"], "profit": None if r["margin"] is None or r["revenue"] is None else r["margin"] * r["revenue"]} for r in rows]
+    order = sorted((r for r in rows if r[key] is not None), key=lambda r: r[key], reverse=not low)
+    if len(order) < 2:
+        return None
+    where, words, first = f"the {' and '.join(names)} sector" if plan.sectors else f"all {len(rows)} companies", measure_of(key)[0], order[0]
+    equal = [r["name"] for r in order[1:] if show(key, r[key]) == show(key, first[key])]
+    lead = (f"**{first['name']}** has the {'lowest' if low else 'highest'} {words} of {where}: {show(key, first[key])} (FY{first['year']})" + (f", practically level with {' and '.join(equal)}" if equal else "")
+            + f". Next come {', '.join(r['name'] + ' (' + show(key, r[key]) + ')' for r in order[1:4])}. At the other end stands {order[-1]['name']} with {show(key, order[-1][key])}.")
+    none = [r["name"] for r in rows if r[key] is None]
+    more = [f"Without a figure: {', '.join(none)}" + (", because what they owe is more than what they own (negative equity), so they carry MORE debt than any in the list." if key == "debt" else ".")] if none else []
+    if key == "debt":
+        more.append("Liabilities/equity counts all liabilities, not only loans: 0.7x means 70 cents owed for every dollar that belongs to the owners.")
+    shown = order if plan.sectors else order[:10]
+    body = [[i, r["name"], show(key, r[key]), f"FY{r['year']}", show("growth", r["growth"]), show("margin", r["margin"])] for i, r in enumerate(shown, 1)]
+    facts = [lead.replace("*", "")] + [f"{i}. {r['name']}: {words} {show(key, r[key])} (FY{r['year']})" for i, r in enumerate(shown, 1)] + more
+    return lead, more, table(["#", "Company", words[0].upper() + words[1:], "Year", "Growth per year", "Net margin"], body), facts, order[:3], key, rows, missing
+
+
+ABOUT = {"order": about_order, "sectors": about_sectors, "average": about_average, "company": about_company, "stable": about_stable}
 
 
 # ---------- the explanation ----------
@@ -379,7 +423,7 @@ def sources(speak, key):
     out = []
     for r in dict((r["company"], r) for r in speak).values():
         for y, want in ((r["year"], 5), (r["year"] - 1, 2)):
-            out += WY.as_sources(WY.library(r["company"], y, None, MEASURES[key][3], want), r["company"])
+            out += WY.as_sources(WY.library(r["company"], y, None, measure_of(key)[3], want), r["company"])
     return out
 
 
