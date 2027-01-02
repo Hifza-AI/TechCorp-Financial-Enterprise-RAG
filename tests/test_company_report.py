@@ -38,6 +38,8 @@ class Chain:
             return "or:openai/fake", urdu(prompt)
         if system in (C.MENDER,):         # nothing new
             return "or:openai/fake", "no"
+        if system.startswith(C.MP.COMPLETE[:90]):            # the last look at the years (main_points.py): nothing to add
+            return "or:openai/fake", '{"years": []}'
         self.prompts.append((system, prompt))
         x = self.says.pop(0)
         if isinstance(x, Exception):
@@ -113,13 +115,13 @@ def test_the_report(agent):
     assert "9.57 billion" in r["years"][0]["text"] and "44 billion" not in r["years"][0]["text"]
     assert r["years"][1]["text"] == "Workers went on strike [S2]." and "do not give the reason" in r["years"][2]["text"]
     assert [x["title"] for x in r["risks"]] == ["Delay"] and "costs are high" in r["view"]
-    assert len(e["removed"]) == 3 and {c["tag"] for c in e["citations"]} == {"S1", "S2"} and "## Risks" in e["answer"] and not r["urdu"]
+    assert len(e["removed"]) == 3 and {c["tag"] for c in e["citations"]} == {"D1", "S1", "S2"} and "## Risks" in e["answer"] and not r["urdu"]
 
 
 def test_language_cache_and_broken_json(agent):
     cache, chain = Cache(), Chain("no json", YEARS, REST)
     e = ask(agent, chain, "Boeing ka kya haal chal raha hai?", cache)
-    assert e["report"]["urdu"] and "Write in English" in chain.prompts[0][0] and e["report"]["headline"].startswith("Ye hai") and "## Khatre" in e["answer"] and "wajah filings" in e["report"]["years"][3]["text"]
+    assert e["report"]["urdu"] and "Write in English" in chain.prompts[0][0] and e["report"]["headline"].startswith("Ye hai") and "## Khatre" in e["answer"] and any("wajah filings" in y["text"] for y in e["report"]["years"])
     assert ask(agent, Chain(), "Boeing ka kya haal chal raha hai?", cache)["cached"] and not ask(agent, Chain(), "How is Boeing doing?", cache)["report"]["urdu"]     # one draft, two languages
     assert ask(agent, Chain(C.A.DailyQuota("x")))["error"] == "no_model" and ask(agent, Chain(), "What was Boeing's revenue in 2024?") is None
 
@@ -127,5 +129,5 @@ def test_language_cache_and_broken_json(agent):
 def test_the_page_holds_everything_and_no_open_script(agent):
     text = P.page(ask(agent, Chain({**YEARS}, {**REST, "headline": "</script><b>x"})))
     data = json.loads(text.split('id="data">')[1].split("</script>")[0].replace("<\\/", "</"))
-    assert data["name"] == "Boeing" and data["ticker"] == "BA" and set(data["sources"]) == {"S1", "S2"} and data["sources"]["S1"]["label"] == "2025, p. 31" and data["sign_rule"] == "nonzero"
+    assert data["name"] == "Boeing" and data["ticker"] == "BA" and set(data["sources"]) == {"D1", "S1", "S2"} and data["sources"]["D1"]["label"] == "SEC figures" and data["sources"]["S1"]["label"] == "2025, p. 31" and data["sign_rule"] == "nonzero"
     assert set(P.SIGNS) == set(C.S.all_sectors()) and P.WORDS[True].keys() == P.WORDS[False].keys()
