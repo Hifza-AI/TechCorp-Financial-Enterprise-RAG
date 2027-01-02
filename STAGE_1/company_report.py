@@ -34,6 +34,7 @@ import analysis as AN                                      # noqa: E402
 import analyst as AY                                       # noqa: E402
 import answer as A                                         # noqa: E402
 import details as D                                        # noqa: E402
+import main_points as MP                                   # noqa: E402
 import query_understanding as Q                            # noqa: E402
 import report_page                                         # noqa: E402
 import retriever as R                                      # noqa: E402
@@ -255,11 +256,11 @@ def sold_step(db, company, year, raw):
     return d if d * (new - old) > 0 and abs(d) >= abs(new - old) / 3 and abs(d) >= 0.02 * raw[year]["revenue"] else None
 
 
-def figures(agent, company):
+def figures(agent, company, span=None):
     """Everything that Python knows for the report, or None without at least three years."""
     AY.complete(agent)
     raw = agent.panel().get(company, {})
-    years = sorted(y for y, r in raw.items() if r.get("revenue") and r.get("net_income") is not None)[-YEARS:]
+    years = sorted(y for y, r in raw.items() if r.get("revenue") and r.get("net_income") is not None)[-(span or YEARS):]
     if len(years) < 3:
         return None
     rows = []
@@ -267,7 +268,7 @@ def figures(agent, company):
         r = AN.year_row(raw[y])
         rows.append({"year": y, "revenue": r["revenue"], "net_income": r["net_income"], "operating_income": raw[y].get("operating_income"), "fcf": r["fcf"], "margin": r["net_margin"],
                      "leverage": r["leverage"], "negative_equity": r["negative_equity"], "tax_rate": tax_rate(agent.db, company, y, r["net_income"]), "one_off": one_offs(agent.db, company, y, raw),
-                     "sold": sold_step(agent.db, company, y, raw)})
+                     "sold": sold_step(agent.db, company, y, raw), **MP.measure(agent.db, company, raw, y)})
     y, first = years[-1], raw.get(years[0] - 1) or {}
     earlier = {**first, "tax_rate": tax_rate(agent.db, company, years[0] - 1, first["net_income"])} if first.get("revenue") and first.get("net_income") is not None else None
     parts, old = [], None
@@ -972,6 +973,155 @@ SALES_MOVED = re.compile(r"(?:^|, |\b(?:and|but|while|as) )(?:last year,? |its |
 PART_ONLY = re.compile(r"\b(?:without|outside|excluding|leaving out|setting aside|aside from|apart from|existing|comparable|organic|currency|segment|division|unit|america|europe|asia|china|same)\b", re.I)
 
 
+# Delta 2025: "profit rose as more flying added sales", and its operating income fell: gains on investments had lifted the net income (2 Jan 2027)
+MOVED = r"(?:(?P<up>up from|rises|grows|increases|climbs|jumps|recovers|rose|risen|grew|increased|climbed|jumped|recovered|barh\w*|(?:was |were )?(?:slightly |much |a little )?higher)|(?P<down>down from|falls|drops|declines|slips|shrinks|fell|dropped|declined|slipped|decreased|shrank|gir\w*|kam hu\w*|(?:was |were )?(?:slightly |much |a little )?lower))\b"
+NET_MOVED = re.compile(r"\b(?:net income|net earnings|profit|munafa)\b(?! (?:from|before|margin|on|left|per|in its|of its|for its|at its|measure|growth)\b)(?:, [^,]{5,60},)?(?:[^.;,]|\.(?=\d)|,(?= (?:up|down) from)){0,45}?\b" + MOVED + r"(?! (?:only|just|barely|a little|slightly|little))", re.I)
+NET_FIRST = re.compile(r"^(?:even so, |still, )?(?:its |their )?(?:net income|net earnings|profit|munafa)\b(?! (?:from|before|margin))", re.I)
+MOVED_AGAIN = re.compile(r"^(?:it |they |then |also |again )*(?:(?:in )?FY ?20\d\d )?(?:\w+ )?" + MOVED, re.I)
+LINK = re.compile(r"^(?:(?:and|but|while|then|before|after that|so|yet|magar|lekin),? )+", re.I)
+CLAUSE = re.compile(r";\s+|:\s+|,\s+(?=(?:then|and|but|while|before|after that|so|yet|magar|lekin|FY ?20\d\d)\b)", re.I)
+REASON = re.compile(r"\b(?:because|as|after|on|helped|driven|due|since|when|kyunke|wajah)\b", re.I)
+NOT_DAILY = re.compile(r"\b(?:tax\w*|invest\w*|interest|sood|debt|qarz\w*|one-off|one-time|aik dafa|charges?|gains? (?:on|from)|sale of|sold (?:\w+ ){0,3}(?:business\w*|units?|stakes?|shares|parts?|interests?)|selling (?:\w+ ){0,3}(?:business\w*|units?|stakes?|parts?|interests?)|write-?\w+|wrote|impair\w*|pension|retirement|settle\w*|legal|lawsuit\w*|repeat\w*|dobara|discontinued|"
+                       r"divest\w*|slowly|[A-Z]\w+ sale|swing|other items|bahar|even (?:though|as|while)|although|though|despite|but|halanke|magar|lekin)\b", re.I)
+LIFTED = re.compile(r"\b(?:(?P<up>lifted|raised|boosted|pushed up)|(?P<down>cut|hurt|squeezed|pulled down)) (?:the |its )?(?:net income|net earnings|profit) in (?=(?:FY ?)?20\d\d)", re.I)
+# American Express: "profit jumped as marketing and rewards costs rose": higher costs do not lift a profit (2 Jan 2027)
+COST_LIFTS = re.compile(r"\b(?:profit|net income|net earnings) (?:still |then |also )?(?:rose|grew|increased|climbed|jumped)\b(?![^.;]*\b(?:slowly|only|barely|even)\b)[^.;,]{0,25}?\b(?:as|because) (?:\w+ and )?(?:\w+ ){0,3}(?:costs?|expenses|spending) (?:rose|increased|grew|climbed)\b(?! (?:more slowly|less|slower|almost|nearly))", re.I)
+# Electronic Arts: "Battlefield 6 added sales but the other games took more away", and sales rose (2 Jan 2027)
+TOOK_MORE = re.compile(r"\badded sales\b.*\b(?:took|taking) (?:even )?more away\b", re.I)
+# Three more that reading found on 2 Jan 2027: (what the sentence says, what its source says, why it goes)
+AGAINST = (
+    (re.compile(r"\b(?:costs?|expenses?|spending)\b[^.;,]{0,20}\bdid not fall\b", re.I), re.compile(r"\bhigher (?:[\w&-]+,? ){0,5}(?:expenses?|costs?)\b", re.I), "these costs rose"),                 # Nike 2020
+    (re.compile(r"\bcosts?\b[^.;]{0,20}\bfaster than prices\b", re.I), re.compile(r"\bmargin expansion was offset\b|\bmargins? expanded\b", re.I), "the margin grew"),                         # Xylem 2025
+    (re.compile(r"\bonly because\b(?![^.;]*\bprimarily\b)", re.I), re.compile(r"\bprimarily due to\b[^.]*\band higher (?:revenues?|sales)\b", re.I), "the source names more than one reason"))              # Global Payments 2025
+BEFORE = re.compile(r"\b(?:last|prior|previous|earlier|before|then|after|repeat\w*|comparison|compared|since)\b", re.I)
+# the words right before "profit": nothing, "its", "last year", "2024" or a company; "Ticketing profit" and "Pizza Hut's profit" are the profit of a part
+WHOLE = re.compile(r"(?:^|[,:(]\s*|\b(?:its|their|the|net|year|so|and|but|while|yet|because|then|that|as|saal|ka|mein|again|(?:made|earned|reported|posted|booked) an?|(?:FY ?)?\d{4})\s+)$", re.I)
+
+
+def whose(before, names):
+    """Is it the profit of the whole company? `before`: the words in front of it; `names`: names of the company, without spaces."""
+    before = re.sub(r"\b(?:last|latest|final|reported|net|overall|total)\s+$", "", before, flags=re.I)
+    m = re.search(r"([A-Z][\w&.\- ]*?)(?:'s|’s| ka)\s+$", before)
+    if m:
+        said = re.sub(r"\W", "", m[1]).lower()
+        return any(n.startswith(w) for n in names for w in {said, re.sub(r"\W", "", m[1].split()[-1]).lower()} if len(w) > 2)
+    return bool(WHOLE.search(before))
+
+
+def other_line(plain, rows, year=None, names=()):
+    """The year whose net income gets a reason of the daily business although that moved the other way, or None. rows: {year as text: row}; `year`: of the
+    sentence when it names none."""
+    plain, subject = plain.strip(), False
+    for part in CLAUSE.split(plain):
+        part = LINK.sub("", part.strip())
+        m = NET_MOVED.search(part)
+        if m and not whose(part[:m.start()], names):
+            m, subject = None, False
+        elif not m and subject:
+            m = MOVED_AGAIN.match(part)
+        subject = subject or bool(m) or bool(NET_FIRST.match(part))
+        if not m or NOT_DAILY.search(part) or not REASON.search(part[m.end():]) and not REASON.match(part):
+            continue
+        said = set(re.findall(r"(?<!\d)20\d\d(?!\d)", part))
+        if not said:
+            at = [(part.find(money(abs(r["net_income"]))), y) for y, r in rows.items() if r.get("net_income")]
+            said = {y for _, y in sorted(x for x in at if x[0] >= 0)[:1]}        # "$5.00 billion, up from $3.46 billion": the first one
+        if not said and re.search(r"\b(?:last year|latest|last profit|pichle saal)\b", plain, re.I) and rows:
+            said = {max(rows)}
+        said = said or ({str(year)} if year else set())
+        if len(said) == 2 and not re.search(r"(?:FY ?)?20\d\d and (?:FY ?)?20\d\d", part) or len(said) > 2:
+            continue
+        for y in sorted(said):
+            if moved_apart(rows, y, 1 if m["up"] else -1):
+                return y
+    for part in re.split(r"[;,]\s+", plain):                 # "Cost cuts lifted profit in FY2023 and FY2024 even as sales fell"
+        m = LIFTED.search(part)
+        if m and not NOT_DAILY.search(part[:m.start()]):
+            for y in re.findall(r"20\d\d", part[m.end():]):
+                if moved_apart(rows, y, 1 if m["up"] else -1):
+                    return y
+    return None
+
+
+def moved_apart(rows, y, way):
+    """The net income moved this way in the year y, and the profit from the daily business did not."""
+    a, b = rows.get(str(int(y) - 1)) or {}, rows.get(y) or {}
+    if MP.small_daily(b, way):                               # it moved the same way, but the tax or the investments took three times as much (Salesforce 2020)
+        return True
+    ops, net = (a.get("operating_income"), b.get("operating_income")), (a.get("net_income"), b.get("net_income"))
+    if None in (*ops, *net) or (net[1] - net[0]) * way <= 0:
+        return False
+    step = (ops[1] - ops[0]) * way
+    return step < -0.005 * abs(ops[0]) or step < 0.01 * abs(ops[0]) and abs(net[1] - net[0]) > 0.1 * abs(net[0])
+
+
+def honest_title(title, rows, year, name):
+    """"Profit falls as marketing costs rise" above a year in which the daily business earned more (Block 2025, found by Hifza on 2 Jan 2027)."""
+    y = str(year)
+    if not title or not other_line(str(title), rows, y, [re.sub(r"\W", "", str(name)).lower()]):
+        return title
+    up = rows[y]["net_income"] > rows[str(int(y) - 1)]["net_income"]
+    return Said(f"Profit {'rose' if up else 'fell'} for reasons outside the daily business")
+
+
+# Block's page 79: "Remeasurement loss (gain) on bitcoin investment is the result of gains or losses arising from remeasurements": it explains the line and does not
+# say which of the two it was; page 95 says "losses on bitcoin remeasurement"
+BOTH_WAYS = re.compile(r"\b(?:loss(?:es)? \(gains?\)|gains? \(loss(?:es)?\)|gains? (?:or|and) loss(?:es)?|loss(?:es)? (?:or|and) gains?)", re.I)
+TELLS = re.compile(r"\$ ?\d|\b(?:increas|decreas|lower|higher|primarily|driven|recogni[sz]ed|recorded|net (?:loss|gain) of)", re.I)
+GROWS = re.compile(r"\b(?:sales|revenues?|grows?|grew)\b", re.I)
+LOST, WON = re.compile(r"\b(?:lost money|loss(?:es)?)\b", re.I), re.compile(r"\bgains?\b", re.I)
+PLAIN_WORDS = {w[:6] for w in """year years ended december january june july september fiscal compared primarily increase increased decrease decreased million billion company companies income
+profit profits sales revenue revenues costs cost expenses expense business which while with from that this their higher lower growth grew last also more less than because driven partially offset
+net total result results operating daily money made kept""".split()}
+
+
+def words_of(text):
+    same = {"person": "staff", "employ": "staff", "headco": "staff", "labor": "staff", "wages": "staff", "compen": "staff"}
+    return {same.get(w[:6], w[:6]) for w in re.findall(r"[a-z]{4,}", re.sub(r"\[S\d+\]", "", text).lower())} - PLAIN_WORDS
+
+
+def spread_tags(text, source, names=""):
+    """The model often hangs all the sources of a paragraph on its last sentence: [S1][S2][S3] stood behind Block's bitcoin loss, and only one of them was about
+    bitcoin. Each source goes to the sentence that it speaks of; in doubt it stays where it is. `source`: {tag: text}."""
+    s = sentences(text)
+    end = re.search(r"((?:\[S\d+\]){2,})[.!?]?$", s[-1]) if len(s) > 1 else None
+    if not end or "[S" in s[-1][:end.start()] or any("[S" in x or re.search(r"\b(?:U\.S|U\.K|Inc|Corp|Co|No|St)\.$", x) for x in s[:-1]):
+        return text
+    own, bare, to = words_of(names), [words_of(x) for x in s], {}
+    for tag in dict.fromkeys(re.findall(r"S\d+", end[1])):
+        text_ = source.get(tag, "")                          # a sentence with figures of our own table takes no source that does not have them
+        ours = [bool(n) and not any(x in text_ for x in n) for n in (re.findall(r"\d[\d,]*\.?\d*", re.sub(r"\[S\d+\]|\b(?:FY ?)?20\d\d\b", "", x)) for x in s)]
+        fit = [0 if o and i < len(s) - 1 else len((w - own) & words_of(text_)) for i, (w, o) in enumerate(zip(bare, ours))]
+        sells = next((i for i, x in enumerate(s) if GROWS.search(x) and not ours[i]), None) if GROWS.search(source.get(tag, "")) else None
+        at = fit.index(max(fit)) if max(fit) > 1 and max(fit) > fit[-1] else sells if not max(fit) and sells is not None else len(s) - 1
+        to.setdefault(at, []).append(tag)
+    s[-1] = re.sub(r"\s*(?:\[S\d+\])+", "", s[-1])
+    for i, tags in to.items():
+        s[i] = re.sub(r"([.!?]?)$", lambda m: " " + "".join(f"[{x}]" for x in tags) + m[1], s[i].rstrip(), count=1)
+    return Said(" ".join(s))
+
+
+def outside(name, year, rows):
+    """The true sentence in the place of the wrong one."""
+    up = rows[year]["net_income"] > ((rows[year].get("old") or {}).get("net_income") or rows[str(int(year) - 1)]["net_income"])
+    if MP.deciding(rows[year]):                              # Python knows what it was, with its amount
+        return f"In FY{year} {name}{chr(39) if name.endswith('s') else chr(39) + 's'} net income {'rose' if up else 'fell'} to {result(rows[year]['net_income'])}, mainly because {MP.clause(rows[year])} [D1]."
+    a, b = rows[str(int(year) - 1)]["operating_income"], rows[year]["operating_income"]
+    other = "hardly moved" if abs(b - a) < 0.01 * abs(a) else "rose" if b > a else "fell"
+    return (f"In FY{year} {name}{chr(39) if name.endswith("s") else "'s"} net income {'rose' if up else 'fell'} to {money(rows[year]['net_income'])} although its profit from the daily business {other}, "
+            "so the reason lies outside the daily business, in items such as tax, interest or investments." if rows[year]["net_income"] > 0 else "")
+
+
+SAME_MONEY = re.compile(r"\b(?P<way>increased|decreased|grew|rose|fell|declined) (?P<n>\d+(?:\.\d+)?)% \((?P<m>\d+(?:\.\d+)?)% in constant currenc", re.I)
+DOLLAR_HURT = re.compile(r"\b(?:strong\w*|rising|higher|mazboot) (?:\w+ )?dollar\b|\b(?:dollar|currenc\w+|exchange rates?)\b[^.;]{0,50}\b(?:hurt|cut|lower\w*|reduc\w*|weigh\w*|shrank|shrinks?|kam)\b", re.I)
+
+
+def dollar_helped(plain, text):
+    """McDonald's: "a stronger dollar lowered the foreign sales", and the filing has +3%, +1% in constant currencies: the currency helped (2 Jan 2027)."""
+    said = [(float(m["n"]) - float(m["m"])) * (1 if m["way"].lower() in ("increased", "grew", "rose") else -1) for m in SAME_MONEY.finditer(text)]
+    return bool(said) and all(d > 0 for d in said) and bool(DOLLAR_HURT.search(plain))
+
+
 class Check:
     """Takes out what nothing supports and keeps a list of it. `rows`: the figures of the years {company: rows}; `tax`: +1 when tax added to the
     profit of the year in question, -1 when it took from it; `growth`: (last year, sector median per year) of one company, as they are printed."""
@@ -980,11 +1130,13 @@ class Check:
         self.given = {float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*(?:\.\d+)?", basis) if x.strip(",")}
         self.facts, self.year, self.owner, self.gone = facts, {s["tag"]: str(s["year"]) for s in srcs}, {s["tag"]: s.get("company_key") for s in srcs}, []
         self.names = {re.sub(r"\W", "", str(n)).lower(): s.get("company_key") for s in srcs for n in (s.get("company"), s.get("company_key")) if n}
+        self.shown, self.told = [str(s["company"]) for s in srcs if s.get("company")], set()
         self.text, self.years_named = {s["tag"]: str(s.get("text") or "") for s in srcs}, {}
         for s in srcs:                                       # Home Depot calls our FY2025 "fiscal 2024": the reader gets our name of the year
             if s.get("company_key") in A.fiscal_naming_info()[0] and str(s["year"]).isdigit() and not re.search(rf"\bfiscal (?:years? )?(?:20\d\d(?:,| and|, and) )*{s['year']}\b", self.text[s["tag"]], re.I):
                 self.years_named[s["tag"]] = int(s["year"])
         self.begins = {s["company_key"]: re.compile(rf"(?:\*\*)?{re.escape(str(s['company']))}(?:'s|’s)?\s", re.I) for s in srcs if s.get("company") and s.get("company_key")}
+        self.risk = {s["tag"]: bool(re.search(r"\brisks?\b|\bsubject us to\b", str(s.get("section")), re.I)) for s in srcs}      # what could happen, never what did: a risk factor stood behind Block's bitcoin loss
         self.rows, self.tax, self.growth = {c: {str(r["year"]): r for r in rs} for c, rs in (rows or {}).items()}, tax, growth
         units = A.filing_units()
         self.units = {s["tag"]: {"thousands": 1e3, "millions": 1e6}.get(units.get((s.get("company_key"), int(s["year"])) if str(s["year"]).isdigit() else None)) for s in srcs}
@@ -1039,6 +1191,48 @@ class Check:
         words = [w[:6] for w in re.findall(r"[a-z]{5,}", m[1].lower())]
         of = {c: " ".join(x for t, x in self.text.items() if self.owner[t] == c).lower() for c in at}
         return any(w in of[c] and any(w not in x for x in of.values()) for w in words for c in at)
+
+    def not_daily(self, plain, tags, year, company):
+        """other_line() for the company that the sentence is about -> (company, year) or None."""
+        low = re.sub(r"\W", "", plain).lower()
+        said = {v for n, v in self.names.items() if v in self.rows and len(n) > 2 and n in low}
+        at = said if len(said) == 1 else {self.owner[t] for t in tags}
+        key = company or (next(iter(at)) if len(at) == 1 else next(iter(self.rows)) if len(self.rows) == 1 else None)
+        if key not in self.rows:
+            return None
+        years = {self.year[t] for t in tags}
+        y = other_line(plain, self.rows[key], year or (next(iter(years)) if len(years) == 1 else None), [n for n, v in self.names.items() if v == key])
+        return (key, y) if y else None
+
+    before = ()                                              # the tags of the sentence before this one, in the same text
+
+    def sales_rose(self, company):
+        key = company or (next(iter(self.rows)) if len(self.rows) == 1 else None)
+        rows = [r for _, r in sorted((self.rows.get(key) or {}).items())]
+        return len(rows) > 1 and None not in (rows[-1].get("revenue"), rows[-2].get("revenue")) and rows[-1]["revenue"] > rows[-2]["revenue"]
+
+    def against_source(self, plain, tags):
+        text = " ".join(self.text.get(t, "") for t in tags)
+        return next((why for said, src, why in AGAINST if said.search(plain) and src.search(text)), "")
+
+    def names_the_year_before(self, company):
+        """Home Depot, Lowe's and Dollar General call our 2025 "fiscal 2024" in all their texts."""
+        if company in A.fiscal_naming_info()[0]:
+            return True
+        texts = [(self.year[t], x) for t, x in self.text.items() if self.owner[t] == company and self.year[t].isdigit() and re.search(rf"\b(?:{self.year[t]}|{int(self.year[t]) - 1})\b", x)]
+        return len(texts) > 2 and sum(y in x for y, x in texts) < 0.5 * len(texts)
+
+    def other_year(self, plain, tags, year):
+        """Comcast 2021: "media expenses fell because marketing was lower", and the sentence of its filing says it of 2020 (2 Jan 2027)."""
+        if not year or "$" in plain or BEFORE.search(plain) or re.search(rf"\b{int(year) - 1}\b", plain) or any(self.names_the_year_before(self.owner[t]) for t in tags):
+            return False
+        mine, best = {w[:6] for w in re.findall(r"[a-z]{4,}", plain.lower())}, []
+        for t in tags:
+            for q in re.split(r"(?<=[a-z%)]\.)\s+(?=[A-Z(*•])|\n", self.text.get(t, "")):
+                best.append((len(mine & {w[:6] for w in re.findall(r"[a-z]{4,}", q.lower())}), q))
+        top = max((n for n, _ in best), default=0)
+        said = [set(map(int, re.findall(r"(?<![\d,$])20[12]\d\b(?![,.]\d)", q))) for n, q in best if n >= max(3, 0.75 * top)]
+        return bool(said) and all(y and max(y) == int(year) - 1 for y in said) and all(re.search(rf"\b(?:in|for|during) (?:fiscal (?:year )?)?{int(year) - 1}\b", q) for n, q in best if n >= max(3, 0.75 * top))
 
     def currency_on_profit(self, plain, tags):
         """Coca-Cola: "a stronger dollar took 11% off the value of foreign sales", and the filing says it of the operating income (2 Jan 2027)."""
@@ -1115,7 +1309,7 @@ class Check:
 
     def __call__(self, text, year=None, own=False, change=None, company=None):
         """The text without wrong sentences. `year`, `company`: only sources of these. `own`: a judgement, a cause needs no tag."""
-        kept = []
+        kept, self.before = [], set()
         text = " ".join(map(str, text)) if isinstance(text, list) else str(text or "")
         text = re.sub(r"\[(\d{1,3})\]", r"[S\1]", text)        # "[26]" after "[S3][S7]"
         text = re.sub(r"\s*\[(?!S\d+\]|D1\])[^\]\d]{0,40}\]", "", text)                 # "[facts]", "[VIEW]"
@@ -1125,6 +1319,10 @@ class Check:
             sent = re.sub(r"((?:\[S\d+\]){3})(?:\[S\d+\])+", r"\1", sent)
             sent = BY.sub(r"\1 ", re.sub(r"(?<![\w$])-(?=\$\d)(?=[^.;]*\b(?:nuqsan|loss))", "", sent))
             plain = re.sub(r"\[[SD]\d+\]|\*\*", "", sent)
+            for t in re.findall(r"\[(S\d+)\]", sent):
+                better = self.says_it(t, plain)
+                if better != t:
+                    sent = re.sub(rf"\[{t}\]", "" if f"[{better}]" in sent else f"[{better}]", sent)
             tags = set(re.findall(r"\[(S\d+)\]", sent))
             named = {self.years_named.get(t) for t in tags}
             if len(named) == 1 and None not in named:
@@ -1146,6 +1344,12 @@ class Check:
                    "the small part of the fall in costs" if WRITTEN_OFF.search(plain) else      # Marathon: $86 million of a fall of $6.69 billion
                    "an example that only one of them has" if tags and self.example_of_one(plain, tags) else
                    "the currency moved the profit by this, not the sales" if tags and self.currency_on_profit(plain, tags) else
+                   "the currency helped, it did not hurt" if dollar_helped(plain, " ".join(self.text.get(t, "") for t in tags or self.before)) else
+                   "the source says it of the year before" if tags and self.other_year(plain, tags, year) else
+                   self.against_source(plain, tags) if self.against_source(plain, tags) else
+                   "higher costs do not lift a profit" if COST_LIFTS.search(plain) else
+                   "sales rose, so more was added" if TOOK_MORE.search(plain) and self.sales_rose(company) else
+                   "the daily business moved the other way" if self.not_daily(plain, tags, year, company) else
                    "another growth than in the table" if company and self.other_growth(plain, company) else
                    "not true of both sides" if self.not_both(plain) else
                    "a rating word" if RATING.search(plain.replace("Best Buy", "")) else
@@ -1155,11 +1359,29 @@ class Check:
                    "a stronger dollar lowers foreign sales" if DOLLAR.search(plain) else
                    self.against_tax(plain, year) or
                    ("against the SEC figures" if change and not PER_YEAR.search(plain) and (SM.contradicts(plain, change) or against_urdu(plain, change)) else "")))
+            if why == "the daily business moved the other way":      # Python says what the figures show, once for a year
+                key, y = self.not_daily(plain, tags, year, company)
+                name = next((n for n in self.shown if self.names.get(re.sub(r"\W", "", n).lower()) == key), None)
+                true = outside(name, y, self.rows[key]) if name and (key, y) not in self.told else ""
+                self.told.add((key, y))
+                if true:
+                    kept.append(true)
+            self.before = tags or self.before
             if why:
                 self.gone.append(f"{sent.strip()}  << {why}")
             elif sent.strip():
                 kept.append(re.sub(r"^(?!eBay|i[A-Z])[a-z]", lambda m: m[0].upper(), sent.strip()))
-        return Said(" ".join(kept))
+        return spread_tags(Said(" ".join(kept)), self.text, " ".join(self.shown))
+
+    def says_it(self, tag, plain):
+        """The source that says loss or gain, in the place of one that only explains the line of the statement; the same tag when there is none."""
+        text, way = self.text.get(tag, ""), LOST if LOST.search(plain) else WON if WON.search(plain) else None
+        if way is None or not BOTH_WAYS.search(text) or TELLS.search(text):
+            return tag
+        mine = words_of(plain) & words_of(text) - words_of(" ".join(self.shown))
+        fits = [(len(mine & words_of(x)), t) for t, x in self.text.items() if t != tag and not self.risk.get(t) and (self.owner[t], self.year[t]) == (self.owner[tag], self.year[tag])
+                and not (BOTH_WAYS.search(x) and not TELLS.search(x)) and any(way.search(q) and mine & words_of(q) for q in re.split(r"[;.]\s", x))]
+        return max(fits, key=lambda f: f[0])[1] if fits else tag
 
     def against_tax(self, plain, year=None):
         plain = re.sub(r"\b(?:before|after|pre-?)[ -]?tax\b", "", plain, flags=re.I)
@@ -1209,6 +1431,50 @@ def bare(r, urdu):
     return f"Revenue was {money(r['revenue'])} and the {'profit' if up else 'loss'} {money(abs(r['net_income']))}. The passages at hand do not give the reason."
 
 
+def completed(f, told, numbers, years, rest, retriever, client, chain, cache, basis, facts, seen, log):
+    """The years that leave out what mattered most, told once more (main_points.py) -> (years, the paragraph on all years, new sources, was it in the cache?). `seen`: the Check of
+    the report, which keeps the list of what was taken out. Without a model Python's own sentence still stands in front."""
+    srcs, rows, english = years + rest, {r["year"]: r for r in f["rows"]}, [{**t, "text": t["text"] if isinstance(t["text"], Said) else bare(t, False)} for t in told]
+    lacks = MP.gaps(f, {t["year"]: t["text"] for t in english}, {s["tag"]: s["text"] for s in srcs}, sentences)
+    if not lacks:
+        return told, numbers, [], True
+    more, on = [], {}
+    for y in sorted(lacks, reverse=True):
+        new, on[y] = MP.passages(f, rows[y], lacks[y], retriever, srcs + more)
+        for s in new:
+            more.append(s)
+            s["tag"] = f"S{len(srcs) + len(more)}"
+    use = set(re.findall(r"\[(S\d+)\]", numbers + " ".join(t["text"] for t in english if t["year"] in lacks))) | {s["tag"] for kinds in on.values() for ss in kinds.values() for s in ss}
+    near = [s for s in srcs if s["tag"] in use] + more
+    lines = "\n".join(MP.effects(rows[y]) for y in lacks)
+    fresh = lambda: Check(basis + lines + blocks(more), f"{facts}\n{lines}", srcs + more, {f["company"]: f["rows"]}, growth=growth_pair(f))
+    got, hit, gone = None, True, []
+    if client is not None or chain is not None:
+        try:
+            got, _, hit, gone = write(client, chain, cache, MP.COMPLETE.format(style=style(False)), MP.prompt(f, english, numbers, lacks, on, near, blocks, facts), log, False, fresh, near, f"(the tag [D1] stands for these FACTS)\n{facts}\n{lines}")
+        except (A.DailyQuota, A.NetworkDown):                # the report itself is written: it is not thrown away for this
+            hit = False
+    check, out = fresh(), []
+    by_year = {str(x.get("year", "")).replace("FY", ""): x for x in (got or {}).get("years") or [] if isinstance(x, dict)}
+    for t in told:
+        if t["year"] in lacks:
+            r, x = rows[t["year"]], by_year.get(str(t["year"])) or {}
+            change = {m: (r[m], r["old"][m]) for m in ("revenue", "net_income")}
+            new = Said(MP.tidy_year(check(x.get("text"), year=r["year"], change=change), r, check.text, sentences))
+            if "sales" in lacks[r["year"]] and not re.search(r"\bprices?\b", new):
+                new = Said(f"{new} {MP.price_sentence(on[r['year']].get('sales', []))}".strip())
+            if len(new.split()) >= 25:
+                t = {**t, "title": honest_title(clean(x.get("title")) or t["title"], check.rows[f["company"]], r["year"], f["name"]), "text": new}
+            if isinstance(t["text"], Said):
+                t = {**t, "text": Said(MP.finished(t["text"], r, sentences))}
+            elif MP.sentence(r):                             # a year without any reason so far: the SEC figures at least say what it was
+                t = {**t, "text": Said(MP.sentence(r))}
+        out.append(t)
+    whole = check((got or {}).get("numbers"), own=True)
+    seen.gone += gone + check.gone
+    return out, whole if len(whole.split()) >= 0.6 * len(numbers.split()) else numbers, more, hit
+
+
 def growth_pair(f):
     """(growth of the last year, sector median of growth per year) as they are printed, for Check.mixed_growth."""
     me, med = f["me"], f["median"].get("growth")
@@ -1254,16 +1520,20 @@ def answer(question, retriever, client, chain, cache, agent, plan=None, log=prin
         for r in reversed(f["rows"]):
             x, old = by_year.get(r["year"]) or {}, rows.get(r["year"] - 1)
             change = {m: (r[m], old[m]) for m in ("revenue", "net_income") if old} if old else None
-            told.append({**r, "title": clean(x.get("title")), "text": without_opening(check(x.get("text"), year=r["year"], change=change)) or bare(r, urdu)})
+            told.append({**r, "title": honest_title(clean(x.get("title")), check.rows.get(f["company"], {}), r["year"], f["name"]), "text": without_opening(check(x.get("text"), year=r["year"], change=change)) or bare(r, urdu)})
         story = "\n".join(f"FY{t['year']}: {t['title']}. {t['text'] if isinstance(t['text'], Said) else bare(t, False)}" for t in told)
         two, used2, c2, g2 = write(client, chain, cache, SECOND.format(style=style(False)),
                                    f"{facts}\n\n{view}\n\nTHE YEARS, ALREADY WRITTEN (you may repeat their tags):\n{story}\n\nSOURCES:\n\n{blocks(rest)}\n\nQUESTION: {task}", log, False, fresh, years + rest, f"{facts}\n\n{view}")    # the second reader needs the view too: it took "the middle company owes 3.2 times" out of seven reports as unknown (1 Jan 2027)
         check.gone += g1 + g2
         two = two or {}
+        numbers, business = check(two.get("numbers"), own=True), check(two.get("business"), own=True)
+        told, numbers, more, c3 = completed(f, told, numbers, years, rest, retriever, client, chain, cache, basis, facts, check, log)
+        if one and two:
+            MP.save_years(cache, f, business, told, years + rest + more)
         w = report_page.WORDS[urdu]
         rep = {"urdu": urdu, "question": question, **{k: f[k] for k in ("name", "company", "sector", "last", "steps", "before", "peers", "median", "place", "growth", "restated")},
-               "years": told, "headline": clean(two.get("headline")), "lead": check(two.get("lead"), own=True), "summary": check(two.get("summary"), own=True), "business": check(two.get("business"), own=True),
-               "parts": check.items(two.get("parts"), "name")[:4], "numbers": check(two.get("numbers"), own=True), "strengths": debt_text(check.items(two.get("strengths"))[:4], f["checks"]), "risks": debt_text(check.items(two.get("risks"))[:4], f["checks"]),
+               "years": [{k: v for k, v in x.items() if k not in MP.INNER} for x in told], "headline": honest_title(clean(two.get("headline")), check.rows.get(f["company"], {}), f["last"], f["name"]), "lead": check(two.get("lead"), own=True), "summary": check(two.get("summary"), own=True), "business": business,
+               "parts": check.items(two.get("parts"), "name")[:4], "numbers": numbers, "strengths": debt_text(check.items(two.get("strengths"))[:4], f["checks"]), "risks": debt_text(check.items(two.get("risks"))[:4], f["checks"]),
                "view_title": w["verdict"][verdict(f["checks"])], "checks": [[s, report_page.check_text((k, s, v), w)] for k, s, v in f["checks"]], "view": check(two.get("view"), own=True), "change": check(two.get("change"), own=True)}
         left = 0
         if urdu and one:
@@ -1277,9 +1547,9 @@ def answer(question, retriever, client, chain, cache, agent, plan=None, log=prin
     if not one and not two:
         return {**entry, "answer": A.NO_MODEL, "model": None, "citations": [], "sources": [], "error": "no_model", "seconds": round(time.time() - t0, 2)}
     text = markdown(rep)
-    cited = set(re.findall(r"\[(S\d+)\]", text))
-    srcs = [{"tag": "D1", "company": f["name"], "year": f"FY{f['rows'][0]['year']}-FY{f['last']}", "section": "SEC-checked figures, computed in Python", "pages": [], "type": "structured", "text": facts}] + years + rest
-    entry.update(answer=text, report=rep, stayed_english=left, model=used2 or used, cached=c1 and c2, removed=check.gone, sources=srcs, seconds=round(time.time() - t0, 2),
+    cited = set(re.findall(r"\[([SD]\d+)\]", text))          # [D1]: our own figures from the SEC data get a button like any other source
+    srcs = [{"tag": "D1", "company": f["name"], "year": f"FY{f['rows'][0]['year']}-FY{f['last']}", "section": "SEC-checked figures, computed in Python", "pages": [], "type": "structured", "text": "\n".join([f"- {MP.effects(r)}" for r in reversed(f["rows"]) if MP.effects(r)] + [facts])}] + years + rest + more
+    entry.update(answer=text, report=rep, stayed_english=left, model=used2 or used, cached=c1 and c2 and c3, removed=check.gone, sources=srcs, seconds=round(time.time() - t0, 2),
                  citations=[{"tag": s["tag"], "company": s["company"], "year": s["year"], "type": s["type"], "page": A.page_str(s["pages"]), "section": s["section"]} for s in srcs if s["tag"] in cited])
     return entry
 
