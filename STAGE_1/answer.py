@@ -763,8 +763,8 @@ SPENT = {"dollars": 0.0, "calls": 0}                       # what OpenRouter say
 LIGHT = threading.local()                                  # LIGHT.on: this thread asks for little thinking (translating, mending)
 
 
-def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None):
-    """One chat request to an OpenAI-style API: Groq (default) or OpenRouter (base=OPENROUTER_URL)."""
+def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None, extra=None):
+    """One chat request to an OpenAI-style API: Groq (default) or OpenRouter (base=OPENROUTER_URL). `extra`: fields that replace those of the request (the messages and tools of an agent)."""
     import urllib.request
     msgs = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": prompt}]
     # the thinking counts towards the budget, so more thinking needs more room or the answer is cut off
@@ -774,6 +774,8 @@ def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=
         body["max_tokens"] = budget
         if model.startswith("openai/gpt-oss"):
             body["reasoning"] = {"effort": effort(base), "exclude": True}
+        elif getattr(LIGHT, "on", False) == "none" and "deepseek" in model:
+            body["reasoning"] = {"effort": "none"}   # with "low" it still thought until 12,000 tokens were gone, and no answer came (2 Jan 2027)
         elif getattr(LIGHT, "on", False) and "deepseek" in model:
             body["reasoning"] = {"effort": "low", "exclude": True}
         body["usage"] = {"include": True}
@@ -786,6 +788,7 @@ def _groq_request(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=
             body["reasoning_effort"] = effort(base)
         elif "qwen" in model:
             body["reasoning_format"] = "hidden"  # keep <think> reasoning out of the answer
+    body.update(extra or {})
     return urllib.request.Request(
         base + "/chat/completions", data=json.dumps(body).encode("utf-8"), method="POST",
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
@@ -801,7 +804,7 @@ def _groq_msg(body):
     return " ".join(str(msg).split())[:220]
 
 
-def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None, timeout=None):
+def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=None, timeout=None, extra=None):
     """Send the request; on an error raise our type (DailyQuota / Busy / LookupError / NetworkDown)."""
     import http.client
     import socket
@@ -809,7 +812,7 @@ def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=Non
     import urllib.request
     tag = "or:" if base == OPENROUTER_URL else "groq:"
     try:
-        return urllib.request.urlopen(_groq_request(key, model, prompt, system, stream, base, max_tokens),
+        return urllib.request.urlopen(_groq_request(key, model, prompt, system, stream, base, max_tokens, extra),
                                       timeout=timeout or REQUEST_TIMEOUT_MS / 1000)
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
@@ -824,7 +827,7 @@ def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=Non
                        _groq_msg(body))
         if code == 413 or "request too large" in low:        # prompt + answer budget exceed the minute limit
             if _shrink_on_too_large(model, prompt, _groq_msg(body)):
-                return _groq_open(key, model, prompt, system, stream, base, max_tokens, timeout)   # retry at once with a smaller budget
+                return _groq_open(key, model, prompt, system, stream, base, max_tokens, timeout, extra)   # retry at once with a smaller budget
             raise Busy(tag + model, 60, _groq_msg(body))
         if code == 404 or "model_not_found" in low or "decommissioned" in low or "does not exist" in low:
             raise LookupError(tag + model)
@@ -841,6 +844,8 @@ def _groq_open(key, model, prompt, system, stream, base=GROQ_URL, max_tokens=Non
             raise Busy(tag + model, 5)
         if "timed out" in reason:
             raise Busy(tag + model, 10)
+        if isinstance(e.reason, ConnectionError):            # cut off by the other side, and the internet is there: Disney's four agents were lost to one of these (2 Jan 2027)
+            raise Busy(tag + model, 5)
         raise NetworkDown(reason[:120])
     except (http.client.HTTPException, ConnectionError, ssl.SSLError):  # the server dropped the connection mid-way: a transient fault
         raise Busy(tag + model, 5)
@@ -864,6 +869,21 @@ def call_groq(key, model, prompt, system=SYSTEM_PROMPT, base=GROQ_URL, max_token
     if ch.get("finish_reason") == "length":
         text += "\n" + TRUNCATED
     return text
+
+
+def call_tools(key, model, messages, tools, base=GROQ_URL, max_tokens=6000, timeout=None, choice="auto"):
+    """One turn of an agent: the message of the model, {"content": ..., "tool_calls": [...]}. call_groq() reads the text only, and a model that calls a tool sends no text."""
+    import http.client
+    extra = {"messages": messages, **({"tools": tools, "tool_choice": choice} if tools else {})}
+    try:
+        with _groq_open(key, model, str(len(messages)), None, False, base, max_tokens, timeout, extra) as r:
+            data = json.loads(r.read().decode("utf-8"))
+    except (http.client.HTTPException, ConnectionError, ssl.SSLError, json.JSONDecodeError, TimeoutError):
+        raise Busy(("or:" if base == OPENROUTER_URL else "groq:") + model, 5)
+    SPENT["dollars"] += float((data.get("usage") or {}).get("cost") or 0)
+    SPENT["calls"] += 1
+    ch = (data.get("choices") or [{}])[0]
+    return {**(ch.get("message") or {}), "finish": ch.get("finish_reason")}            # "length": the reply was cut off
 
 
 def stream_groq(key, model, prompt, system=SYSTEM_PROMPT):
