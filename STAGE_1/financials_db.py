@@ -850,6 +850,22 @@ class FinancialData:
     def company(self, name):
         return resolve_company(self.con, name) if self.available else None
 
+    def whole_spending(self, comp, vals):
+        """Free cash flow needs all capital spending. NextEra prints it in four lines and the SEC figure is the first one: $3.8 billion of free
+        cash flow instead of -$12.1 billion (1 Jan 2027). Changes `vals` in place -> the lines that say so."""
+        import analyst                                       # it imports this module
+        whole, out = analyst.whole_capex(str(self.path), comp), []
+        for y in sorted({y for m, y in vals if m in ("operating_cash_flow", "capex")}):
+            had = vals.get(("capex", y))
+            if y in whole:
+                vals[("capex", y)] = whole[y]
+            elif comp in analyst.MORE_CAPEX or comp in analyst.PARTIAL_CAPEX:
+                vals.pop(("capex", y), None)                 # one line of several: no free cash flow rather than a wrong one
+            if y in whole and (had is None or abs(abs(had) - whole[y]) > 0.005 * whole[y]):
+                out.append(f"{comp} -- All capital spending, FY{y}: {fmt(whole[y], 'revenue')}, every line of it in the printed cash flow statement"
+                           + (f" (the single line above holds only {fmt(abs(had), 'revenue')})" if had is not None else "") + ". Use this figure for capital spending and free cash flow")
+        return out
+
     def source(self, question, companies, years, tag="D1"):
         """-> a source dict (like build_sources) or None."""
         # "explain the trend" / "last five years and explain": still a number question
@@ -932,10 +948,12 @@ class FinancialData:
                                 else f"{fmt(va - vb, m)}{pct_text(va, vb)}")
                         lines.append(f"Difference FY{y} {METRIC_LABELS[m]}: {ca} is higher than {cb} by {diff}")
         specs = ratio_specs(question)
-        if specs:
+        if specs or "capex" in metrics:
             for comp in comps:
                 own = [r for r in rows_used if r["company"] == comp]
                 vals = {(r["metric"], r["fiscal_year"]): r["value"] for r in own}
+                if "capex" in metrics:
+                    lines += self.whole_spending(comp, vals)
                 opening = {(r["metric"], r["fiscal_year"]): r.get("prior_value") for r in own}
                 lines += ratio_lines(comp, specs, vals, opening, years, bool(AVERAGE.search(question)))
         if not rows_used:
