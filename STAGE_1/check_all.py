@@ -37,6 +37,7 @@ import answers_page                                        # noqa: E402
 import company_report as CR                                # noqa: E402
 import eval_why as EW                                      # noqa: E402
 import financials_db as F                                  # noqa: E402
+import pages as PG                                         # noqa: E402
 import query_understanding as Q                            # noqa: E402
 import report_page                                         # noqa: E402
 import reports as RP                                       # noqa: E402
@@ -44,9 +45,9 @@ import retriever as R                                      # noqa: E402
 import sector_math as X                                    # noqa: E402
 import sectors as S                                        # noqa: E402
 
-VERSION = 17                                                # raise it when the tools change: older answers are asked again
+VERSION = 19                                                # raise it when the tools change: older answers are asked again
 OUT, PAGES = HERE / "eval" / "all_answers.json", HERE / "eval" / "reports" / "all"
-TOOLS = ("sir", "sector", "place", "pair", "advice", "why", "number", "company")
+TOOLS = ("sir", "company", "sector", "place", "pair", "advice", "why", "number")            # the companies first: a comparison tells the years of their finished reports
 SAID = {"Aerospace & Defense": "aerospace and defense", "Consumer Goods": "consumer goods", "Energy": "energy", "Industrials": "industrial",
         "Media & Entertainment": "media", "Payments & Fintech": "payments", "Restaurants": "restaurant", "Retail & E-commerce": "retail",
         "Technology": "technology", "Transportation": "transportation"}
@@ -272,6 +273,9 @@ def marks(q, e, agent):
     return out
 
 
+LIBRARY = PG.PdfLibrary()
+
+
 def save_page(q, e):
     """The report as its own page; -> its address seen from eval/, or ""."""
     if not e.get("report"):
@@ -284,8 +288,9 @@ def save_page(q, e):
 
 def kept(q, e, agent):
     cited = {c["tag"] for c in e.get("citations") or []}
+    PG.correct(e, LIBRARY)
     return {**q, "version": VERSION, "answer": e.get("answer") or "", "error": e.get("error"), "model": e.get("model"), "seconds": e.get("seconds"), "page": save_page(q, e), "marks": marks(q, e, agent),
-            "removed": e.get("removed") or [], "sources": [{**{k: s.get(k) for k in ("tag", "company", "year", "section", "pages")}, "text": str(s.get("text") or "")[:1500]}
+            "removed": e.get("removed") or [], "sources": [{**{k: s.get(k) for k in ("tag", "company", "year", "section", "pages")}, "text": str(s.get("text") or "")[:4500 if str(s["tag"]).startswith("D") else 1500]}
                                                            for s in e.get("sources") or [] if s["tag"] in cited]}
 
 
