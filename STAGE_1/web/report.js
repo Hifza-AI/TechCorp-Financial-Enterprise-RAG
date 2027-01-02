@@ -62,7 +62,7 @@ function map(b) {                                                   // growth ag
   });
   return s + dot + lab + '</svg>';
 }
-const shown = (b, v) => b.times ? v.toFixed(1) + 'x' : pc(v);
+const shown = (b, v) => b.dollars ? usd(v) : b.times ? v.toFixed(1) + 'x' : pc(v);
 function strip(b) {                                                 // every company on one line, average and median marked
   const w = 1010, h = 176, y = 100, vs = b.points.map((q) => q.v), lo = Math.min(...vs), hi = Math.max(...vs), x = (v) => 30 + (v - lo) / (hi - lo || 1) * (w - 60), top = [...b.points].sort((p, q) => p.v - q.v), ends = [top[0], top[top.length - 1]], me = b.points.find((q) => q.n === b.me);
   const left = b.med <= b.avg, tag = (v, name, c, side) => { const px = x(v), room = side < 0 ? px > 190 : px < w - 190, k = room ? side : -side; return `<line x1="${px}" x2="${px}" y1="34" y2="${y + 16}" stroke="${c}" stroke-width="2"/><text class="b" x="${px + 9 * k}" y="44" text-anchor="${k < 0 ? 'end' : 'start'}">${esc(name)} ${shown(b, v)}</text>`; };
@@ -112,6 +112,7 @@ const secs = D.kind ? D.blocks.map((b) => [b.id, b.title, DRAW[b.type](b), b.typ
   (D.checks || []).length ? ['checks', W.checks, DRAW.scales({sides: [{name: D.name, checks: D.checks}]})] : null,
   ['view', D.view_title || W.view, p(D.view, 'lead') + (D.change ? `<h3>${W.change}</h3>${p(D.change)}` : '') + `<p class="note">${W.basis}</p><button class="more" data-s="">${W.all_sources}</button>`, 'view'],
 ].filter(Boolean);
+if (!D.kind && D.direct) secs.unshift(['direct', D.direct_title, p(D.direct, 'lead')]);
 $('#head').innerHTML = `<p class="asked">${esc(D.question)}</p><p class="name">${esc(D.name)}<span>${D.ticker ? esc(D.ticker) + ', ' : ''}${esc(D.kind ? D.under : D.sector)}</span></p><h1>${esc(D.headline || D.name)}</h1><ul class="trail">${(D.trail || [W.t_understood, W.t_years.replace('{n}', YRS.length), W.t_sources.replace('{n}', Object.keys(D.sources).length), W.t_checked]).map((x) => `<li>${x}</li>`).join('')}</ul>`;
 $('#again').textContent = W.again; $('#what').textContent = D.kind ? W.canvas_of[D.hero.kind] : NI.some((v) => v < 0) ? W.canvas_loss : W.canvas;
 $('#jump').innerHTML = secs.map((s) => `<a href="#${s[0]}">${esc(s[0] === 'view' && !(D.kind && D.blocks[D.blocks.length - 1].plain) ? W.view : s[1])}</a>`).join('');
@@ -123,7 +124,7 @@ $('#pt').textContent = W.sources; $('#px').textContent = W.close;
 $('#ps').innerHTML = Object.entries(D.sources).map(([t, s]) => `<div class="s1" id="r${t}"><b>${esc(s.head)}</b><p>${esc(s.text)}</p></div>`).join('');
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.s !== undefined) { $('#pane').classList.add('on'); document.querySelectorAll('.s1').forEach((x) => x.classList.remove('hit')); const r = b.dataset.s && document.getElementById('r' + b.dataset.s); if (r) { r.classList.add('hit'); r.scrollIntoView({block: 'center'}); } }
+  if (b.dataset.s !== undefined) { $('#pane').classList.add('on'); document.querySelectorAll('.s1').forEach((x) => x.classList.remove('hit')); const r = b.dataset.s && document.getElementById('r' + b.dataset.s); if (r) { r.classList.add('hit'); r.scrollIntoView({block: r.offsetHeight > innerHeight * 0.7 ? 'start' : 'center'}); } }
   else if (b.dataset.sort !== undefined) {
     const tb = b.closest('table'), bl = D.blocks.find((x) => x.id === tb.dataset.table), i = +b.dataset.sort, th = b.parentNode, down = th.getAttribute('aria-sort') !== 'descending' && i > 0 || th.getAttribute('aria-sort') === 'ascending', key = (r) => r[i].v ?? (i ? -Infinity : r[i].t);
     bl.rows.sort((x, y) => (key(x) > key(y) ? 1 : key(x) < key(y) ? -1 : 0) * (down ? -1 : 1)); tb.tBodies[0].innerHTML = rowsOf(bl); tb.querySelectorAll('th').forEach((x) => x.removeAttribute('aria-sort')); th.setAttribute('aria-sort', down ? 'descending' : 'ascending');
