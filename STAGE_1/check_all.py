@@ -44,7 +44,7 @@ import retriever as R                                      # noqa: E402
 import sector_math as X                                    # noqa: E402
 import sectors as S                                        # noqa: E402
 
-VERSION = 16                                                # raise it when the tools change: older answers are asked again
+VERSION = 17                                                # raise it when the tools change: older answers are asked again
 OUT, PAGES = HERE / "eval" / "all_answers.json", HERE / "eval" / "reports" / "all"
 TOOLS = ("sir", "sector", "place", "pair", "advice", "why", "number", "company")
 SAID = {"Aerospace & Defense": "aerospace and defense", "Consumer Goods": "consumer goods", "Energy": "energy", "Industrials": "industrial",
