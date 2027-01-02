@@ -639,3 +639,12 @@ def test_what_the_comparison_with_the_sources_found(monkeypatch):
     assert check.other_growth("Last year revenue fell 2% as Greater China weakened.", "nike")
     assert not check.other_growth("Without currency moves, revenue fell 2%.", "nike")
     assert not check.other_growth("Sales grew just 0.8% a year.", "nike")
+
+
+def test_an_example_must_hold_for_both_companies():
+    """Ametek shared the licence fees of Graco in one sentence (2 Jan 2027)."""
+    srcs = [{"tag": "S1", "company": "Graco", "company_key": "graco", "year": 2025, "text": "upfront license fees and acquisitions"},
+            {"tag": "S2", "company": "Ametek", "company_key": "ametek", "year": 2025, "text": "sales rose on acquisitions"}]
+    check = C.Check("", "", srcs)
+    assert check("Graco and Ametek both got help from items such as license fees [S1][S2].", own=True) == ""
+    assert check("Graco and Ametek both got help from deals such as acquisitions [S1][S2].", own=True)
