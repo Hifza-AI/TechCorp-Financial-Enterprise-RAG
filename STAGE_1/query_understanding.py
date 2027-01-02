@@ -21,6 +21,7 @@ Try it (repo root):
 """
 import argparse
 import csv
+import difflib
 import json
 import re
 import sys
@@ -71,6 +72,7 @@ COMPARE = re.compile(r"\b(?:vs\.?|versus|compare\w*|comparison|muqabla|muqabila|
                      r"behtar hai ya)\b", re.I)
 WHY = re.compile(r"\b(?:why|kyun|kyon|kiyon|kyoon|wajah|waja|reason\w*|cause\w*|kis wajah)\b", re.I)
 BEST_BUY = re.compile(r"\bbest\s?buy\b", re.I)
+BOUGHT = re.compile(r"\b(?:what|whom|which \w+|why) (?:did|does|has)\b[^?.]*\bbuy\b|\bbuy ?backs?\b|\bshare buying\b", re.I)          # "What did Home Depot buy in 2024?" asks for no advice
 ADVICE = re.compile(r"\b(?:invest\w*|kharid\w*|khareed\w*|buy|paisa lagana|paise lagaun|paisa lagaun|paisa lagau|"
                     r"portfolio|recommend\w*|mashwara)\b", re.I)
 TREND = re.compile(r"\b(?:trend|over time|history|growth|grow\w*|barh|badh|gir|girawat|decline\w*|fall\w*|"
@@ -89,6 +91,11 @@ LOSS = re.compile(r"\b(?:nuq?s(?:a|aa)n|nuksaan|nuksan|loss\w*|ghata|ghaata|khas
 LAST_N = re.compile(r"\b(?:last|past|pichh?le|pichhle|previous) (\d+) (?:fiscal )?(?:years|saal)\b", re.I)
 RECENT = re.compile(r"\b(?:recent|latest|last|most recent|pichh?le|pichhle|is) (?:fiscal )?(?:year|saal)\b", re.I)
 YEAR = re.compile(r"\b(?:fy ?)?((?:19|20)\d{2})\b", re.I)
+SINCE = re.compile(r"\bsince (?:fy ?)?(20\d\d)\b|\b(20\d\d) (?:se (?:ab|aaj|le ?kar)\b|ke ba+d\b|onwards?\b)|\bafter (20\d\d)\b", re.I)
+# a question on the line through the years, not on one year: "kabhi upar kabhi neeche", "har saal loss loss, kab se chal raha hai"
+LONG = re.compile(r"\bkabhi (?:\w+ ){1,3}kabhi\b|\bups? and downs?\b|\bfluctuat\w*|\butaa?r charh?aa?[ow]\b|\bkab se\b|\bsince when\b|\bhar saal (?:nuq?s\w+|loss|ghata|gir\w*)|\bevery year\b.*\bloss\w*|\bbetween 20\d\d and 20\d\d\b"
+                  r"|\bfrom 20\d\d to 20\d\d\b", re.I)
+LAST_YEAR = 2025                                 # the newest year that nearly all companies have
 
 
 class QueryPlan(BaseModel):
@@ -185,6 +192,33 @@ def find_metrics(question):
     return [m for m in found if m in METRICS]
 
 
+PLAIN_WORDS = {"block", "target", "visa", "delta", "watts", "roper", "amex"}          # a near miss of these is more often a word than a company
+
+
+def spelled(question, aliases=None):
+    """The question with the names of companies as they are written: "amzon ka profit" -> "Amazon ka profit". Only when no company and no sector was understood, and only for a word that
+    is very close to one single name. Before that "microsft 2024" found nothing at all (2 Jan 2027)."""
+    aliases = company_aliases() if aliases is None else aliases
+    if find_companies(question, aliases) or S.find_sectors(question):
+        return question
+    names = [a for a in aliases if len(a) >= 5 and " " not in a and a not in PLAIN_WORDS]
+
+    def right(m):
+        word = m[0].lower()
+        near = [a for a in difflib.get_close_matches(word, names, 3, 0.83) if a[0] == word[0]]
+        return shown_name(aliases[near[0]]) if near and len({aliases[a] for a in near}) == 1 and word not in WORDS_HERE else m[0]
+    return re.sub(r"[A-Za-z]{4,}", right, question)
+
+
+# everyday words that look like a name
+WORDS_HERE = {"intent", "internal", "inter", "apply", "applied", "costs", "cost", "starts", "start", "service", "services", "visible", "general", "market", "paper", "master", "united", "union", "block", "target", "walk"}
+
+
+def over_years(question, plan):
+    """Does the question ask for the line through many years of one company?"""
+    return len(plan.companies) == 1 and bool(LONG.search(question) or (SINCE.search(question) and (plan.period_years or 0) > 2))
+
+
 def shown_name(company):
     from retriever import display_name
     return display_name(company)
@@ -212,6 +246,10 @@ def rules_plan(question, aliases=None):
     m = LAST_N.search(question)
     period = int(m.group(1)) if m else (1 if RECENT.search(question) else None)
 
+    since = SINCE.search(question)
+    if since and not period and len(years) == 1 and years[0] < LAST_YEAR:
+        period = LAST_YEAR - years[0]                        # "2020 ke baad", "2016 se ab tak"
+
     known_words = {w for words in S.ALIASES.values() for w in words}
     unknown = [w.lower() for w in SECTOR_WORD.findall(question)
                if w.lower() not in known_words and w.lower() not in ("the", "these", "those", "all", "any", "other",
@@ -227,7 +265,7 @@ def rules_plan(question, aliases=None):
 
     if ABOUT.search(question) and not comps:
         intent = "about"
-    elif ADVICE.search(BEST_BUY.sub(" ", question)):         # "Compare Target and Best Buy" asks for no advice
+    elif ADVICE.search(BEST_BUY.sub(" ", BOUGHT.sub(" ", question))):         # "Compare Target and Best Buy" asks for no advice
         intent = "advice"
     elif (secs or unknown or SCREEN.search(question)) and not comps:
         intent = "sector_rank"
