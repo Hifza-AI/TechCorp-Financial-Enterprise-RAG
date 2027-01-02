@@ -26,6 +26,7 @@ import analysis as AN
 import analyst as AY
 import answer as A
 import company_report as C
+import main_points as MP
 import query_understanding as Q
 import report_page as P
 import retriever as R
@@ -44,6 +45,7 @@ class Job:
 
     def __init__(self, question, retriever, client, chain, cache, agent, log):
         self.question, self.retriever, self.client, self.chain, self.cache, self.agent, self.log = question, retriever, client, chain, cache, agent, log
+        self.asked, self.assumes = question, None            # the question in the fixed words of question_reader.py, and what the user takes for a fact
         self.urdu, self.used, self.cached, self.gone = C.in_urdu(question), None, True, []
         self.w = P.WORDS[self.urdu]
         self.t = P.TEXT[self.urdu]
@@ -128,18 +130,30 @@ def compare(job, companies, years):
     if len(figs) < 2:
         return None
     span = max(3, min(years, 5 if len(figs) == 2 else 3))
-    srcs, facts, views = [], [], []
+    # the years of a company are told once, in its own report, and every tool tells the same story: no second version that differs, and one call of the model instead of three
+    srcs, facts, views, stories = [], [], [], {f["company"]: MP.saved_years(job.cache, f) for f in figs}
     for f in figs:
         all_rows = f["rows"]
         f["rows"] = all_rows[-span:]
         f["earlier"] = all_rows[-span - 1] if len(all_rows) > span else f["earlier"]
         a, b = C.fact_lines(f)
-        facts.append(f"{f['name']} ({f['sector']}):\n" + bullets(list(reversed(a)) + b))
+        facts.append(f"{f['name']} ({f['sector']}):\n" + bullets(list(reversed(a)) + b + [MP.effects(r) for r in reversed(f["rows"]) if MP.deciding(r)]))
         views.append(f"{f['name']}: {C.view_lines(f)}")
+        ready = stories[f["company"]]
+        if ready:
+            ready["years"] = [y for y in ready["years"] if y["year"] in {r["year"] for r in f["rows"]}]
+            used = set(re.findall(r"\[(S\d+)\]", ready["business"] + " ".join(y["text"] for y in ready["years"])))
+            srcs += [{**s, "was": s["tag"], "company_key": f["company"]} for s in ready["sources"] if s["tag"] in used]
+            continue
         mine = C.year_sources(f, 3) + C.event_sources(job.retriever, f, 1)
         srcs += mine + C.thin_years(job.retriever, f, mine)
         srcs += C.asked(job.retriever, f"{f['name']} {f['last']} Item 1 Business overview segments products", f["company"], f["last"], 1, re.compile(r"\bbusiness\b", re.I))
     tag(srcs)
+    for c, ready in stories.items():                         # the tags of two reports as one row of numbers
+        new = {s.pop("was"): s["tag"] for s in srcs if s["company_key"] == c and "was" in s}
+        again = lambda x: re.sub(r"\[(S\d+)\]", lambda m: f"[{new[m[1]]}]" if m[1] in new else "", x)
+        if ready:
+            ready.update(business=again(ready["business"]), years=[{**y, "text": again(y["text"])} for y in ready["years"]])
     val = lambda f, k: f["me"] and f["me"][k]
     rows, side = [], []
     for k, name, high in MEASURED:
@@ -155,12 +169,15 @@ def compare(job, companies, years):
     middle = {k: [next(((n["a"], n["b"]) for key, _, n in f["checks"] if key == k), (None, None)) for f in figs] for k in ("debt", "margin", "growth")}
 
     def fresh():
-        c = C.Check(text + "\n".join(views) + blocks(srcs), text, srcs, {f["company"]: f["rows"] for f in figs})
+        c = C.Check(text + "\n".join(views) + blocks(srcs) + " ".join(y["text"] for s in stories.values() if s for y in s["years"]), text, srcs, {f["company"]: f["rows"] for f in figs})
         c.against_middle = middle
         return c
     check, task = fresh(), f"Compare {' and '.join(f['name'] for f in figs)} over {span} years"
     told = []
     for f, own in zip(figs, facts):
+        if stories[f["company"]]:
+            told.append({**stories[f["company"]], "company": f["name"]})
+            continue
         mine = [s for s in srcs if s.get("company_key") == f["company"]]
         one = job.ask(SIDES, f"FACTS\n\n{own}\n\nSOURCES:\n\n{blocks(mine)}", f"The years of {f['name']}", fresh, mine, own)
         told += [{**x, "company": f["name"]} for x in one.get("companies") or [] if isinstance(x, dict)][:1] if isinstance(one.get("companies"), list) else []
@@ -173,9 +190,13 @@ def compare(job, companies, years):
         for r in f["rows"]:
             x, old = by_year.get(str(r["year"]), {}), by.get(r["year"] - 1)
             change = {m: (r[m], old[m]) for m in ("revenue", "net_income")} if old else None
-            out[r["year"]] = {"title": clean(x.get("title")), "text": C.without_opening(check(x.get("text"), year=r["year"], change=change, company=f["company"])) or C.bare(r, job.urdu),
-                              "net_income": r["net_income"], "revenue": r["revenue"]}
-        sides.append({"name": f["name"], "business": check(mine.get("business"), own=True, company=f["company"]), "years": out})
+            if stories[f["company"]] and x.get("text"):      # checked when its own report was written
+                text_ = C.Said(x["text"])
+            else:
+                text_ = C.without_opening(check(x.get("text"), year=r["year"], change=change, company=f["company"]))
+                text_ = C.Said(MP.finished(text_, r, C.sentences)) if text_ else C.Said(MP.sentence(r)) or C.bare(r, job.urdu)
+            out[r["year"]] = {"title": clean(x.get("title")), "text": text_, "net_income": r["net_income"], "revenue": r["revenue"]}
+        sides.append({"name": f["name"], "business": C.Said(mine["business"]) if stories[f["company"]] else check(mine.get("business"), own=True, company=f["company"]), "years": out})
         story.append(f"{f['name']}: " + " ".join(f"FY{y}: {o['title']}. {o['text'] if isinstance(o['text'], C.Said) else C.bare(o, False)}" for y, o in sorted(out.items(), reverse=True)))
     two = job.ask(DIFFERENCE, f"{text}\n\n" + "\n\n".join(views) + "\n\nTHE YEARS, ALREADY WRITTEN (repeat their tags):\n" + "\n".join(story), task, fresh, srcs, text)
     every = sorted({y for s in sides for y in s["years"]}, reverse=True)
@@ -193,7 +214,8 @@ def compare(job, companies, years):
     hero = {"kind": "faces", "sides": [{"name": f["name"], "company": f["company"], "sector": f["sector"], "rows": [[r["year"], r["margin"]] for r in f["rows"]]} for f in figs]}
     names = " / ".join(f["name"] for f in figs)
     return done(job, "compare", names, ", ".join(dict.fromkeys(f["sector"] for f in figs)), two, page, hero, check, srcs, text, companies=[f["company"] for f in figs],
-                trail=job.t["t_years"].format(n=len(every)), tape=figs[0]["peers"], tape_name=figs[0]["sector"])
+                trail=job.t["t_years"].format(n=len(every)), tape=figs[0]["peers"], tape_name=figs[0]["sector"],
+                daily={f["name"]: {r["year"]: r.get("operating_income") or 0 for r in f["rows"]} for f in figs})
 
 
 def _same(written, f):
@@ -224,8 +246,10 @@ JSON: {{
 - "once", "meaning" and "watch" are your own reading, but no new event"""
 
 
-def _assumes_other(question, old, new):
+def assumes_other(question, old, new):
     """The question says "fell" and the figure rose, or the other way round."""
+    if re.search(r"\b(?:nahi|nahin|nai|not|isn't|doesn't|didn't|hardly)\b(?: \w+){0,3} (?:barh|badh|gir|grow|rise|rising|fall|increas|improv)\w*", question, re.I):
+        return ""                                            # "profit kyun nahi barh raha"
     down, up = (re.search(rx, question, re.I) for rx in (r"\b(?:fall|fell|drop\w*|declin\w*|decreas\w*|lower|gir\w*|ghat\w*|kam)\b", r"\b(?:rise|rose|grow|grew|increas\w*|higher|barh\w*|zyada)\b"))
     return " The user believes that it fell; it rose. Say so first." if down and not up and new > old else " The user believes that it rose; it fell. Say so first." if up and not down and new < old else ""
 
@@ -300,14 +324,18 @@ def why(job, plan):
         return c
     check, up = checked(), AY.moved(shown, old[metric], new[metric], money)
     asks = f"Why did {name}'s {shown} move in FY{y}? ({up})"
-    wrong_way = _assumes_other(job.question, old[metric], new[metric])
+    said = {"rose": "Why did it rise?", "fell": "Why did it fall?"}.get(job.assumes, job.question)
+    wrong_way = assumes_other(said, old[metric], new[metric])
     got = job.ask(WHY, f"{text}\n\nSOURCES:\n\n{blocks(srcs)}", asks + wrong_way, checked, srcs, text)
     causes = check.items(got.get("causes"), change=change)
     way, check.tax = check.tax, 0                            # "before" speaks of the year before: "that result was lifted by a $9.1 billion tax benefit" (Charter)
     earlier = check(got.get("before"), own=True)
     check.tax = way
     one = next(iter(now), None) if metric != "revenue" else None
-    page = [{"id": "summary", "type": "text", "title": job.t["short"], "lead": check(got.get("lead"), change=change, own=True), "text": [earlier]}]
+    lead = check(got.get("lead"), change=change, own=True)
+    if wrong_way and got:                                    # said by Python, so that it never depends on the model: "Meta ka profit 2022 mein itna kyun barh gaya?" (it fell)
+        lead = C.Said(f"The question has it the wrong way round: in FY{y} {name}'s {up} [D1]. {lead}".strip())
+    page = [{"id": "summary", "type": "text", "title": job.t["short"], "lead": lead, "text": [earlier]}]
     if metric != "revenue" and steps:
         page.append({"id": "steps", "type": "steps", "title": job.w["steps_title"].format(year=y), "text": job.w["steps_text"], "last": y, "before": old["net_income"], "now": new["net_income"], "steps": [list(s) for s in steps],
                      "once": P.one_off_text(one, job.w) if one else "", "note": job.w["restated"] if old.get("restated") else ""})
@@ -468,11 +496,11 @@ def sector(job, plan):
     if not plan.sectors and plan.unknown_sectors:
         return None
     rows, missing = table_rows(job, companies, years)
-    focus = focus_of(job.question, plan)
+    focus = focus_of(job.asked, plan)
     order = order_by(rows, focus)
     if len(order) < 4:
         return None
-    n = max(1, min(AG.top_n(job.question), 10, len(order) // 2))
+    n = max(1, min(AG.top_n(job.asked), 10, len(order) // 2))
     if focus == "loss":                                      # who loses money: those with a loss, or the smallest profits when nobody has one
         lost = [r for r in order if r["net_income"] < 0]
         top, low = (lost or order)[:max(n, 5)], [r for r in reversed(order) if r["net_income"] >= 0][:n]
@@ -598,14 +626,14 @@ def number(t):
 
 def measure(job, plan, kind):
     year = plan.years[0] if len(plan.years) == 1 and plan.years[0] in Q.COVERED_YEARS else None
-    found = X.ABOUT[kind](job.agent, job.question, plan, year)
+    found = X.ABOUT[kind](job.agent, job.asked, plan, year)
     if not found:
         return None
     lead, more, tab, facts, speak, key, rows, missing = found
     head, body = cells(tab)
     sectors = []                                              # [(sector, its figures, the company ahead in it)], in the order of the answer
     if kind == "sectors":
-        low = bool(X.LOWEST.search(job.question)) and not X.STABLE.search(job.question)
+        low = bool(X.LOWEST.search(job.asked)) and not X.STABLE.search(job.asked)
         for name in ([b[0] for b in body][::-1] if low else [b[0] for b in body]):
             x = X.sector_row(job.agent, name, year=year)
             sectors.append((name, x, X.ranked(x["rows"], key)[0]))
@@ -634,7 +662,7 @@ def measure(job, plan, kind):
     got = job.ask((SECTORS if sectors else MEASURE).replace("{{names}}", ", ".join(r["name"] for r in speak)), f"{text}\n\nSOURCES:\n\n{blocks(srcs)}", facts[0], fresh, srcs, text)
     told, items = [x for x in got.get("companies") or [] if isinstance(x, dict)] if isinstance(got.get("companies"), list) else [], []
     if sectors and got:
-        got["headline"] = sector_headline(key, sectors[0][0], sectors[-1][0], len(sectors), bool(X.STABLE.search(job.question)), low)
+        got["headline"] = sector_headline(key, sectors[0][0], sectors[-1][0], len(sectors), bool(X.STABLE.search(job.asked)), low)
     of = {r["company"]: (n, x) for n, x, r in sectors}
     for r in speak:
         x = next((x for x in told if _same(x.get("company"), r)), {})
@@ -653,14 +681,14 @@ def measure(job, plan, kind):
         points = [{"n": r["name"], "v": r[key]} for r in rows if r[key] is not None]
     vals = {"rows": [{"v": p["v"]} for p in points]}
     avg, med, _ = X.middle(vals["rows"], "v")
-    strip = {"cap": job.t["measure"][X_NAME[key]], "avg": avg, "med": med, "points": points, "me": me or (speak[0]["name"] if kind == "stable" else None), "times": X.MEASURES[key][1] != "share"}
+    strip = {"cap": job.t["measure"][X_NAME[key]], "avg": avg, "med": med, "points": points, "me": me or (speak[0]["name"] if kind in ("stable", "order") else None), "times": X.measure_of(key)[1] == "times", "dollars": X.measure_of(key)[1] == "dollars"}
     title = ", ".join(plan.sectors) or (me if me else job.t["ten"])
     begin = check(got.get("lead"), own=True) or C.Said(re.sub(r"\*\*", "", lead))
     if kind == "company" and speak and speak[0][key] is not None:
         own = next((s for s in S.all_sectors() if plan.companies[0] in S.companies_in(s, job.agent.db)), "sector")
-        begin = C.Said(" ".join([place_answer(job.question, speak[0], rows, key, own)] + [s for s in C.sentences(begin) if not C.AMOUNT.search(s) and not re.search(r"\brank|\bnumber \w+ of\b|\b(?:puts?|places?|placing) (?:it|the company)\b|\bIt (?:is|sits|sat) (?:second|third|fourth|fifth|last|near|in the (?:middle|lower|upper))\b", s)]))
+        begin = C.Said(" ".join([place_answer(job.asked, speak[0], rows, key, own)] + [s for s in C.sentences(begin) if not C.AMOUNT.search(s) and not re.search(r"\brank|\bnumber \w+ of\b|\b(?:puts?|places?|placing) (?:it|the company)\b|\bIt (?:is|sits|sat) (?:second|third|fourth|fifth|last|near|in the (?:middle|lower|upper))\b", s)]))
     if kind == "average" and got:
-        got["headline"] = f"{plan.sectors[0]}: average {X.MEASURES[key][0]} {X.show(key, avg)}, median {X.show(key, med)}"
+        got["headline"] = f"{plan.sectors[0]}: average {X.measure_of(key)[0]} {X.show(key, avg)}, median {X.show(key, med)}"
     page = [{"id": "summary", "type": "text", "title": job.t["short"], "lead": begin, "text": [check(got.get("explain"), own=True)]},
             {"id": "average", "type": "strip", "title": job.t["line"], "text": job.t["average_text"], "lines": [strip]},
             {"id": "top", "type": "ranked", "title": job.t["reason_one" if kind == "company" else "reasons"], "items": items, "plain": True},
@@ -670,12 +698,53 @@ def measure(job, plan, kind):
     if sectors:                                               # first the table of all sectors, then sector after sector
         page = [page[0], page[1], {**page[3], "title": job.t["all_sectors"]}, {**page[2], "title": job.t["by_sector"], "note": job.t["one_each"], "plain": False}, page[4]]
     company = plan.companies[0] if plan.companies else None
-    return done(job, "measure", title, job.t["measure"][X_NAME[key]], got, [b for b in page if b["type"] != "ranked" or b["items"]], {"kind": "strip", **strip}, check, srcs, text, companies=[r["company"] for r in speak],
+    out = done(job, "measure", title, job.t["measure"][X_NAME[key]], got, [b for b in page if b["type"] != "ranked" or b["items"]], {"kind": "strip", **strip}, check, srcs, text, companies=[r["company"] for r in speak],
                 sector=plan.sectors[0] if len(plan.sectors) == 1 else next((s for s in S.all_sectors() if company and company in S.companies_in(s, job.agent.db)), None), sign_of=company,
-                trail=job.t["t_companies"].format(n=len(rows)), tape=[[p["n"], p["v"]] for p in sorted(points, key=lambda p: -p["v"])][:30] if X.MEASURES[key][1] == "share" else [], tape_name=title)
+                trail=job.t["t_companies"].format(n=len(rows)), tape=[[p["n"], p["v"]] for p in sorted(points, key=lambda p: -p["v"])][:30] if X.measure_of(key)[1] == "share" else [], tape_name=title)
+    if kind in ("stable", "order") and not out.get("error"):
+        out["first"] = (steadiest if kind == "stable" else first_of)(job, plan, rows, key, speak[0])
+    return out
 
 
-X_NAME = {"growth": "growth", "last": "last", "margin": "margin", "operating": "operating", "cash": "cash_share", "debt": "debt"}
+def steadiest(job, plan, rows, key, best):
+    """The direct answer to "one name that never stumbles", by Python: the name first, and honestly also the years in which its profit fell."""
+    g, name, n = best["yearly"], best["name"], len(rows)
+    raw = {y: v["net_income"] for y, v in job.agent.panel()[best["company"]].items() if v.get("net_income") is not None}
+    down = [f"FY{y}" for y in sorted(g) if y in raw and y - 1 in raw and raw[y] < raw[y - 1]]
+    low, high, per = AY.share(min(g.values())), AY.share(max(g.values())), AY.share(best["growth"])
+    where = " / ".join(plan.sectors)
+    if job.urdu:
+        return (f"{name}. {'Is sector' if where else 'In'} ki {n} companies mein is ki sales sab se hamwar barhi hain: FY{best['base']} se har saal ausatan {per}, aur " + ("kisi saal nahi giri" if min(g.values()) >= 0 else "kisi saal khaas nahi giri" if not best["falls"] else f"sirf {', '.join(f'FY{y}' for y in best['falls'])} mein giri")
+                + f" [D1]. Sab se kamzor saal mein bhi growth {low} thi, sab se ache mein {high} [D1]. " + (f"Magar munafa har saal nahi barha: {', '.join(down)} mein pichle saal se kam tha [D1]." if down else "Munafa bhi in saalon mein kabhi pichle saal se kam nahi hua [D1]."))
+    return (f"{name}. Of {'the' if where else 'all'} {n} companies{' of ' + where if where else ''} its sales grew most evenly: {per} a year on average since FY{best['base']}, and they fell " + ("in no year" if min(g.values()) >= 0 else "in no year by more than a trifle" if not best["falls"] else f"only in {', '.join(f'FY{y}' for y in best['falls'])}")
+            + f" [D1]. Its weakest year still brought {low}, its best {high} [D1]. " + (f"Its profit was less even: it was lower than the year before in {', '.join(down)} [D1]." if down else "Its profit, too, never fell below the year before [D1]."))
+
+
+WHAT = {"growth": ("sales growth per year", "sales ki salana growth"), "last": ("sales growth in the last year", "pichle saal ki sales growth"), "margin": ("net margin", "net margin (har $100 ki sales mein se bacha munafa)"),
+        "operating": ("operating margin", "operating margin (rozmarra ke karobar ka munafa, sales ke hisab se)"), "cash": ("free cash flow as a share of sales", "kharchon ke baad bacha cash, sales ke hisab se"),
+        "debt": ("debt compared with the owners' money", "malikon ke paise ke muqable qarz"), "sales": ("sales", "sales"), "profit": ("net income", "munafa")}
+
+
+def first_of(job, plan, rows, key, best):
+    """The direct answer to "who has the least debt?", by Python."""
+    low = job.asked.endswith("lowest first")
+    size = lambda r: {"sales": r.get("revenue"), "profit": None if r["margin"] is None or r.get("revenue") is None else r["margin"] * r["revenue"]}[key] if key in X.SIZES else r[key]
+    order = sorted((r for r in rows if size(r) is not None), key=size, reverse=not low)
+    show = lambda r: X.show(key, size(r))
+    level = [r["name"] for r in order[1:] if show(r) == show(order[0])]
+    rest, last, top, where = [r for r in order[1:] if r["name"] not in level][:3], order[-1], order[0], " / ".join(plan.sectors)
+    en, ur = WHAT[key]
+    if job.urdu:
+        cents = f" {show(top)} ka matlab hai: malikon ke har dollar ke muqable company par {float(show(top).rstrip('x')):.2f} dollar ki zimmedariyan hain." if key == "debt" else ""
+        both = f"{top['name']}, {' aur '.join(level)} (barabar)" if 0 < len(level) < 4 else top["name"]
+        return (f"{both}. {where + ' ki' if where else 'Hamari'} {len(order)} companies mein {ur} {'in' if 0 < len(level) < 4 else 'is'} {'ka' if key in ('debt', 'profit', 'cash') else 'ki' if key in ('growth', 'last', 'sales') else 'ka'} sab se {'kam' if low else 'zyada'} hai: {show(top)} (FY{top['year']}) [D1].{cents} "
+                f"Is ke baad {', '.join(f'{r['name']} ({show(r)})' for r in rest)} [D1]. Doosre sire par {last['name']} hai: {show(last)} [D1].")
+    both = f"{top['name']}, level with {' and '.join(level)}" if 0 < len(level) < 4 else top["name"]
+    return (f"{both}. Of the {len(order)} companies{' of ' + where if where else ''} it has the {'lowest' if low else 'highest'} {en}: {show(top)} (FY{top['year']}) [D1]. "
+            f"Next come {', '.join(f'{r['name']} ({show(r)})' for r in rest)} [D1]. At the other end stands {last['name']} with {show(last)} [D1].")
+
+
+X_NAME = {"growth": "growth", "last": "last", "margin": "margin", "operating": "operating", "cash": "cash_share", "debt": "debt", "sales": "sales_size", "profit": "profit_size"}
 
 
 # ---------- invest in one company ----------
@@ -729,21 +798,24 @@ def invest(job, company):
     got = job.ask(INVEST, f"{text}\n\n{view}\n\nSOURCES:\n\n{blocks(srcs)}", f"Should I invest in {f['name']}?", fresh, srcs, text)
     v = C.verdict(f["checks"])
     five = f["rows"][-5:]
-    begin = check(got.get("lead"), own=True)
+    begin, engine = check(got.get("lead"), own=True), check(got.get("engine"), own=True)
+    sides = check.items(got.get("for"), own=True), check.items(got.get("against"), own=True)
+    if got and not MP.mentions(last, " ".join([begin, engine] + [x["text"] for side in sides for x in side])):
+        engine = C.Said(f"{engine} {MP.sentence(last)}".strip())                     # Live Nation: the tax bill took most of the profit of 2025, and the advice never said it
     if got and not re.match(r"(?:Yes|No|Not yet|Wait|I would(?: not|n't)? (?:invest|wait))\b", begin):
         begin = C.Said(f"{START[v]} {begin}".strip())
-    page = [{"id": "summary", "type": "text", "title": job.t["short"], "lead": begin, "text": [check(got.get("engine"), own=True)]},
-            {"id": "scales", "type": "two", "title": job.t["both"], "left": [job.w["for"], check.items(got.get("for"), own=True)], "right": [job.w["against"], check.items(got.get("against"), own=True)],
+    page = [{"id": "summary", "type": "text", "title": job.t["short"], "lead": begin, "text": [engine]},
+            {"id": "scales", "type": "two", "title": job.t["both"], "left": [job.w["for"], sides[0]], "right": [job.w["against"], sides[1]],
              "checks": shown_checks(f["checks"], job.w), "note": job.t["rule"]},
             {"id": "numbers", "type": "cols", "title": job.t["record"], "text": check(got.get("record"), own=True), "charts": [[job.w["profit"], [[r["year"], r["net_income"]] for r in five]], [job.w["cash"], [[r["year"], r["fcf"]] for r in five if r["fcf"] is not None]]]},
             {**view_block(job, v, check(got.get("view"), own=True), check(got.get("change"), own=True)), "items": check.items(got.get("watch"), own=True), "cap": job.t["watch"]}]
-    return done(job, "invest", f["name"], f["sector"], got, page, {"kind": "scales", "checks": [[s, P.check_short(k, job.w)] for k, s, _ in f["checks"]], "verdict": job.w["verdict"][v]}, check, srcs, text + "\n\n" + view, companies=[company],
+    return done(job, "invest", f["name"], f["sector"], got, page, {"kind": "scales", "checks": [[s, P.check_short(k, job.w)] for k, s, _ in f["checks"]], "verdict": job.w["verdict"][v]}, check, srcs, bullets([MP.effects(r) for r in reversed(f["rows"]) if MP.effects(r)]) + "\n" + text + "\n\n" + view, companies=[company],
                 trail=job.t["t_checks"].format(n=len(f["checks"])), tape=f["peers"], tape_name=f["sector"])
 
 
 # ---------- the entry ----------
 
-def done(job, kind, name, under, got, page, hero, check, srcs, facts, companies, trail, tape, tape_name, sector=None, sign_of=None):
+def done(job, kind, name, under, got, page, hero, check, srcs, facts, companies, trail, tape, tape_name, sector=None, sign_of=None, daily=None):
     if not got:
         return {"error": "no_model"}
     rep = {"kind": kind, "urdu": job.urdu, "question": job.question, "name": name, "under": under, "headline": clean(got.get("headline")), "blocks": [b for b in page if filled(b)], "hero": hero,
@@ -751,10 +823,15 @@ def done(job, kind, name, under, got, page, hero, check, srcs, facts, companies,
     left = 0
     if job.urdu:
         rep, left = C.in_roman_urdu(rep, job.client, job.chain, job.cache, job.log)
+        for b in rep["blocks"] if daily else ():             # the daily business of a year with an operating profit made no loss, whatever the translation says
+            for y in b["years"] if b["type"] == "faces" else ():
+                for n, s in zip(b["names"], y["sides"]):
+                    if s and (daily.get(n) or {}).get(y["year"], 0) > 0:
+                        s["text"] = MP.LOST_URDU.sub(lambda m: f"{m[1]}oz ke karobar ne{m['too'] or ''} pichle saal se kam kamaya", str(s["text"]))
     else:
         rep = C.no_repeats(C.smoothed(rep, False))
     text = P.as_text(rep, job.w)
-    cited = set(re.findall(r"\[(S\d+)\]", text))
+    cited = set(re.findall(r"\[([SD]\d+)\]", text))
     d1 = {"tag": "D1", "company": name, "year": "", "section": "SEC-checked figures, computed in Python", "pages": [], "type": "structured", "text": facts}
     return {"kind": f"{kind}_report", "answer": text, "report": rep, "stayed_english": left, "companies": companies, "model": job.used, "cached": job.cached, "removed": check.gone + job.gone, "sources": [d1] + srcs,
             "citations": [{"tag": s["tag"], "company": s["company"], "year": s["year"], "type": s["type"], "page": A.page_str(s["pages"]), "section": s["section"]} for s in [d1] + srcs if s["tag"] in cited]}
@@ -770,6 +847,10 @@ def filled(b):
 def kind_of(question, plan=None):
     """"company" | "compare" | "why" | "sector" | "measure" | "invest", or "": the ordinary pipeline answers it. Rules only, free."""
     plan = plan or Q.rules_plan(question)
+    if Q.over_years(question, plan) and not X.question_kind(question, plan):
+        return ""                                            # the line through many years: the agents (filing_agent.py)
+    if len(plan.companies) == 1 and Q.BOUGHT.search(question) and not plan.metrics:
+        return ""                                            # "What did Home Depot buy in 2024 and why?" is no question on its profit
     if C.whole_company(plan):
         return "company"
     if X.question_kind(question, plan):
@@ -786,17 +867,20 @@ def kind_of(question, plan=None):
 def make(job, plan, kind):
     if kind == "measure":
         return measure(job, plan, X.question_kind(job.question, plan))
+    if kind in ("stable", "order", "sectors", "place"):      # chosen by question_reader.py
+        return measure(job, plan, "company" if kind == "place" else kind)
     return why(job, plan) if kind == "why" else invest(job, plan.companies[0]) if kind == "invest" else compare(job, plan.companies, plan.period_years or 5) if kind == "compare" else sector(job, plan)
 
 
-def answer(question, retriever, client, chain, cache, agent, plan=None, log=print):
-    """An entry with a "report" for every question that asks for an analysis; None for all others."""
+def answer(question, retriever, client, chain, cache, agent, plan=None, log=print, kind=None, asked=None, assumes=None):
+    """An entry with a "report" for every question that asks for an analysis; None for all others. `kind`, `asked`, `assumes`: what question_reader.py understood; without them the rules decide."""
     t0 = time.time()
     plan = plan or Q.rules_plan(question)
-    kind = kind_of(question, plan)
+    kind = {"whole": "company", "company": "place"}.get(kind, kind) if kind else kind_of(question, plan)
     if kind == "company":
         return C.answer(question, retriever, client, chain, cache, agent, plan, log)
     job = Job(question, retriever, client, chain, cache, agent, log)
+    job.asked, job.assumes = asked or question, assumes
     AY.complete(agent)
     if not kind:
         return None
@@ -808,7 +892,7 @@ def answer(question, retriever, client, chain, cache, agent, plan=None, log=prin
         return out
     if out.get("error"):
         out.update(answer=A.NO_NET if out["error"] == "network" else A.NO_MODEL, model=None, cached=False, citations=[], sources=[], removed=[], kind=f"{kind}_report")
-    return {"question": question, "tool": kind, "structured": True, "comparison": kind in ("compare", "sector"), "retrieval_matched": True, "not_stated": False, **out, "seconds": round(time.time() - t0, 2)}
+    return {"question": question, "tool": "measure" if kind in ("stable", "order", "sectors", "place") else kind, "structured": True, "comparison": kind in ("compare", "sector"), "retrieval_matched": True, "not_stated": False, **out, "seconds": round(time.time() - t0, 2)}
 
 
 def file_name(question):
