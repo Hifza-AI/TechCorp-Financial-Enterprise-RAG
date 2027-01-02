@@ -69,7 +69,7 @@ def _value(x):
 def is_given(figure, given):
     """Is it one of the given figures, also when written in another unit (1,084 thousand = 1.08 million)?"""
     v, dec = _value(figure), len(figure.split(".")[1]) if "." in figure else 0
-    return v in given or any(round(g / k, dec) == v for g in given if g for k in (1e3, 1e6, 1e9) if g / k >= 0.95 * v)
+    return v in given or any(abs(g / k - v) <= 0.5 * 10 ** -dec + 1e-9 for g in given if g for k in (1e3, 1e6, 1e9) if g / k >= 0.95 * v)          # 2,925 million is $2.93 billion, round() says 2.92
 
 
 def says_nothing_new(sentence, text, share=0.7):
