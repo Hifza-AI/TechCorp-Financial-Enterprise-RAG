@@ -30,7 +30,7 @@ ALIASES = {
     "new york times": "New York Times", "the new york times": "New York Times",
     "fidelity national information services": "Fidelity National Information Services",
     "fidelity national": "Fidelity National Information Services",
-    "coca cola": "Coca-Cola", "colgate palmolive": "Colgate_Palmolive", "colgate": "Colgate_Palmolive",
+    "coca cola": "Coca-Cola", "coke": "Coca-Cola", "colgate palmolive": "Colgate_Palmolive", "colgate": "Colgate_Palmolive",
     "kimberly clark": "KImberly_Clark", "walt disney": "Walt Disney", "disney": "Walt Disney",
     "warner bros discovery": "Warner Bros Discovery", "warner bros": "Warner Bros Discovery",
     "parker hannifin": "Parker Hannifin", "rockwell automation": "Rockwell Auomation",
