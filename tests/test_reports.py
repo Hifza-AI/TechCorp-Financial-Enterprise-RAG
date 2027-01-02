@@ -159,7 +159,7 @@ def test_the_second_reading_mends_the_draft(agent):
 
 def test_faults_that_python_sees():
     assert C.not_near("It owes 3.9x, close to the median of 0.9x") and not C.not_near("Its margin of 7.6% is close to the median of 7.5%") and not C.not_near("A margin of 5% ranks near the bottom, the median is close to 20%")
-    assert T._assumes_other("Why did profit fall?", 1, 2) and not T._assumes_other("Why did profit rise?", 1, 2)
+    assert T.assumes_other("Why did profit fall?", 1, 2) and not T.assumes_other("Why did profit rise?", 1, 2)
 
 
 def test_other_words_find_the_saved_report(agent):
