@@ -19,6 +19,7 @@ import os
 import sys
 import threading
 import time
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional
@@ -62,6 +63,7 @@ class RateLimiter:
     def __init__(self, per_minute=5, per_day=20):
         self.per_minute, self.per_day = per_minute, per_day
         self.hits = {}
+        self.failed = ""                           # why a part of the system gave up on the last question
         self.lock = threading.Lock()
 
     @classmethod
@@ -199,8 +201,17 @@ class Backend:
         )
 
     def ask(self, question, k=5):
+        typed, question, self.failed = question, Q.spelled(question), ""      # "amzon ka 2022 kaisa tha?"
         with self.lock:
-            entry = self.report(question)
+            entry, read, to = self.understood(typed)         # a model reads what is meant; the rules below are for when it is silent
+            if entry is None and to and to["way"] == "ordinary":
+                names = [c for c in read["companies"] if c not in Q.find_companies(question, Q.company_aliases())]
+                q = f"{question} ({', '.join(Q.shown_name(c) for c in names)})" if names else question
+                entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, q, k)
+            if entry is None:
+                entry = self.report(question)
+            if entry is None:
+                entry = self.agents(question)
             if entry is None:
                 entry = self.sector(question)
             if entry is None:
@@ -209,8 +220,53 @@ class Backend:
                 entry = self.why(question)
             if entry is None:
                 entry = A.answer_one(self.retriever, self.client, self.cache, self.chain, Q.with_names(question), k)
+            entry = self.direct(question, entry, read, to)
+        pages.correct(entry, LIBRARY)
         self._log(question, entry)
-        return entry
+        return entry if entry.get("question") == typed else {**entry, "question": typed}
+
+    def understood(self, question):
+        """(entry or None, the reading, the tool) by question_reader.py; (None, None, None) without a model. READER=0 turns it off."""
+        if self.agent is None or os.environ.get("READER", "1") == "0" or not (getattr(self.client, "openrouter_key", None) or getattr(self.client, "groq_key", None)):
+            return None, None, None
+        self.read, self.to = None, None
+        try:
+            import question_reader as QR
+            entry, self.read, self.to = QR.answer(question, self, log=lambda m: log.info(m), note=self.note)
+            return entry, self.read, self.to
+        except Exception as e:                 # noqa: BLE001  -- the rules still answer
+            self.failed += f"reader: {type(e).__name__} {e} | " + " < ".join(f"{t.name}:{t.lineno}" for t in reversed(traceback.extract_tb(e.__traceback__)[-4:]))
+            log.warning("the question reader failed, the rules decide: %s", self.failed)
+            return None, None, None
+
+    def direct(self, question, entry, read=None, to=None):
+        """A fixed report gets the direct answer to the question on top, an English answer to a question in Roman Urdu is translated; anything else stays as it is."""
+        if self.agent is None or os.environ.get("AGENTS", "1") == "0" or entry.get("open"):
+            return entry
+        try:
+            import filing_agent as FA
+            say = lambda m: log.info(m)
+            return FA.with_direct(question, entry, self.client, self.cache, self.agent, say, to["plan"] if to else None, read["meaning"] if read else "") if entry.get("report") else \
+                FA.in_their_language(question, entry, self.client, log=self.note)
+        except Exception as e:                 # noqa: BLE001  -- the report itself is there
+            self.failed += f" direct: {type(e).__name__} {e}"
+            log.warning("no direct answer: %s", e)
+            return entry
+
+    def note(self, m):
+        self.failed += f" {m}"
+
+    def agents(self, question):
+        """An open question on one to three companies ("What happened to Amazon in 2022?") -> the agents of filing_agent.py; else None. AGENTS=0 turns them off."""
+        if self.agent is None or os.environ.get("AGENTS", "1") == "0":
+            return None
+        try:
+            import filing_agent as FA
+            return FA.answer(question, self.retriever, self.client, self.cache, self.agent, log=lambda m: log.info(m))
+        except Exception as e:                 # noqa: BLE001  -- the older parts still answer
+            self.failed += f" agents: {type(e).__name__} {e}"
+            log.warning("agents failed, trying the older parts: %s", e)
+            return None
 
     def report(self, question):
         """An analysis question that the rules understand -> a full report (company_report.py, reports.py) with a page of its own; else None."""
@@ -220,7 +276,8 @@ class Backend:
             entry = RP.answer(question, self.retriever, self.client, self.writers, self.cache, self.agent, log=lambda m: log.info(m))
             return entry                       # also "no model": the older part would name "the 5 strongest companies" to who asked for losses (31 Dec 2026)
         except Exception as e:                 # noqa: BLE001  -- the older parts still answer
-            log.warning("report failed, trying the older parts: %s", e)
+            self.failed += f"report: {type(e).__name__} {e} | " + " < ".join(f"{t.name}:{t.lineno}" for t in reversed(traceback.extract_tb(e.__traceback__)[-4:]))
+            log.warning("report failed, trying the older parts: %s", self.failed)
             return None
 
     def sector(self, question):
