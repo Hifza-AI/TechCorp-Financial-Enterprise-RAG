@@ -55,7 +55,9 @@ def test_days_payable_and_days_sales(tmp_path):
         fd, "What were Franklin Electric's days sales outstanding in 2023?", {"Franklin Electric"}, {2023})
 
 
-def test_quick_ratio_ebitda_and_fcf_conversion(tmp_path):
+def test_quick_ratio_ebitda_and_fcf_conversion(tmp_path, monkeypatch):
+    import analyst                                            # Intuit prints its software spending in a second line: 191 + 59
+    monkeypatch.setattr(analyst, "whole_capex", lambda db, company: {2024: 250e6} if company == "Intuit" else {})
     fd = make_db(tmp_path, [
         ("Nordson", 2021, "current_assets", 1_164_838_000, None), ("Nordson", 2021, "inventory", 327_195_000, None),
         ("Nordson", 2021, "current_liabilities", 445_394_000, None),
@@ -70,7 +72,7 @@ def test_quick_ratio_ebitda_and_fcf_conversion(tmp_path):
         text(fd, "How much EBITDA did Xylem generate in 2023?", {"Xylem"}, {2023})
     assert "Free cash flow conversion" in (t := text(
         fd, "What share of its net income did Intuit convert into free cash flow in fiscal 2024?", {"Intuit"}, {2024}))
-    assert "FY2024: 158.4%" in t
+    assert "FY2024: 156.4%" in t
 
 
 def test_gross_margin_without_a_gross_profit_line(tmp_path):
