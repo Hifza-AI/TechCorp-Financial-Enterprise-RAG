@@ -67,6 +67,65 @@ class PdfLibrary:
             return doc.page_count
 
 
+def squeeze(text):
+    """Text without spaces, hyphens and signs: a PDF breaks words at the end of a line."""
+    return re.sub(r"[^a-z0-9.%]", "", re.sub(r"(?<=\d),(?=\d)", "", str(text or "").lower().replace("\u00ad", "")))
+
+
+@lru_cache(maxsize=128)
+def _texts(pdf_path, first, last):
+    """{page: squeezed text} of a few pages."""
+    with fitz.open(pdf_path) as doc:
+        return {n: squeeze(doc[n - 1].get_text()) for n in range(max(1, first), min(last, doc.page_count) + 1)}
+
+
+def _probes(text):
+    """A run of six words out of every sentence, or the figures of a table row."""
+    for line in re.split(r"\n|(?<=[a-z%)]\.)\s+(?=[A-Z])", str(text or "")):
+        if line.startswith(("The following table shows", "Columns:", "...")):
+            continue
+        name, _, values = line.partition(" -- ")
+        figures = [squeeze(v) for v in re.findall(r"\d[\d,]*(?:\.\d+)?", re.sub(r"(?:^|, )[^:,]{1,60}: ", " ", values))] if values else []
+        words = line.split()
+        if len(name) > 3 and len([v for v in figures if len(v) > 2]) > 1:
+            yield [squeeze(name), *figures[:3]]
+        elif not values and len(words) > 5:
+            at = (len(words) - 6) // 2
+            yield [squeeze(" ".join(words[at:at + 6]))]
+
+
+def true_pages(text, named, pdf_path, near=3):
+    """The pages that really hold the passage. About one source in a hundred named the page before or after it, because the passage was joined from two
+    pages (found by check_sources.py on 2 Jan 2027). Nothing found near the named page: the named ones stay."""
+    named = [int(p) for p in named or [] if str(p).isdigit()]
+    if not named or not pdf_path:
+        return named
+    pages, out = _texts(str(pdf_path), min(named) - near, max(named) + near), set()
+    for probe in _probes(text):
+        at = [n for n, page in pages.items() if all(x in page for x in probe)]
+        if at and not set(at) & set(named):
+            out.add(min(at, key=lambda n: min(abs(n - p) for p in named)))
+        elif at:
+            out |= {min(set(at) & set(named))}
+    return sorted(out) or named
+
+
+def correct(entry, library):
+    """Sets the pages of every source of an answer right, also in its list of citations."""
+    for s in entry.get("sources") or []:
+        if not s.get("pages") or s.get("type") in ("structured", "analysis"):
+            continue
+        try:
+            pdf = library.path(s.get("file_name")) or library.find(s.get("company_key") or s.get("company"), s.get("year"))
+            s["pages"] = true_pages(s.get("text"), s["pages"], pdf)
+        except Exception:                                    # noqa: BLE001  a page number must never cost the answer
+            continue
+        for c in entry.get("citations") or []:
+            if c.get("tag") == s["tag"] and s["pages"]:
+                c["page"] = f"{s['pages'][0]}-{s['pages'][-1]}" if len(s["pages"]) > 1 else str(s["pages"][0])
+    return entry
+
+
 def snippet_terms(text, n=7):
     """A passage's first few words (enough to find it on the page)."""
     words = re.findall(r"[A-Za-z0-9$%,.()'-]+", text or "")
